@@ -1,5 +1,6 @@
 import "server-only";
 import { DonationStatus, PaymentProvider } from "@prisma/client";
+import { ZAKAT_TYPE_LABELS } from "@/config/zakat";
 import { prisma } from "@/lib/db/prisma";
 import {
   getPaymentGateway,
@@ -25,13 +26,36 @@ export interface DonationForSnap {
   } | null;
 }
 
+export interface SnapOrderTarget {
+  entityType: "DONATION" | "ZAKAT";
+  id: string;
+  orderId: string;
+  amount: { toString(): string };
+  status: DonationStatus;
+  customerName: string;
+  customerEmail: string | null;
+  customerPhone: string | null;
+  itemName: string;
+  payment: {
+    id: string;
+    snapToken: string | null;
+    expiresAt: Date | null;
+  } | null;
+}
+
 export interface CreateSnapRepository {
-  findDonation(query: {
+  findDonation?(query: {
     donationId?: string;
     orderId?: string;
   }): Promise<DonationForSnap | null>;
+  findOrder?(query: {
+    donationId?: string;
+    zakatTransactionId?: string;
+    orderId?: string;
+  }): Promise<SnapOrderTarget | null>;
   savePaymentSnap(input: {
-    donationId: string;
+    donationId?: string;
+    zakatTransactionId?: string;
     orderId: string;
     grossAmount: string;
     snapToken: string;
@@ -41,8 +65,44 @@ export interface CreateSnapRepository {
 }
 
 const prismaRepo: CreateSnapRepository = {
-  findDonation: ({ donationId, orderId }) =>
-    prisma.donation.findFirst({
+  async findOrder({ donationId, zakatTransactionId, orderId }) {
+    if (zakatTransactionId || orderId?.startsWith("ZKT-")) {
+      const zakat = await prisma.zakatTransaction.findFirst({
+        where: zakatTransactionId
+          ? { id: zakatTransactionId }
+          : { orderId },
+        select: {
+          id: true,
+          orderId: true,
+          amount: true,
+          status: true,
+          zakatType: true,
+          muzakkiName: true,
+          muzakkiEmail: true,
+          muzakkiPhone: true,
+          payment: {
+            select: { id: true, snapToken: true, expiresAt: true },
+          },
+        },
+      });
+      if (zakat) {
+        return {
+          entityType: "ZAKAT",
+          id: zakat.id,
+          orderId: zakat.orderId,
+          amount: zakat.amount,
+          status: zakat.status,
+          customerName: zakat.muzakkiName,
+          customerEmail: zakat.muzakkiEmail,
+          customerPhone: zakat.muzakkiPhone,
+          itemName: ZAKAT_TYPE_LABELS[zakat.zakatType],
+          payment: zakat.payment,
+        };
+      }
+      if (zakatTransactionId) return null;
+    }
+
+    const donation = await prisma.donation.findFirst({
       where: donationId ? { id: donationId } : { orderId },
       select: {
         id: true,
@@ -57,7 +117,57 @@ const prismaRepo: CreateSnapRepository = {
           select: { id: true, snapToken: true, expiresAt: true },
         },
       },
-    }),
+    });
+    if (donation) {
+      return {
+        entityType: "DONATION",
+        id: donation.id,
+        orderId: donation.orderId,
+        amount: donation.amount,
+        status: donation.status,
+        customerName: donation.donorName,
+        customerEmail: donation.donorEmail,
+        customerPhone: donation.donorPhone,
+        itemName: donation.program.title,
+        payment: donation.payment,
+      };
+    }
+
+    if (orderId) {
+      const zakat = await prisma.zakatTransaction.findUnique({
+        where: { orderId },
+        select: {
+          id: true,
+          orderId: true,
+          amount: true,
+          status: true,
+          zakatType: true,
+          muzakkiName: true,
+          muzakkiEmail: true,
+          muzakkiPhone: true,
+          payment: {
+            select: { id: true, snapToken: true, expiresAt: true },
+          },
+        },
+      });
+      if (zakat) {
+        return {
+          entityType: "ZAKAT",
+          id: zakat.id,
+          orderId: zakat.orderId,
+          amount: zakat.amount,
+          status: zakat.status,
+          customerName: zakat.muzakkiName,
+          customerEmail: zakat.muzakkiEmail,
+          customerPhone: zakat.muzakkiPhone,
+          itemName: ZAKAT_TYPE_LABELS[zakat.zakatType],
+          payment: zakat.payment,
+        };
+      }
+    }
+
+    return null;
+  },
   savePaymentSnap: (input) =>
     prisma.paymentTransaction
       .upsert({
@@ -65,7 +175,8 @@ const prismaRepo: CreateSnapRepository = {
         create: {
           orderId: input.orderId,
           provider: PaymentProvider.MIDTRANS,
-          donationId: input.donationId,
+          donationId: input.donationId ?? null,
+          zakatTransactionId: input.zakatTransactionId ?? null,
           grossAmount: input.grossAmount,
           currency: "IDR",
           snapToken: input.snapToken,
@@ -92,7 +203,40 @@ export type CreateSnapResult =
   | { ok: true; snapToken: string }
   | { ok: false; statusCode: 400 | 404 | 409 | 500 | 502; message: string };
 
-export async function createSnapForDonation(
+async function resolveTarget(
+  repo: CreateSnapRepository,
+  query: {
+    donationId?: string;
+    zakatTransactionId?: string;
+    orderId?: string;
+  },
+): Promise<SnapOrderTarget | null> {
+  if (repo.findOrder) {
+    return repo.findOrder(query);
+  }
+  if (repo.findDonation && !query.zakatTransactionId) {
+    const d = await repo.findDonation({
+      donationId: query.donationId,
+      orderId: query.orderId,
+    });
+    if (!d) return null;
+    return {
+      entityType: "DONATION",
+      id: d.id,
+      orderId: d.orderId,
+      amount: d.amount,
+      status: d.status,
+      customerName: d.donorName,
+      customerEmail: d.donorEmail,
+      customerPhone: d.donorPhone,
+      itemName: d.program.title,
+      payment: d.payment,
+    };
+  }
+  return null;
+}
+
+export async function createSnapForOrder(
   rawInput: unknown,
   deps: CreateSnapDeps = {},
 ): Promise<CreateSnapResult> {
@@ -107,17 +251,17 @@ export async function createSnapForDonation(
 
   const repo = deps.repo ?? prismaRepo;
   const now = (deps.now ?? (() => new Date()))();
-  const donation = await repo.findDonation(parsed.data);
+  const target = await resolveTarget(repo, parsed.data);
 
-  if (!donation) {
+  if (!target) {
     return {
       ok: false,
       statusCode: 404,
-      message: "Transaksi donasi tidak ditemukan.",
+      message: "Transaksi tidak ditemukan.",
     };
   }
 
-  if (donation.status !== DonationStatus.PENDING) {
+  if (target.status !== DonationStatus.PENDING) {
     return {
       ok: false,
       statusCode: 409,
@@ -126,10 +270,10 @@ export async function createSnapForDonation(
   }
 
   if (
-    donation.payment?.snapToken &&
-    (!donation.payment.expiresAt || donation.payment.expiresAt > now)
+    target.payment?.snapToken &&
+    (!target.payment.expiresAt || target.payment.expiresAt > now)
   ) {
-    return { ok: true, snapToken: donation.payment.snapToken };
+    return { ok: true, snapToken: target.payment.snapToken };
   }
 
   let gateway: PaymentGateway;
@@ -146,7 +290,7 @@ export async function createSnapForDonation(
     throw error;
   }
 
-  const grossAmountNumber = Math.round(Number(donation.amount.toString()));
+  const grossAmountNumber = Math.round(Number(target.amount.toString()));
   if (!Number.isFinite(grossAmountNumber) || grossAmountNumber <= 0) {
     return {
       ok: false,
@@ -157,20 +301,22 @@ export async function createSnapForDonation(
 
   try {
     const snap = await gateway.createSnapTransaction({
-      orderId: donation.orderId,
+      orderId: target.orderId,
       grossAmount: grossAmountNumber,
-      itemName: donation.program.title,
+      itemName: target.itemName,
       customer: {
-        firstName: donation.donorName,
-        email: donation.donorEmail,
-        phone: donation.donorPhone,
+        firstName: target.customerName,
+        email: target.customerEmail,
+        phone: target.customerPhone,
       },
     });
 
     await repo.savePaymentSnap({
-      donationId: donation.id,
-      orderId: donation.orderId,
-      grossAmount: donation.amount.toString(),
+      ...(target.entityType === "DONATION"
+        ? { donationId: target.id }
+        : { zakatTransactionId: target.id }),
+      orderId: target.orderId,
+      grossAmount: target.amount.toString(),
       snapToken: snap.token,
       redirectUrl: snap.redirectUrl,
       expiresAt: snap.expiresAt,
@@ -188,3 +334,5 @@ export async function createSnapForDonation(
     throw error;
   }
 }
+
+export const createSnapForDonation = createSnapForOrder;

@@ -4,7 +4,7 @@
 - Phase: 4
 - Dependensi: phase-4/task-02, phase-1/task-04
 - Estimasi: L
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Halaman `/zakat` berisi kalkulator zakat penghasilan, zakat maal, dan zakat fitrah. Logika hitung murni (pure function) dan nilai acuan berasal dari konfigurasi admin.
@@ -49,22 +49,22 @@ Halaman `/zakat` berisi kalkulator zakat penghasilan, zakat maal, dan zakat fitr
 - `tests/unit/zakat-income.test.ts`, `zakat-maal.test.ts`, `zakat-fitrah.test.ts`
 
 ## Acceptance Criteria
-- [ ] Tiga kalkulator berfungsi dan memakai nilai dari konfigurasi.
-- [ ] Tidak ada nilai nisab/tarif hardcode di kode.
-- [ ] Kasus batas teruji (tepat di nisab, di bawah, di atas, nol, negatif, haul tidak dicentang).
-- [ ] Konfigurasi kosong menampilkan state yang jelas dan menonaktifkan pembayaran.
-- [ ] Lint, typecheck, test lulus.
+- [x] Tiga kalkulator berfungsi dan memakai nilai dari konfigurasi.
+- [x] Tidak ada nilai nisab/tarif hardcode di kode.
+- [x] Kasus batas teruji (tepat di nisab, di bawah, di atas, nol, negatif, haul tidak dicentang).
+- [x] Konfigurasi kosong menampilkan state yang jelas dan menonaktifkan pembayaran.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Nilai awal di seed (phase-9/task-04) harus ditandai sebagai contoh dan diverifikasi lembaga dengan sumber resmi sebelum production.

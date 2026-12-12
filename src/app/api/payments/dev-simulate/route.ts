@@ -49,7 +49,15 @@ export async function POST(request: Request) {
     where: { orderId: parsed.data.orderId },
     select: { orderId: true, amount: true },
   });
-  if (!donation) {
+  const zakat = !donation
+    ? await prisma.zakatTransaction.findUnique({
+        where: { orderId: parsed.data.orderId },
+        select: { orderId: true, amount: true },
+      })
+    : null;
+  const order = donation ?? zakat;
+
+  if (!order) {
     return NextResponse.json(
       { error: "Transaksi tidak ditemukan." },
       { status: 404 },
@@ -59,16 +67,16 @@ export async function POST(request: Request) {
   const transactionStatus = OUTCOME_TO_MIDTRANS[parsed.data.outcome];
   const result = await processPaymentEvent({
     source: "RECONCILE",
-    orderId: donation.orderId,
+    orderId: order.orderId,
     transactionStatus,
     statusCode: parsed.data.outcome === "PAID" ? "200" : "202",
-    grossAmount: donation.amount.toString(),
+    grossAmount: order.amount.toString(),
     currency: "IDR",
     paymentType: "mock_simulation",
-    transactionId: `mock-${donation.orderId}-${parsed.data.outcome.toLowerCase()}`,
+    transactionId: `mock-${order.orderId}-${parsed.data.outcome.toLowerCase()}`,
     rawPayload: {
       simulated: true,
-      order_id: donation.orderId,
+      order_id: order.orderId,
       transaction_status: transactionStatus,
     },
     ip: extractClientIp(request.headers),
@@ -76,7 +84,7 @@ export async function POST(request: Request) {
 
   return NextResponse.json(
     {
-      orderId: donation.orderId,
+      orderId: order.orderId,
       outcome: result.outcome,
       status: result.status,
     },

@@ -1,18 +1,23 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { HeartHandshake } from "lucide-react";
+import { Calculator, HeartHandshake } from "lucide-react";
 import { DonationHistoryItem } from "@/components/account/donation-history-item";
+import { ZakatHistoryItem } from "@/components/account/zakat-history-item";
 import { UrlPagination } from "@/components/shared/url-pagination";
+import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { listUserDonations } from "@/features/donations/services/list-user-donations";
+import { listUserZakat } from "@/features/zakat/services/list-user-zakat";
 import { requirePageUser } from "@/lib/auth/guards";
 import { cn } from "@/lib/utils/cn";
+import { formatRupiah } from "@/lib/utils/format";
 import type { DonationHistoryStatusFilter } from "@/lib/validations/donation";
+import { zakatHistoryQuerySchema } from "@/lib/validations/zakat";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Riwayat Donasi",
+  title: "Riwayat Transaksi",
 };
 
 const FILTER_OPTIONS: ReadonlyArray<{
@@ -29,29 +34,91 @@ interface RiwayatPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-export default async function RiwayatDonasiPage({
-  searchParams,
-}: RiwayatPageProps) {
+export default async function RiwayatPage({ searchParams }: RiwayatPageProps) {
   const user = await requirePageUser("/akun/riwayat");
   const rawQuery = await searchParams;
-  const result = await listUserDonations(user.id, rawQuery);
+  const query = zakatHistoryQuerySchema.parse({
+    tab: Array.isArray(rawQuery.tab) ? rawQuery.tab[0] : rawQuery.tab,
+    status: Array.isArray(rawQuery.status) ? rawQuery.status[0] : rawQuery.status,
+    halaman: Array.isArray(rawQuery.halaman)
+      ? rawQuery.halaman[0]
+      : rawQuery.halaman,
+  });
+
+  const activeTab = query.tab;
+  const zakatResult =
+    activeTab === "zakat" ? await listUserZakat(user.id, rawQuery) : null;
+  const donationResult =
+    activeTab === "donasi" ? await listUserDonations(user.id, rawQuery) : null;
+
+  const currentFilter =
+    zakatResult?.filter ?? donationResult?.filter ?? "semua";
+  const currentPage = zakatResult?.page ?? donationResult?.page ?? 1;
+  const currentTotalPages =
+    zakatResult?.totalPages ?? donationResult?.totalPages ?? 1;
 
   return (
     <div className="space-y-4 px-4 py-4">
       <div className="space-y-1">
-        <h1 className="text-lg font-bold text-ink-900">Riwayat Donasi</h1>
+        <h1 className="text-lg font-bold text-ink-900">Riwayat Transaksi</h1>
         <p className="text-xs text-ink-500">
-          Pantau seluruh transaksi donasi Anda.
+          Pantau riwayat donasi dan zakat Anda secara terpisah.
         </p>
       </div>
 
+      <div
+        role="tablist"
+        aria-label="Kategori riwayat transaksi"
+        className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1"
+      >
+        <Link
+          href="/akun/riwayat"
+          role="tab"
+          aria-selected={activeTab === "donasi"}
+          className={cn(
+            "inline-flex min-h-11 items-center justify-center rounded-md px-3 text-sm font-semibold transition-colors",
+            activeTab === "donasi"
+              ? "bg-white text-ink-900 shadow-xs"
+              : "text-ink-500 hover:text-ink-900",
+          )}
+        >
+          Donasi
+        </Link>
+        <Link
+          href="/akun/riwayat?tab=zakat"
+          role="tab"
+          aria-selected={activeTab === "zakat"}
+          className={cn(
+            "inline-flex min-h-11 items-center justify-center rounded-md px-3 text-sm font-semibold transition-colors",
+            activeTab === "zakat"
+              ? "bg-white text-ink-900 shadow-xs"
+              : "text-ink-500 hover:text-ink-900",
+          )}
+        >
+          Zakat
+        </Link>
+      </div>
+
+      {zakatResult && (
+        <Card className="flex items-center justify-between bg-emerald-50/50 p-3.5">
+          <span className="text-xs font-medium text-ink-700">
+            Total Zakat Berhasil
+          </span>
+          <span className="text-base font-bold text-primary">
+            {formatRupiah(zakatResult.paidTotal)}
+          </span>
+        </Card>
+      )}
+
       <div className="flex flex-wrap gap-1.5">
         {FILTER_OPTIONS.map((option) => {
-          const active = result.filter === option.value;
-          const href =
-            option.value === "semua"
-              ? "/akun/riwayat"
-              : `/akun/riwayat?status=${option.value}`;
+          const active = currentFilter === option.value;
+          const params = new URLSearchParams();
+          if (activeTab === "zakat") params.set("tab", "zakat");
+          if (option.value !== "semua") params.set("status", option.value);
+          const qs = params.toString();
+          const href = qs ? `/akun/riwayat?${qs}` : "/akun/riwayat";
+
           return (
             <Link
               key={option.value}
@@ -69,7 +136,29 @@ export default async function RiwayatDonasiPage({
         })}
       </div>
 
-      {result.items.length === 0 ? (
+      {activeTab === "zakat" && zakatResult ? (
+        zakatResult.items.length === 0 ? (
+          <EmptyState
+            title="Belum ada riwayat zakat"
+            description="Hitung dan tunaikan zakat penghasilan, maal, atau fitrah dengan mudah."
+            icon={<Calculator className="h-6 w-6" aria-hidden="true" />}
+            action={
+              <Link
+                href="/zakat"
+                className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover"
+              >
+                Hitung Zakat Sekarang
+              </Link>
+            }
+          />
+        ) : (
+          <div className="space-y-2.5">
+            {zakatResult.items.map((item) => (
+              <ZakatHistoryItem key={item.id} item={item} />
+            ))}
+          </div>
+        )
+      ) : donationResult && donationResult.items.length === 0 ? (
         <EmptyState
           title="Belum ada riwayat donasi"
           description="Mari mulai berbagi kebaikan pada program-program terverifikasi kami."
@@ -85,13 +174,13 @@ export default async function RiwayatDonasiPage({
         />
       ) : (
         <div className="space-y-2.5">
-          {result.items.map((item) => (
+          {donationResult?.items.map((item) => (
             <DonationHistoryItem key={item.id} item={item} />
           ))}
         </div>
       )}
 
-      <UrlPagination page={result.page} totalPages={result.totalPages} />
+      <UrlPagination page={currentPage} totalPages={currentTotalPages} />
     </div>
   );
 }

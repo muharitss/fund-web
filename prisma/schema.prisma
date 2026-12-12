@@ -25,10 +25,12 @@ model User {
   isActive      Boolean      @default(true) @map("is_active")
   createdAt     DateTime     @default(now()) @map("created_at")
   updatedAt     DateTime     @updatedAt @map("updated_at")
-  profile       UserProfile?
-  accounts      Account[]
-  sessions      Session[]
-  donations     Donation[]
+  profile             UserProfile?
+  accounts            Account[]
+  sessions            Session[]
+  donations           Donation[]
+  zakatTransactions   ZakatTransaction[]
+  createdZakatConfigs ZakatCalculationConfig[] @relation("ZakatConfigCreator")
 
   @@index([email])
   @@index([role])
@@ -159,6 +161,12 @@ enum AuditActorType {
   ADMIN
   SYSTEM
   WEBHOOK
+}
+
+enum ZakatType {
+  INCOME
+  MAAL
+  FITRAH
 }
 
 model ProgramCategory {
@@ -325,9 +333,10 @@ model PaymentTransaction {
   providerTransactionId String?         @map("provider_transaction_id")
   expiresAt             DateTime?       @map("expires_at")
   rawResponse           Json?           @map("raw_response")
-  createdAt             DateTime        @default(now()) @map("created_at")
-  updatedAt             DateTime        @updatedAt @map("updated_at")
-  donation              Donation?       @relation(fields: [donationId], references: [id], onDelete: Restrict)
+  createdAt             DateTime          @default(now()) @map("created_at")
+  updatedAt             DateTime          @updatedAt @map("updated_at")
+  donation              Donation?         @relation(fields: [donationId], references: [id], onDelete: Restrict)
+  zakatTransaction      ZakatTransaction? @relation(fields: [zakatTransactionId], references: [id], onDelete: Restrict)
 
   @@index([orderId])
   @@index([status])
@@ -399,4 +408,61 @@ model SiteSetting {
 
   @@index([key])
   @@map("site_settings")
+}
+
+model ZakatCalculationConfig {
+  id                    String             @id @default(cuid())
+  isActive              Boolean            @default(false) @map("is_active")
+  effectiveFrom         DateTime           @default(now()) @map("effective_from")
+  goldPricePerGram      Decimal            @map("gold_price_per_gram") @db.Decimal(15, 2)
+  nisabGoldGrams        Decimal            @map("nisab_gold_grams") @db.Decimal(10, 4)
+  nisabIncomeMonthly    Decimal            @map("nisab_income_monthly") @db.Decimal(15, 2)
+  nisabMaal             Decimal            @map("nisab_maal") @db.Decimal(15, 2)
+  rateIncome            Decimal            @map("rate_income") @db.Decimal(6, 5)
+  rateMaal              Decimal            @map("rate_maal") @db.Decimal(6, 5)
+  fitrahAmountPerPerson Decimal            @map("fitrah_amount_per_person") @db.Decimal(15, 2)
+  fitrahRiceKgPerPerson Decimal?           @map("fitrah_rice_kg_per_person") @db.Decimal(6, 3)
+  hijriYear             Int?               @map("hijri_year")
+  sourceNote            String             @map("source_note") @db.Text
+  createdById           String?            @map("created_by_id")
+  createdAt             DateTime           @default(now()) @map("created_at")
+  updatedAt             DateTime           @updatedAt @map("updated_at")
+  createdBy             User?              @relation("ZakatConfigCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  transactions          ZakatTransaction[]
+
+  @@index([isActive])
+  @@index([effectiveFrom])
+  @@index([createdAt])
+  @@map("zakat_calculation_configs")
+}
+
+model ZakatTransaction {
+  id                  String                 @id @default(cuid())
+  orderId             String                 @unique @map("order_id")
+  idempotencyKey      String?                @unique @map("idempotency_key")
+  userId              String?                @map("user_id")
+  muzakkiName         String                 @map("muzakki_name")
+  muzakkiEmail        String?                @map("muzakki_email")
+  muzakkiPhone        String?                @map("muzakki_phone")
+  zakatType           ZakatType              @map("zakat_type")
+  amount              Decimal                @db.Decimal(15, 2)
+  calculationSnapshot Json                   @map("calculation_snapshot")
+  configId            String                 @map("config_id")
+  status              DonationStatus         @default(PENDING)
+  paidAt              DateTime?              @map("paid_at")
+  isAnonymous         Boolean                @default(false) @map("is_anonymous")
+  isDemo              Boolean                @default(false) @map("is_demo")
+  createdAt           DateTime               @default(now()) @map("created_at")
+  updatedAt           DateTime               @updatedAt @map("updated_at")
+  user                User?                  @relation(fields: [userId], references: [id], onDelete: SetNull)
+  config              ZakatCalculationConfig @relation(fields: [configId], references: [id], onDelete: Restrict)
+  payment             PaymentTransaction?
+
+  @@index([userId])
+  @@index([status])
+  @@index([orderId])
+  @@index([zakatType])
+  @@index([createdAt])
+  @@index([userId, status, createdAt])
+  @@map("zakat_transactions")
 }

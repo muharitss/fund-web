@@ -96,12 +96,17 @@ export const idempotencyKeySchema = z
 export const createSnapRequestSchema = z
   .object({
     donationId: z.string().trim().min(1).max(64).optional(),
+    zakatTransactionId: z.string().trim().min(1).max(64).optional(),
     orderId: z.string().trim().min(1).max(64).optional(),
   })
   .strict()
-  .refine((data) => Boolean(data.donationId || data.orderId), {
-    message: "donationId atau orderId wajib diisi",
-  });
+  .refine(
+    (data) =>
+      Boolean(data.donationId || data.zakatTransactionId || data.orderId),
+    {
+      message: "donationId, zakatTransactionId, atau orderId wajib diisi",
+    },
+  );
 
 export const reconcileRequestSchema = z
   .object({

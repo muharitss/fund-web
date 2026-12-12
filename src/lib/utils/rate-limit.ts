@@ -118,6 +118,18 @@ export function checkDonationCreateRateLimit(
   return store.increment(`donation:${ip.trim()}`, windowMs, max);
 }
 
+export function checkZakatCreateRateLimit(
+  ip: string,
+  store: RateLimitStore = defaultRateLimitStore,
+): RateLimitResult {
+  const max = readPositiveInt(process.env.RATE_LIMIT_ZAKAT_MAX, 10);
+  const windowMs = readPositiveInt(
+    process.env.RATE_LIMIT_ZAKAT_WINDOW_MS,
+    10 * 60 * 1000,
+  );
+  return store.increment(`zakat:${ip.trim()}`, windowMs, max);
+}
+
 export function checkReconcileRateLimit(
   ip: string,
   orderId: string,

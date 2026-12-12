@@ -1,0 +1,154 @@
+import "server-only";
+import { AuditActorType, Prisma, Role } from "@prisma/client";
+import { writeAuditLog } from "@/features/audit/services/write-audit-log";
+import { prisma } from "@/lib/db/prisma";
+import {
+  zakatConfigInputSchema,
+  type ZakatConfigInput,
+} from "@/lib/validations/zakat-config";
+import {
+  mapZakatConfigRow,
+  type ActiveZakatConfig,
+  type ZakatConfigRow,
+} from "./get-active-config";
+
+export interface SaveZakatConfigRepository {
+  activateNewConfig(input: {
+    data: ZakatConfigInput;
+    actorId: string;
+    ip?: string | null;
+  }): Promise<ZakatConfigRow>;
+}
+
+function toAuditSnapshot(config: ActiveZakatConfig): Prisma.InputJsonValue {
+  return {
+    id: config.id,
+    isActive: config.isActive,
+    effectiveFrom: config.effectiveFrom,
+    goldPricePerGram: config.goldPricePerGram,
+    nisabGoldGrams: config.nisabGoldGrams,
+    nisabIncomeMonthly: config.nisabIncomeMonthly,
+    nisabMaal: config.nisabMaal,
+    rateIncome: config.rateIncome,
+    rateMaal: config.rateMaal,
+    fitrahAmountPerPerson: config.fitrahAmountPerPerson,
+    fitrahRiceKgPerPerson: config.fitrahRiceKgPerPerson,
+    hijriYear: config.hijriYear,
+    sourceNote: config.sourceNote,
+  };
+}
+
+const prismaRepo: SaveZakatConfigRepository = {
+  activateNewConfig: ({ data, actorId, ip }) =>
+    prisma.$transaction(async (tx) => {
+      const previous = await tx.zakatCalculationConfig.findFirst({
+        where: { isActive: true },
+        orderBy: { createdAt: "desc" },
+      });
+
+      await tx.zakatCalculationConfig.updateMany({
+        where: { isActive: true },
+        data: { isActive: false },
+      });
+
+      const created = await tx.zakatCalculationConfig.create({
+        data: {
+          isActive: true,
+          effectiveFrom: data.effectiveFrom,
+          goldPricePerGram: String(data.goldPricePerGram),
+          nisabGoldGrams: String(data.nisabGoldGrams),
+          nisabIncomeMonthly: String(data.nisabIncomeMonthly),
+          nisabMaal: String(data.nisabMaal),
+          rateIncome: String(data.rateIncome),
+          rateMaal: String(data.rateMaal),
+          fitrahAmountPerPerson: String(data.fitrahAmountPerPerson),
+          fitrahRiceKgPerPerson:
+            data.fitrahRiceKgPerPerson !== null
+              ? String(data.fitrahRiceKgPerPerson)
+              : null,
+          hijriYear: data.hijriYear,
+          sourceNote: data.sourceNote,
+          createdById: actorId,
+        },
+      });
+
+      await writeAuditLog(tx, {
+        actorId,
+        actorType: AuditActorType.ADMIN,
+        action: "ZAKAT_CONFIG_ACTIVATED",
+        entityType: "ZakatCalculationConfig",
+        entityId: created.id,
+        before: previous
+          ? toAuditSnapshot(mapZakatConfigRow(previous))
+          : undefined,
+        after: toAuditSnapshot(mapZakatConfigRow(created)),
+        ip,
+      });
+
+      return created;
+    }),
+};
+
+export interface SaveZakatConfigContext {
+  actor: { id: string; role: Role } | null;
+  ip?: string | null;
+}
+
+export type SaveZakatConfigResult =
+  | { ok: true; config: ActiveZakatConfig }
+  | {
+      ok: false;
+      statusCode: 400 | 401 | 403;
+      message: string;
+      fieldErrors?: Record<string, string>;
+    };
+
+export async function saveAndActivateZakatConfig(
+  rawInput: unknown,
+  context: SaveZakatConfigContext,
+  repo: SaveZakatConfigRepository = prismaRepo,
+): Promise<SaveZakatConfigResult> {
+  if (!context.actor) {
+    return {
+      ok: false,
+      statusCode: 401,
+      message: "Autentikasi diperlukan.",
+    };
+  }
+
+  if (context.actor.role !== Role.ADMIN) {
+    return {
+      ok: false,
+      statusCode: 403,
+      message: "Hanya admin yang dapat mengubah konfigurasi nisab zakat.",
+    };
+  }
+
+  const parsed = zakatConfigInputSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) {
+      const key = String(issue.path[0] ?? "");
+      if (key && !fieldErrors[key]) {
+        fieldErrors[key] = issue.message;
+      }
+    }
+    return {
+      ok: false,
+      statusCode: 400,
+      message: "Data konfigurasi nisab tidak valid.",
+      fieldErrors,
+    };
+  }
+
+  const created = await repo.activateNewConfig({
+    data: parsed.data,
+    actorId: context.actor.id,
+    ip: context.ip,
+  });
+
+  return {
+    ok: true,
+    config: mapZakatConfigRow(created),
+  };
+}

@@ -4,7 +4,7 @@
 - Phase: 4
 - Dependensi: phase-4/task-03, phase-3/task-04, phase-3/task-05
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Menghubungkan transaksi zakat ke Midtrans Snap dan memperluas webhook agar memproses zakat lewat jalur yang sama.
@@ -33,23 +33,23 @@ Menghubungkan transaksi zakat ke Midtrans Snap dan memperluas webhook agar mempr
 - `tests/integration/webhook-zakat.test.ts` (PAID, duplikat, nominal beda, ledger zakat terpisah)
 
 ## Acceptance Criteria
-- [ ] Pembayaran zakat melalui Snap berjalan (mock atau sandbox).
-- [ ] Webhook zakat idempotent.
-- [ ] Ledger zakat bertipe `ZAKAT` dan terpisah dari donasi.
-- [ ] Tidak ada duplikasi logika antara donasi dan zakat.
-- [ ] Test webhook donasi yang sudah ada tetap lulus.
-- [ ] Lint, typecheck, test lulus.
+- [x] Pembayaran zakat melalui Snap berjalan (mock atau sandbox).
+- [x] Webhook zakat idempotent.
+- [x] Ledger zakat bertipe `ZAKAT` dan terpisah dari donasi.
+- [x] Tidak ada duplikasi logika antara donasi dan zakat.
+- [x] Test webhook donasi yang sudah ada tetap lulus.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Kredensial sama dengan phase-3/task-04. Jangan klaim sandbox berhasil tanpa pengujian nyata.

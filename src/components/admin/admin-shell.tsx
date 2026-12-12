@@ -2,7 +2,9 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
+  Calculator,
   ChevronRight,
   LayoutDashboard,
   Menu,
@@ -25,6 +27,11 @@ export interface AdminShellProps {
 
 const ADMIN_LINKS = [
   { label: "Ringkasan", href: "/admin", icon: LayoutDashboard },
+  {
+    label: "Konfigurasi Zakat",
+    href: "/admin/zakat/konfigurasi",
+    icon: Calculator,
+  },
 ];
 
 export function AdminShell({
@@ -34,6 +41,7 @@ export function AdminShell({
   children,
 }: AdminShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const pathname = usePathname() ?? "/admin";
 
   const sidebarContent = (
     <div className="flex h-full flex-col">
@@ -57,12 +65,21 @@ export function AdminShell({
       <nav aria-label="Menu admin" className="flex-1 space-y-1 p-3">
         {ADMIN_LINKS.map((item) => {
           const Icon = item.icon;
+          const isActive =
+            item.href === "/admin"
+              ? pathname === "/admin"
+              : pathname.startsWith(item.href);
           return (
             <Link
               key={item.href}
               href={item.href}
               onClick={() => setSidebarOpen(false)}
-              className="flex min-h-11 items-center gap-2.5 rounded-lg bg-primary-soft px-3 text-sm font-medium text-primary-hover"
+              className={cn(
+                "flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-sm font-medium transition-colors",
+                isActive
+                  ? "bg-primary-soft text-primary-hover"
+                  : "text-ink-700 hover:bg-slate-100",
+              )}
             >
               <Icon className="h-4 w-4" aria-hidden="true" />
               <span>{item.label}</span>

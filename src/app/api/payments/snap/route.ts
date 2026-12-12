@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createSnapForDonation } from "@/features/payments/services/create-snap";
+import { createSnapForOrder } from "@/features/payments/services/create-snap";
 
 export async function POST(request: Request) {
   let body: unknown;
@@ -13,7 +13,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const result = await createSnapForDonation(body);
+    const result = await createSnapForOrder(body);
     if (!result.ok) {
       return NextResponse.json(
         { error: result.message },

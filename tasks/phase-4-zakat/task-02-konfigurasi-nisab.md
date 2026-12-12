@@ -4,7 +4,7 @@
 - Phase: 4
 - Dependensi: phase-1/task-06
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Menyimpan parameter perhitungan zakat di database dan menyediakan halaman admin untuk mengelolanya dengan riwayat perubahan.
@@ -39,23 +39,23 @@ Menyimpan parameter perhitungan zakat di database dan menyediakan halaman admin 
 - `tests/unit/zakat-config-validation.test.ts`, `tests/integration/zakat-config.test.ts`
 
 ## Acceptance Criteria
-- [ ] Admin bisa membuat dan mengaktifkan konfigurasi baru.
-- [ ] Hanya satu konfigurasi aktif.
-- [ ] `sourceNote` wajib.
-- [ ] Non-admin ditolak di server.
-- [ ] Perubahan tercatat di audit log.
-- [ ] Lint, typecheck, test lulus.
+- [x] Admin bisa membuat dan mengaktifkan konfigurasi baru.
+- [x] Hanya satu konfigurasi aktif.
+- [x] `sourceNote` wajib.
+- [x] Non-admin ditolak di server.
+- [x] Perubahan tercatat di audit log.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Nilai nisab dan harga emas berubah dari waktu ke waktu; lembaga bertanggung jawab memperbarui dan memverifikasinya dengan sumber resmi.

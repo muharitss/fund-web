@@ -4,7 +4,7 @@
 - Phase: 4
 - Dependensi: phase-4/task-04, phase-3/task-07
 - Estimasi: S
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Menampilkan riwayat zakat milik user login, terpisah dari donasi namun mudah ditemukan.
@@ -31,21 +31,21 @@ Menampilkan riwayat zakat milik user login, terpisah dari donasi namun mudah dit
 - `tests/integration/user-zakat-history.test.ts` (termasuk uji IDOR)
 
 ## Acceptance Criteria
-- [ ] User hanya melihat zakatnya sendiri.
-- [ ] ID user lain menghasilkan 404.
-- [ ] Zakat dan donasi tidak tercampur di total.
-- [ ] Lint, typecheck, test lulus.
+- [x] User hanya melihat zakatnya sendiri.
+- [x] ID user lain menghasilkan 404.
+- [x] Zakat dan donasi tidak tercampur di total.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Guest tidak punya riwayat; halaman status pembayaran tetap bisa diakses via orderId.

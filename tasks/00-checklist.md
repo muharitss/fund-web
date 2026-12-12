@@ -35,11 +35,11 @@ Centang setiap task setelah selesai sesuai Definition of Done.
 - [x] phase-3/task-07 Riwayat transaksi
 
 ## Phase 4 — Zakat
-- [ ] phase-4/task-01 Kalkulator zakat (kerjakan setelah phase-4/task-02)
-- [ ] phase-4/task-02 Konfigurasi nisab
-- [ ] phase-4/task-03 Zakat transaction
-- [ ] phase-4/task-04 Pembayaran zakat
-- [ ] phase-4/task-05 Riwayat zakat
+- [x] phase-4/task-01 Kalkulator zakat (kerjakan setelah phase-4/task-02)
+- [x] phase-4/task-02 Konfigurasi nisab
+- [x] phase-4/task-03 Zakat transaction
+- [x] phase-4/task-04 Pembayaran zakat
+- [x] phase-4/task-05 Riwayat zakat
 
 ## Phase 5 — User Account
 - [ ] phase-5/task-01 Dashboard akun

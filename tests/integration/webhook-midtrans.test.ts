@@ -54,10 +54,13 @@ function createInMemoryPaymentState(initialStatus: DonationStatus = DonationStat
     async findOrder(orderId) {
       if (orderId !== donation.orderId) return null;
       return {
-        donation: {
-          ...donation,
-          amount: { toString: () => donation.amount },
-        },
+        entityType: "DONATION",
+        entityId: donation.id,
+        orderId: donation.orderId,
+        programId: donation.programId,
+        amount: { toString: () => donation.amount },
+        status: donation.status,
+        paidAt: donation.paidAt,
         payment: { id: "pay_1", currency: "IDR", status: donation.status },
       };
     },

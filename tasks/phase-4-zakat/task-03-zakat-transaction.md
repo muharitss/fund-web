@@ -4,7 +4,7 @@
 - Phase: 4
 - Dependensi: phase-4/task-01, phase-4/task-02, phase-3/task-05
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Model dan service pembuatan transaksi zakat yang **terpisah** dari donasi, dengan nominal dihitung ulang di server.
@@ -41,24 +41,24 @@ Model dan service pembuatan transaksi zakat yang **terpisah** dari donasi, denga
 - `tests/integration/create-zakat-transaction.test.ts`
 
 ## Acceptance Criteria
-- [ ] Nominal selalu dihitung ulang di server.
-- [ ] Nominal lebih kecil dari hasil hitung ditolak.
-- [ ] Snapshot konfigurasi tersimpan.
-- [ ] Guest dan user bisa membuat transaksi zakat.
-- [ ] Idempotency dan rate limit aktif.
-- [ ] Zakat tidak mengubah agregasi program.
-- [ ] Lint, typecheck, test lulus.
+- [x] Nominal selalu dihitung ulang di server.
+- [x] Nominal lebih kecil dari hasil hitung ditolak.
+- [x] Snapshot konfigurasi tersimpan.
+- [x] Guest dan user bisa membuat transaksi zakat.
+- [x] Idempotency dan rate limit aktif.
+- [x] Zakat tidak mengubah agregasi program.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Opsi nominal manual tanpa kalkulator (zakat langsung) ditunda kecuali diputuskan pemilik produk; jangan menambah sendiri.

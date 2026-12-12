@@ -31,15 +31,16 @@ export interface PaymentEventInput {
   ip?: string | null;
 }
 
+export type PaymentOrderEntityType = "DONATION" | "ZAKAT";
+
 export interface PaymentOrderRecord {
-  donation: {
-    id: string;
-    orderId: string;
-    programId: string;
-    amount: { toString(): string };
-    status: DonationStatus;
-    paidAt: Date | null;
-  };
+  entityType: PaymentOrderEntityType;
+  entityId: string;
+  orderId: string;
+  programId?: string;
+  amount: { toString(): string };
+  status: DonationStatus;
+  paidAt: Date | null;
   payment: {
     id: string;
     currency: string;
@@ -63,7 +64,8 @@ export interface PaymentEventRepository {
   findOrder(orderId: string): Promise<PaymentOrderRecord | null>;
   recordAnomalyAudit(input: {
     orderId: string;
-    donationId: string;
+    entityType: PaymentOrderEntityType;
+    entityId: string;
     expectedAmount: string;
     receivedAmount: string;
     currency: string;
@@ -71,9 +73,10 @@ export interface PaymentEventRepository {
     actorType: AuditActorType;
   }): Promise<void>;
   applyTransition(input: {
-    donationId: string;
+    entityType: PaymentOrderEntityType;
+    entityId: string;
     orderId: string;
-    programId: string;
+    programId?: string;
     amount: string;
     fromStatus: DonationStatus;
     toStatus: DonationStatus;
@@ -148,6 +151,68 @@ const prismaRepo: PaymentEventRepository = {
       })
       .then(() => undefined),
   findOrder: async (orderId) => {
+    // Tentukan entitas utama dari relasi PaymentTransaction sebelum fallback tabel transaksi.
+    const payment = await prisma.paymentTransaction.findUnique({
+      where: { orderId },
+      select: {
+        id: true,
+        currency: true,
+        status: true,
+        donation: {
+          select: {
+            id: true,
+            orderId: true,
+            programId: true,
+            amount: true,
+            status: true,
+            paidAt: true,
+          },
+        },
+        zakatTransaction: {
+          select: {
+            id: true,
+            orderId: true,
+            amount: true,
+            status: true,
+            paidAt: true,
+          },
+        },
+      },
+    });
+
+    if (payment?.donation) {
+      return {
+        entityType: "DONATION",
+        entityId: payment.donation.id,
+        orderId: payment.donation.orderId,
+        programId: payment.donation.programId,
+        amount: payment.donation.amount,
+        status: payment.donation.status,
+        paidAt: payment.donation.paidAt,
+        payment: {
+          id: payment.id,
+          currency: payment.currency,
+          status: payment.status,
+        },
+      };
+    }
+
+    if (payment?.zakatTransaction) {
+      return {
+        entityType: "ZAKAT",
+        entityId: payment.zakatTransaction.id,
+        orderId: payment.zakatTransaction.orderId,
+        amount: payment.zakatTransaction.amount,
+        status: payment.zakatTransaction.status,
+        paidAt: payment.zakatTransaction.paidAt,
+        payment: {
+          id: payment.id,
+          currency: payment.currency,
+          status: payment.status,
+        },
+      };
+    }
+
     const donation = await prisma.donation.findUnique({
       where: { orderId },
       select: {
@@ -157,30 +222,52 @@ const prismaRepo: PaymentEventRepository = {
         amount: true,
         status: true,
         paidAt: true,
-        payment: {
-          select: { id: true, currency: true, status: true },
-        },
       },
     });
-    if (!donation) return null;
-    return {
-      donation: {
-        id: donation.id,
+    if (donation) {
+      return {
+        entityType: "DONATION",
+        entityId: donation.id,
         orderId: donation.orderId,
         programId: donation.programId,
         amount: donation.amount,
         status: donation.status,
         paidAt: donation.paidAt,
+        payment: null,
+      };
+    }
+
+    const zakat = await prisma.zakatTransaction.findUnique({
+      where: { orderId },
+      select: {
+        id: true,
+        orderId: true,
+        amount: true,
+        status: true,
+        paidAt: true,
       },
-      payment: donation.payment,
-    };
+    });
+    if (zakat) {
+      return {
+        entityType: "ZAKAT",
+        entityId: zakat.id,
+        orderId: zakat.orderId,
+        amount: zakat.amount,
+        status: zakat.status,
+        paidAt: zakat.paidAt,
+        payment: null,
+      };
+    }
+
+    return null;
   },
   recordAnomalyAudit: (input) =>
     writeAuditLog(prisma, {
       actorType: input.actorType,
       action: "PAYMENT_AMOUNT_ANOMALY",
-      entityType: "Donation",
-      entityId: input.donationId,
+      entityType:
+        input.entityType === "ZAKAT" ? "ZakatTransaction" : "Donation",
+      entityId: input.entityId,
       before: {
         orderId: input.orderId,
         expectedAmount: input.expectedAmount,
@@ -193,13 +280,22 @@ const prismaRepo: PaymentEventRepository = {
     }),
   applyTransition: (input) =>
     prisma.$transaction(async (tx) => {
-      const updated = await tx.donation.updateMany({
-        where: { id: input.donationId, status: input.fromStatus },
-        data: {
-          status: input.toStatus,
-          paidAt: input.paidAt,
-        },
-      });
+      const updated =
+        input.entityType === "ZAKAT"
+          ? await tx.zakatTransaction.updateMany({
+              where: { id: input.entityId, status: input.fromStatus },
+              data: {
+                status: input.toStatus,
+                paidAt: input.paidAt,
+              },
+            })
+          : await tx.donation.updateMany({
+              where: { id: input.entityId, status: input.fromStatus },
+              data: {
+                status: input.toStatus,
+                paidAt: input.paidAt,
+              },
+            });
 
       if (updated.count === 0) {
         return { applied: false };
@@ -210,7 +306,9 @@ const prismaRepo: PaymentEventRepository = {
         create: {
           orderId: input.orderId,
           provider: PaymentProvider.MIDTRANS,
-          donationId: input.donationId,
+          donationId: input.entityType === "DONATION" ? input.entityId : null,
+          zakatTransactionId:
+            input.entityType === "ZAKAT" ? input.entityId : null,
           grossAmount: input.amount,
           currency: "IDR",
           status: input.toStatus,
@@ -226,55 +324,80 @@ const prismaRepo: PaymentEventRepository = {
         },
       });
 
-      if (
+      const isFirstPaid =
         input.fromStatus === DonationStatus.PENDING &&
-        input.toStatus === DonationStatus.PAID
-      ) {
-        await tx.program.update({
-          where: { id: input.programId },
-          data: {
-            collectedAmount: { increment: input.amount },
-            donorCount: { increment: 1 },
-          },
-        });
-
-        await recordLedgerEntry(tx, {
-          entryType: LedgerEntryType.DONATION_IN,
-          fundType: FundType.DONATION,
-          amount: input.amount,
-          programId: input.programId,
-          referenceType: "Donation",
-          referenceId: input.donationId,
-          description: `Donasi masuk ${input.orderId}`,
-        });
-      } else if (
+        input.toStatus === DonationStatus.PAID;
+      const isRefund =
         input.fromStatus === DonationStatus.PAID &&
-        input.toStatus === DonationStatus.REFUNDED
-      ) {
-        await tx.program.update({
-          where: { id: input.programId },
-          data: {
-            collectedAmount: { decrement: input.amount },
-            donorCount: { decrement: 1 },
-          },
-        });
+        input.toStatus === DonationStatus.REFUNDED;
 
-        await recordLedgerEntry(tx, {
-          entryType: LedgerEntryType.REFUND_OUT,
-          fundType: FundType.DONATION,
-          amount: input.amount,
-          programId: input.programId,
-          referenceType: "Donation",
-          referenceId: input.donationId,
-          description: `Refund donasi ${input.orderId}`,
-        });
+      if (input.entityType === "DONATION" && input.programId) {
+        if (isFirstPaid) {
+          await tx.program.update({
+            where: { id: input.programId },
+            data: {
+              collectedAmount: { increment: input.amount },
+              donorCount: { increment: 1 },
+            },
+          });
+          await recordLedgerEntry(tx, {
+            entryType: LedgerEntryType.DONATION_IN,
+            fundType: FundType.DONATION,
+            amount: input.amount,
+            programId: input.programId,
+            referenceType: "Donation",
+            referenceId: input.entityId,
+            description: `Donasi masuk ${input.orderId}`,
+          });
+        } else if (isRefund) {
+          await tx.program.update({
+            where: { id: input.programId },
+            data: {
+              collectedAmount: { decrement: input.amount },
+              donorCount: { decrement: 1 },
+            },
+          });
+          await recordLedgerEntry(tx, {
+            entryType: LedgerEntryType.REFUND_OUT,
+            fundType: FundType.DONATION,
+            amount: input.amount,
+            programId: input.programId,
+            referenceType: "Donation",
+            referenceId: input.entityId,
+            description: `Refund donasi ${input.orderId}`,
+          });
+        }
+      } else if (input.entityType === "ZAKAT") {
+        // Zakat dicatat terpisah di ledger ZAKAT dan tidak mengubah Program.collectedAmount.
+        if (isFirstPaid) {
+          await recordLedgerEntry(tx, {
+            entryType: LedgerEntryType.ZAKAT_IN,
+            fundType: FundType.ZAKAT,
+            amount: input.amount,
+            programId: null,
+            referenceType: "ZakatTransaction",
+            referenceId: input.entityId,
+            description: `Zakat masuk ${input.orderId}`,
+          });
+        } else if (isRefund) {
+          await recordLedgerEntry(tx, {
+            entryType: LedgerEntryType.REFUND_OUT,
+            fundType: FundType.ZAKAT,
+            amount: input.amount,
+            programId: null,
+            referenceType: "ZakatTransaction",
+            referenceId: input.entityId,
+            description: `Refund zakat ${input.orderId}`,
+          });
+        }
       }
 
       await writeAuditLog(tx, {
         actorType: input.actorType,
         action: "PAYMENT_STATUS_CHANGED",
-        entityType: "Donation",
-        entityId: input.donationId,
+        entityType:
+          input.entityType === "ZAKAT" ? "ZakatTransaction" : "Donation",
+        entityId: input.entityId,
         before: { status: input.fromStatus },
         after: {
           status: input.toStatus,
@@ -375,7 +498,7 @@ export async function processPaymentEvent(
     return { outcome: "NOT_FOUND" };
   }
 
-  const dbAmount = record.donation.amount.toString();
+  const dbAmount = record.amount.toString();
   const expectedCurrency = record.payment?.currency ?? "IDR";
   const incomingCurrency = (input.currency ?? "IDR").trim().toUpperCase();
 
@@ -386,7 +509,8 @@ export async function processPaymentEvent(
     });
     await repo.recordAnomalyAudit({
       orderId: input.orderId,
-      donationId: record.donation.id,
+      entityType: record.entityType,
+      entityId: record.entityId,
       expectedAmount: dbAmount,
       receivedAmount: input.grossAmount,
       currency: incomingCurrency,
@@ -408,8 +532,8 @@ export async function processPaymentEvent(
     }
     return {
       outcome: "ANOMALY",
-      status: record.donation.status,
-      paidAt: record.donation.paidAt,
+      status: record.status,
+      paidAt: record.paidAt,
     };
   }
 
@@ -419,8 +543,8 @@ export async function processPaymentEvent(
   );
   if (
     !targetStatus ||
-    targetStatus === record.donation.status ||
-    !isValidStatusTransition(record.donation.status, targetStatus)
+    targetStatus === record.status ||
+    !isValidStatusTransition(record.status, targetStatus)
   ) {
     if (input.source === "WEBHOOK") {
       await recordWebhookOutcomeSafe(repo, {
@@ -437,23 +561,24 @@ export async function processPaymentEvent(
     }
     return {
       outcome: "IGNORED",
-      status: record.donation.status,
-      paidAt: record.donation.paidAt,
+      status: record.status,
+      paidAt: record.paidAt,
     };
   }
 
   const nextPaidAt =
     targetStatus === DonationStatus.PAID
-      ? (record.donation.paidAt ?? now)
-      : record.donation.paidAt;
+      ? (record.paidAt ?? now)
+      : record.paidAt;
 
   try {
     const result = await repo.applyTransition({
-      donationId: record.donation.id,
-      orderId: record.donation.orderId,
-      programId: record.donation.programId,
+      entityType: record.entityType,
+      entityId: record.entityId,
+      orderId: record.orderId,
+      programId: record.programId,
       amount: dbAmount,
-      fromStatus: record.donation.status,
+      fromStatus: record.status,
       toStatus: targetStatus,
       paidAt: nextPaidAt,
       paymentType: input.paymentType,
@@ -476,8 +601,8 @@ export async function processPaymentEvent(
     if (!result.applied) {
       return {
         outcome: "DUPLICATE",
-        status: record.donation.status,
-        paidAt: record.donation.paidAt,
+        status: record.status,
+        paidAt: record.paidAt,
       };
     }
   } catch (error) {

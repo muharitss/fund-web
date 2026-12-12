@@ -33,21 +33,56 @@ export interface ReconcileRepository {
 
 const prismaReconcileRepo: ReconcileRepository = {
   findOrderSummary: async (orderId) => {
-    const row = await prisma.donation.findUnique({
+    const payment = await prisma.paymentTransaction.findUnique({
       where: { orderId },
       select: {
-        orderId: true,
-        status: true,
-        paidAt: true,
-        payment: { select: { paymentType: true } },
+        paymentType: true,
+        donation: { select: { orderId: true, status: true, paidAt: true } },
+        zakatTransaction: {
+          select: { orderId: true, status: true, paidAt: true },
+        },
       },
     });
-    if (!row) return null;
+    if (payment?.donation) {
+      return {
+        orderId: payment.donation.orderId,
+        status: payment.donation.status,
+        paidAt: payment.donation.paidAt,
+        paymentType: payment.paymentType,
+      };
+    }
+    if (payment?.zakatTransaction) {
+      return {
+        orderId: payment.zakatTransaction.orderId,
+        status: payment.zakatTransaction.status,
+        paidAt: payment.zakatTransaction.paidAt,
+        paymentType: payment.paymentType,
+      };
+    }
+
+    const donation = await prisma.donation.findUnique({
+      where: { orderId },
+      select: { orderId: true, status: true, paidAt: true },
+    });
+    if (donation) {
+      return {
+        orderId: donation.orderId,
+        status: donation.status,
+        paidAt: donation.paidAt,
+        paymentType: null,
+      };
+    }
+
+    const zakat = await prisma.zakatTransaction.findUnique({
+      where: { orderId },
+      select: { orderId: true, status: true, paidAt: true },
+    });
+    if (!zakat) return null;
     return {
-      orderId: row.orderId,
-      status: row.status,
-      paidAt: row.paidAt,
-      paymentType: row.payment?.paymentType ?? null,
+      orderId: zakat.orderId,
+      status: zakat.status,
+      paidAt: zakat.paidAt,
+      paymentType: null,
     };
   },
 };
