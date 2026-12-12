@@ -4,7 +4,7 @@
 - Phase: 7
 - Dependensi: phase-7/task-01, phase-6/task-02
 - Estimasi: L
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Admin meninjau, menyetujui, menolak, mengaktifkan, menangguhkan, dan mengelola program serta kontennya.
@@ -46,23 +46,23 @@ Admin meninjau, menyetujui, menolak, mengaktifkan, menangguhkan, dan mengelola p
 - `tests/unit/program-status.test.ts`, `tests/integration/admin-program-review.test.ts`
 
 ## Acceptance Criteria
-- [ ] Semua transisi sah berfungsi; transisi tidak sah ditolak.
-- [ ] Penolakan dan penangguhan wajib alasan.
-- [ ] Setiap perubahan tercatat di audit log dan memicu notifikasi.
-- [ ] Non-admin ditolak di server.
-- [ ] Admin tidak bisa mengubah nominal dana dari halaman ini.
-- [ ] Lint, typecheck, test lulus.
+- [x] Semua transisi sah berfungsi; transisi tidak sah ditolak.
+- [x] Penolakan dan penangguhan wajib alasan.
+- [x] Setiap perubahan tercatat di audit log dan memicu notifikasi.
+- [x] Non-admin ditolak di server.
+- [x] Admin tidak bisa mengubah nominal dana dari halaman ini.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Penambahan kolom `isHidden` pada `ProgramUpdate` memerlukan migrasi baru.

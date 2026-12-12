@@ -1,6 +1,7 @@
 import "server-only";
 import { AuditActorType, FundraiserApplicationStatus } from "@prisma/client";
 import { FUNDRAISER_REAPPLY_COOLDOWN_DAYS } from "@/config/fundraiser";
+import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { prisma } from "@/lib/db/prisma";
 import { fundraiserApplicationSchema } from "@/lib/validations/fundraiser";
@@ -74,7 +75,7 @@ const prismaRepo: FundraiserApplyRepository = {
       await writeAuditLog(tx, {
         actorId: input.userId,
         actorType: AuditActorType.USER,
-        action: "FUNDRAISER_APPLIED",
+        action: AUDIT_ACTIONS.FUNDRAISER_APPLIED,
         entityType: "FundraiserApplication",
         entityId: app.id,
         after: { status: app.status },

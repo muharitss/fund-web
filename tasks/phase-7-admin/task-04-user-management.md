@@ -4,7 +4,7 @@
 - Phase: 7
 - Dependensi: phase-7/task-01, phase-1/task-06
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Admin dapat melihat, mencari, mengubah role, dan menonaktifkan pengguna dengan pengamanan terhadap eskalasi hak akses.
@@ -36,22 +36,22 @@ Admin dapat melihat, mencari, mengubah role, dan menonaktifkan pengguna dengan p
 - `tests/integration/admin-user-management.test.ts` (admin terakhir, self-demote, non-admin, sesi user nonaktif)
 
 ## Acceptance Criteria
-- [ ] Role dan status aktif dapat diubah oleh admin dengan alasan tercatat.
-- [ ] Admin terakhir tidak bisa diturunkan atau dinonaktifkan.
-- [ ] User nonaktif tidak bisa login maupun memakai sesi lama.
-- [ ] Hash password tidak pernah dikirim ke client.
-- [ ] Lint, typecheck, test lulus.
+- [x] Role dan status aktif dapat diubah oleh admin dengan alasan tercatat.
+- [x] Admin terakhir tidak bisa diturunkan atau dinonaktifkan.
+- [x] User nonaktif tidak bisa login maupun memakai sesi lama.
+- [x] Hash password tidak pernah dikirim ke client.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Guard `getCurrentUser()` harus mengecek `isActive` dari DB (atau token yang dibatalkan), bukan hanya dari JWT.

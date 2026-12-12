@@ -4,7 +4,7 @@
 - Phase: 7
 - Dependensi: phase-7/task-01, phase-3/task-02, phase-3/task-05
 - Estimasi: S
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Admin memoderasi doa donatur sebelum tampil publik.
@@ -34,23 +34,23 @@ Admin memoderasi doa donatur sebelum tampil publik.
 - `tests/integration/prayer-moderation.test.ts` (donasi belum PAID, anonim, massal, non-admin)
 
 ## Acceptance Criteria
-- [ ] Hanya doa dari donasi `PAID` yang tampil di antrean dan bisa disetujui.
-- [ ] Doa non-approved tidak pernah tampil publik.
-- [ ] Anonim tetap "Hamba Allah" di publik.
-- [ ] Aksi massal terbatas dan tercatat.
-- [ ] Non-admin ditolak.
-- [ ] Lint, typecheck, test lulus.
+- [x] Hanya doa dari donasi `PAID` yang tampil di antrean dan bisa disetujui.
+- [x] Doa non-approved tidak pernah tampil publik.
+- [x] Anonim tetap "Hamba Allah" di publik.
+- [x] Aksi massal terbatas dan tercatat.
+- [x] Non-admin ditolak.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Tidak ada.

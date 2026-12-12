@@ -1,6 +1,7 @@
 import "server-only";
 import { AuditActorType, ProgramStatus } from "@prisma/client";
 import { PROGRAM_COVER_MAX_BYTES } from "@/config/program";
+import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import {
   deleteCloudinaryAsset,
@@ -91,7 +92,7 @@ const prismaRepo: UpdateProgramRepository = {
       await writeAuditLog(tx, {
         actorId: input.userId,
         actorType: AuditActorType.USER,
-        action: "PROGRAM_UPDATED",
+        action: AUDIT_ACTIONS.PROGRAM_UPDATED,
         entityType: "Program",
         entityId: input.programId,
         before: { status: input.prevStatus },

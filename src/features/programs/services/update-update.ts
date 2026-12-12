@@ -1,5 +1,6 @@
 import "server-only";
 import { AuditActorType, ProgramStatus } from "@prisma/client";
+import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { prisma } from "@/lib/db/prisma";
 import { sanitizeHtml } from "@/lib/utils/sanitize";
@@ -64,7 +65,7 @@ const prismaRepo: UpdateProgramUpdateRepository = {
       await writeAuditLog(tx, {
         actorId: input.userId,
         actorType: AuditActorType.USER,
-        action: "PROGRAM_UPDATE_EDITED",
+        action: AUDIT_ACTIONS.PROGRAM_UPDATE_EDITED,
         entityType: "ProgramUpdate",
         entityId: input.updateId,
         before: { title: input.prevTitle },

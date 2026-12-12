@@ -37,8 +37,20 @@ function normalizeLedgerAmount(
   entryType: LedgerEntryType,
   rawAmount: string,
 ): string {
-  const cleaned = rawAmount.trim().replace(/^[+-]/, "");
-  return OUTFLOW_TYPES.has(entryType) ? `-${cleaned}` : cleaned;
+  const trimmed = rawAmount.trim();
+  const isNegative = trimmed.startsWith("-");
+  const cleaned = trimmed.replace(/^[+-]/, "");
+  if (!/^\d+(?:\.\d{1,2})?$/.test(cleaned) || Number(cleaned) === 0) {
+    throw new Error("Nominal entri ledger harus valid dan tidak boleh nol.");
+  }
+
+  if (OUTFLOW_TYPES.has(entryType)) {
+    return `-${cleaned}`;
+  }
+  if (entryType === LedgerEntryType.ADJUSTMENT) {
+    return isNegative ? `-${cleaned}` : cleaned;
+  }
+  return cleaned;
 }
 
 /** Catat entri ledger immutable (append-only; tidak pernah update/delete). */

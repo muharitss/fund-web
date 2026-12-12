@@ -1,5 +1,6 @@
 import "server-only";
 import { AuditActorType } from "@prisma/client";
+import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { deleteCloudinaryAsset } from "@/lib/cloudinary/upload";
 import { prisma } from "@/lib/db/prisma";
@@ -50,7 +51,7 @@ const prismaRepo: DeleteUpdateRepository = {
       await writeAuditLog(tx, {
         actorId: input.userId,
         actorType: AuditActorType.USER,
-        action: "PROGRAM_UPDATE_DELETED",
+        action: AUDIT_ACTIONS.PROGRAM_UPDATE_DELETED,
         entityType: "ProgramUpdate",
         entityId: input.updateId,
         before: {

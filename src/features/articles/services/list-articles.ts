@@ -57,6 +57,7 @@ export function buildPublishedArticleWhere(
   now: Date = new Date(),
 ): Prisma.ArticleWhereInput {
   return {
+    isArchived: false,
     status: ArticleStatus.PUBLISHED,
     publishedAt: {
       not: null,
@@ -78,7 +79,7 @@ export interface ListArticlesRepository {
 const defaultRepo: ListArticlesRepository = {
   findCategories: () =>
     prisma.articleCategory.findMany({
-      orderBy: { name: "asc" },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       select: { id: true, slug: true, name: true },
     }),
   findFeatured: (now) =>

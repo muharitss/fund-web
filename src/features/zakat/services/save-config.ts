@@ -1,5 +1,6 @@
 import "server-only";
 import { AuditActorType, Prisma, Role } from "@prisma/client";
+import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { prisma } from "@/lib/db/prisma";
 import {
@@ -75,7 +76,7 @@ const prismaRepo: SaveZakatConfigRepository = {
       await writeAuditLog(tx, {
         actorId,
         actorType: AuditActorType.ADMIN,
-        action: "ZAKAT_CONFIG_ACTIVATED",
+        action: AUDIT_ACTIONS.ZAKAT_CONFIG_ACTIVATED,
         entityType: "ZakatCalculationConfig",
         entityId: created.id,
         before: previous

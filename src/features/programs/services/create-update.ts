@@ -5,6 +5,7 @@ import {
   PROGRAM_UPDATE_IMAGE_MAX_BYTES,
   PROGRAM_UPDATE_MAX_IMAGES,
 } from "@/config/program";
+import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import {
   isCloudinaryConfigured,
@@ -71,7 +72,7 @@ const prismaRepo: CreateUpdateRepository = {
       await writeAuditLog(tx, {
         actorId: input.userId,
         actorType: AuditActorType.USER,
-        action: "PROGRAM_UPDATE_CREATED",
+        action: AUDIT_ACTIONS.PROGRAM_UPDATE_CREATED,
         entityType: "ProgramUpdate",
         entityId: update.id,
         after: {

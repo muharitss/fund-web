@@ -4,6 +4,7 @@ import {
   VerificationDocumentType,
   VerificationStatus,
 } from "@prisma/client";
+import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { isCloudinaryConfigured } from "@/lib/cloudinary/upload";
 import { prisma } from "@/lib/db/prisma";
@@ -67,7 +68,7 @@ const prismaRepo: SubmitVerificationRepository = {
       await writeAuditLog(tx, {
         actorId: userId,
         actorType: AuditActorType.USER,
-        action: "ORGANIZER_VERIFICATION_SUBMITTED",
+        action: AUDIT_ACTIONS.ORGANIZER_VERIFICATION_SUBMITTED,
         entityType: "OrganizerProfile",
         entityId: organizerId,
         before: { verificationStatus: prevStatus },

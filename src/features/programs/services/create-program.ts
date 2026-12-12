@@ -6,6 +6,7 @@ import {
   VerificationStatus,
 } from "@prisma/client";
 import { PROGRAM_COVER_MAX_BYTES } from "@/config/program";
+import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import {
   isCloudinaryConfigured,
@@ -100,7 +101,7 @@ const prismaRepo: CreateProgramRepository = {
       await writeAuditLog(tx, {
         actorId: input.userId,
         actorType: AuditActorType.USER,
-        action: "PROGRAM_DRAFT_CREATED",
+        action: AUDIT_ACTIONS.PROGRAM_DRAFT_CREATED,
         entityType: "Program",
         entityId: program.id,
         after: {

@@ -4,7 +4,7 @@
 - Phase: 7
 - Dependensi: phase-7/task-01, phase-3/task-05, phase-4/task-04
 - Estimasi: L
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Admin memantau donasi, zakat, dan pembayaran; melakukan rekonsiliasi; dan membuat koreksi lewat adjustment, bukan dengan mengubah transaksi.
@@ -42,23 +42,23 @@ Admin memantau donasi, zakat, dan pembayaran; melakukan rekonsiliasi; dan membua
 - `tests/integration/admin-reconcile.test.ts`, `tests/integration/adjustment.test.ts`
 
 ## Acceptance Criteria
-- [ ] Admin bisa melihat detail lengkap beserta timeline webhook dan ledger.
-- [ ] Tidak ada cara mengubah status atau nominal `PAID` dari UI/API.
-- [ ] Adjustment membuat entri baru dan menghitung ulang agregasi dengan benar.
-- [ ] Ekspor tercatat di audit log.
-- [ ] Non-admin ditolak.
-- [ ] Lint, typecheck, test lulus.
+- [x] Admin bisa melihat detail lengkap beserta timeline webhook dan ledger.
+- [x] Tidak ada cara mengubah status atau nominal `PAID` dari UI/API.
+- [x] Adjustment membuat entri baru dan menghitung ulang agregasi dengan benar.
+- [x] Ekspor tercatat di audit log.
+- [x] Non-admin ditolak.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Pencatatan refund di sistem tidak berarti dana sudah dikembalikan; tampilkan label ini di UI agar tidak menyesatkan.

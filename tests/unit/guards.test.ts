@@ -9,17 +9,27 @@ import {
 } from "@/lib/auth/guards";
 import { sanitizeCallbackUrl } from "@/lib/validations/auth";
 
-const { mockAuth } = vi.hoisted(() => ({
+const { mockAuth, mockFindUnique } = vi.hoisted(() => ({
   mockAuth: vi.fn(),
+  mockFindUnique: vi.fn(),
 }));
 
 vi.mock("@/lib/auth", () => ({
   auth: mockAuth,
 }));
 
+vi.mock("@/lib/db/prisma", () => ({
+  prisma: {
+    user: {
+      findUnique: mockFindUnique,
+    },
+  },
+}));
+
 describe("auth guards & callbackUrl sanitization", () => {
   beforeEach(() => {
     mockAuth.mockReset();
+    mockFindUnique.mockReset();
   });
 
   it("returns null or throws UnauthorizedError when session user is absent", async () => {
@@ -28,7 +38,23 @@ describe("auth guards & callbackUrl sanitization", () => {
     await expect(requireUser()).rejects.toBeInstanceOf(UnauthorizedError);
   });
 
-  it("enforces roles via requireRole(...roles)", async () => {
+  it("rejects inactive user sessions even when JWT exists", async () => {
+    mockAuth.mockResolvedValue({
+      user: { id: "u-inactive", role: Role.ADMIN, name: "Suspended", email: "s@example.com" },
+    });
+    mockFindUnique.mockResolvedValue({
+      id: "u-inactive",
+      role: Role.ADMIN,
+      isActive: false,
+      name: "Suspended",
+      email: "s@example.com",
+    });
+
+    await expect(getCurrentUser()).resolves.toBeNull();
+    await expect(requireUser()).rejects.toBeInstanceOf(UnauthorizedError);
+  });
+
+  it("enforces fresh DB roles via requireRole(...roles)", async () => {
     const sessionUser = {
       id: "u1",
       role: Role.USER,
@@ -36,6 +62,10 @@ describe("auth guards & callbackUrl sanitization", () => {
       email: "d@example.com",
     };
     mockAuth.mockResolvedValue({ user: sessionUser });
+    mockFindUnique.mockResolvedValue({
+      ...sessionUser,
+      isActive: true,
+    });
 
     await expect(requireUser()).resolves.toEqual(sessionUser);
     await expect(requireRole(Role.ADMIN)).rejects.toBeInstanceOf(

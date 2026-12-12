@@ -58,17 +58,17 @@ Centang setiap task setelah selesai sesuai Definition of Done.
 - [x] phase-6/task-07 Program update
 
 ## Phase 7 — Admin
-- [ ] phase-7/task-01 Admin dashboard
-- [ ] phase-7/task-02 Program management
-- [ ] phase-7/task-03 Transaction management
-- [ ] phase-7/task-04 User management
-- [ ] phase-7/task-05 Withdrawal
-- [ ] phase-7/task-06 Distribution reports
-- [ ] phase-7/task-07 Article management
-- [ ] phase-7/task-08 Prayer moderation
-- [ ] phase-7/task-09 AI knowledge base
-- [ ] phase-7/task-10 Site settings
-- [ ] phase-7/task-11 Audit logs
+- [x] phase-7/task-01 Admin dashboard
+- [x] phase-7/task-02 Program management
+- [x] phase-7/task-03 Transaction management
+- [x] phase-7/task-04 User management
+- [x] phase-7/task-05 Withdrawal
+- [x] phase-7/task-06 Distribution reports
+- [x] phase-7/task-07 Article management
+- [x] phase-7/task-08 Prayer moderation
+- [x] phase-7/task-09 AI knowledge base
+- [x] phase-7/task-10 Site settings
+- [x] phase-7/task-11 Audit logs
 
 ## Phase 8 — AI Assistant
 - [ ] phase-8/task-01 Provider abstraction

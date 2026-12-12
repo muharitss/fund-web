@@ -11,7 +11,7 @@ export default async function AdminLayout({
   const user = await requirePageRole("/admin", Role.ADMIN);
 
   return (
-    <AdminShell title="Dashboard Admin" userName={user.name ?? user.email}>
+    <AdminShell userName={user.name ?? user.email}>
       {children}
     </AdminShell>
   );

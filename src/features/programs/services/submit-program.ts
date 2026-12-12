@@ -1,5 +1,6 @@
 import "server-only";
 import { AuditActorType, ProgramStatus } from "@prisma/client";
+import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { prisma } from "@/lib/db/prisma";
 import { validateProgramForSubmission } from "@/lib/validations/program";
@@ -114,7 +115,7 @@ export async function submitProgramForReview(
     userId: organizer.userId,
     fromStatus: ProgramStatus.DRAFT,
     toStatus: ProgramStatus.PENDING,
-    action: "PROGRAM_SUBMITTED",
+    action: AUDIT_ACTIONS.PROGRAM_SUBMITTED,
     ip: context.ip,
   });
 
@@ -152,7 +153,7 @@ export async function reopenRejectedProgram(
     userId: organizer.userId,
     fromStatus: ProgramStatus.REJECTED,
     toStatus: ProgramStatus.DRAFT,
-    action: "PROGRAM_REOPENED_TO_DRAFT",
+    action: AUDIT_ACTIONS.PROGRAM_REOPENED_TO_DRAFT,
     ip: context.ip,
   });
 

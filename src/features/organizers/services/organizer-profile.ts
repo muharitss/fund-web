@@ -6,6 +6,7 @@ import {
   VerificationDocumentType,
   VerificationStatus,
 } from "@prisma/client";
+import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import type { CurrentUser } from "@/lib/auth/guards";
 import {
@@ -174,8 +175,8 @@ const prismaRepo: OrganizerProfileRepository = {
         actorId: userId,
         actorType: AuditActorType.USER,
         action: meta.isCreate
-          ? "ORGANIZER_PROFILE_CREATED"
-          : "ORGANIZER_PROFILE_UPDATED",
+          ? AUDIT_ACTIONS.ORGANIZER_PROFILE_CREATED
+          : AUDIT_ACTIONS.ORGANIZER_PROFILE_UPDATED,
         entityType: "OrganizerProfile",
         entityId: profile.id,
         after: {
@@ -214,7 +215,7 @@ const prismaRepo: OrganizerProfileRepository = {
       await writeAuditLog(tx, {
         actorId: userId,
         actorType: AuditActorType.USER,
-        action: "ORGANIZER_DOCUMENT_UPLOADED",
+        action: AUDIT_ACTIONS.ORGANIZER_DOCUMENT_UPLOADED,
         entityType: "VerificationDocument",
         entityId: created.id,
         after: {
@@ -268,7 +269,7 @@ const prismaRepo: OrganizerProfileRepository = {
       await writeAuditLog(tx, {
         actorId: userId,
         actorType: AuditActorType.USER,
-        action: "ORGANIZER_DOCUMENT_DELETED",
+        action: AUDIT_ACTIONS.ORGANIZER_DOCUMENT_DELETED,
         entityType: "VerificationDocument",
         entityId: documentId,
         before: { organizerId },
@@ -279,7 +280,7 @@ const prismaRepo: OrganizerProfileRepository = {
     writeAuditLog(prisma, {
       actorId: input.actorId,
       actorType: input.actorType,
-      action: "ORGANIZER_DOCUMENT_ACCESSED",
+      action: AUDIT_ACTIONS.ORGANIZER_DOCUMENT_ACCESSED,
       entityType: "VerificationDocument",
       entityId: input.documentId,
       after: { organizerId: input.organizerId },

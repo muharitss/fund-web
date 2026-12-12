@@ -4,7 +4,7 @@
 - Phase: 7
 - Dependensi: phase-7/task-01, phase-3/task-05
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Halaman admin untuk menelusuri audit log dan memastikan seluruh aksi penting di aplikasi tercatat secara konsisten.
@@ -35,23 +35,23 @@ Halaman admin untuk menelusuri audit log dan memastikan seluruh aksi penting di 
 - `tests/unit/audit-redact.test.ts`, `tests/integration/audit-coverage.test.ts`
 
 ## Acceptance Criteria
-- [ ] Aksi-aksi kunci menghasilkan audit log dengan nama aksi dari `AUDIT_ACTIONS`.
-- [ ] Field sensitif tidak pernah tersimpan di log.
-- [ ] Tidak ada jalur untuk mengubah atau menghapus log.
-- [ ] Filter dan detail berfungsi.
-- [ ] Non-admin ditolak.
-- [ ] Lint, typecheck, test lulus.
+- [x] Aksi-aksi kunci menghasilkan audit log dengan nama aksi dari `AUDIT_ACTIONS`.
+- [x] Field sensitif tidak pernah tersimpan di log.
+- [x] Tidak ada jalur untuk mengubah atau menghapus log.
+- [x] Filter dan detail berfungsi.
+- [x] Non-admin ditolak.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Task ini juga bertugas menambal pemanggilan audit yang terlewat di task sebelumnya; catat setiap penambalan di laporan.

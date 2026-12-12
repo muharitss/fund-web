@@ -4,7 +4,7 @@
 - Phase: 7
 - Dependensi: phase-1/task-05, phase-1/task-06, phase-3/task-05
 - Estimasi: L
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Dashboard admin responsif desktop dengan navigasi lengkap dan halaman Overview yang menampilkan statistik platform.
@@ -42,22 +42,22 @@ Dashboard admin responsif desktop dengan navigasi lengkap dan halaman Overview y
 - `tests/integration/admin-access.test.ts`, `tests/integration/admin-overview.test.ts`
 
 ## Acceptance Criteria
-- [ ] Non-admin tidak bisa mengakses halaman maupun aksi admin.
-- [ ] Overview menampilkan angka dari DB dan memisahkan zakat dari donasi.
-- [ ] Menu belum tersedia tidak berupa tautan mati.
-- [ ] Layout berfungsi di 1024px ke atas dan collapsible di bawahnya.
-- [ ] Lint, typecheck, test lulus.
+- [x] Non-admin tidak bisa mengakses halaman maupun aksi admin.
+- [x] Overview menampilkan angka dari DB dan memisahkan zakat dari donasi.
+- [x] Menu belum tersedia tidak berupa tautan mati.
+- [x] Layout berfungsi di 1024px ke atas dan collapsible di bawahnya.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Halaman admin yang sudah dibuat di phase sebelumnya (`/admin/organizer`, `/admin/fundraiser`, `/admin/zakat/konfigurasi`) harus tersambung ke menu ini.

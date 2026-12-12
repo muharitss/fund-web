@@ -60,6 +60,12 @@ export default async function OrganizerLayout({
                 Program
               </Link>
               <Link
+                href="/organizer/pencairan"
+                className="inline-flex min-h-9 items-center rounded-lg px-3 text-ink-700 hover:bg-slate-100"
+              >
+                Pencairan
+              </Link>
+              <Link
                 href="/organizer/profil"
                 className="inline-flex min-h-9 items-center rounded-lg px-3 text-ink-700 hover:bg-slate-100"
               >

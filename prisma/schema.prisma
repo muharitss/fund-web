@@ -38,6 +38,11 @@ model User {
   fundraiserApps      FundraiserApplication[]  @relation("FundraiserApplicant")
   reviewedFundraisers FundraiserApplication[]  @relation("FundraiserReviewer")
   fundraiserProfile   FundraiserProfile?
+  reviewedWithdrawals Withdrawal[]             @relation("WithdrawalReviewer")
+  paidWithdrawals     Withdrawal[]             @relation("WithdrawalPayer")
+  createdDistributions Distribution[]          @relation("DistributionCreator")
+  createdDistributionReports DistributionReport[] @relation("DistributionReportCreator")
+  createdKnowledgeBase AIKnowledgeBase[]       @relation("AIKnowledgeCreator")
 
   @@index([email])
   @@index([role])
@@ -200,6 +205,37 @@ enum FundraiserApplicationStatus {
   REJECTED
 }
 
+enum WithdrawalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  PAID
+  CANCELLED
+}
+
+enum DistributionReportStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum AIKnowledgeCategory {
+  ZAKAT
+  SEDEKAH
+  WAKAF
+  QURAN
+  DONASI
+  APLIKASI
+  LEMBAGA
+  PEMBAYARAN
+  LAINNYA
+}
+
+enum AIKnowledgeStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
 model ProgramCategory {
   id        String              @id @default(cuid())
   slug      String              @unique
@@ -243,6 +279,9 @@ model Program {
   prayers            DonationPrayer[]
   donations          Donation[]
   fundraiserReferrals FundraiserReferral[]
+  withdrawals        Withdrawal[]
+  distributions      Distribution[]
+  distributionReports DistributionReport[]
 
   @@index([slug])
   @@index([status])
@@ -261,6 +300,7 @@ model ProgramUpdate {
   imageUrl       String?  @map("image_url")
   imageUrls      String[] @default([]) @map("image_urls")
   imagePublicIds String[] @default([]) @map("image_public_ids")
+  isHidden       Boolean  @default(false) @map("is_hidden")
   publishedAt    DateTime @default(now()) @map("published_at")
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
@@ -275,47 +315,56 @@ model ArticleCategory {
   id        String    @id @default(cuid())
   slug      String    @unique
   name      String
+  sortOrder Int       @default(0) @map("sort_order")
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
   articles  Article[]
 
+  @@index([sortOrder])
   @@map("article_categories")
 }
 
 model Article {
-  id            String          @id @default(cuid())
-  slug          String          @unique
-  title         String
-  excerpt       String
-  content       String          @db.Text
-  coverImageUrl String          @map("cover_image_url")
-  status        ArticleStatus   @default(DRAFT)
-  isFeatured    Boolean         @default(false) @map("is_featured")
-  authorName    String          @map("author_name")
-  categoryId    String          @map("category_id")
-  publishedAt   DateTime?       @map("published_at")
-  createdAt     DateTime        @default(now()) @map("created_at")
-  updatedAt     DateTime        @updatedAt @map("updated_at")
-  category      ArticleCategory @relation(fields: [categoryId], references: [id])
+  id                 String          @id @default(cuid())
+  slug               String          @unique
+  title              String
+  excerpt            String
+  content            String          @db.Text
+  coverImageUrl      String          @map("cover_image_url")
+  coverImagePublicId String?         @map("cover_image_public_id")
+  status             ArticleStatus   @default(DRAFT)
+  isFeatured         Boolean         @default(false) @map("is_featured")
+  isArchived         Boolean         @default(false) @map("is_archived")
+  sourceNote         String?         @map("source_note") @db.Text
+  authorName         String          @map("author_name")
+  categoryId         String          @map("category_id")
+  publishedAt        DateTime?       @map("published_at")
+  createdAt          DateTime        @default(now()) @map("created_at")
+  updatedAt          DateTime        @updatedAt @map("updated_at")
+  category           ArticleCategory @relation(fields: [categoryId], references: [id])
 
   @@index([slug])
   @@index([status])
   @@index([categoryId])
   @@index([publishedAt])
+  @@index([isArchived, status, publishedAt])
   @@map("articles")
 }
 
 model DonationPrayer {
-  id          String       @id @default(cuid())
-  programId   String       @map("program_id")
-  displayName String       @map("display_name")
-  isAnonymous Boolean      @default(false) @map("is_anonymous")
-  message     String       @db.Text
-  status      PrayerStatus @default(PENDING)
-  donationId  String?      @unique @map("donation_id")
-  createdAt   DateTime     @default(now()) @map("created_at")
-  program     Program      @relation(fields: [programId], references: [id], onDelete: Cascade)
-  donation    Donation?    @relation(fields: [donationId], references: [id], onDelete: SetNull)
+  id              String       @id @default(cuid())
+  programId       String       @map("program_id")
+  displayName     String       @map("display_name")
+  isAnonymous     Boolean      @default(false) @map("is_anonymous")
+  message         String       @db.Text
+  status          PrayerStatus @default(PENDING)
+  rejectionReason String?      @map("rejection_reason") @db.Text
+  moderatedById   String?      @map("moderated_by_id")
+  moderatedAt     DateTime?    @map("moderated_at")
+  donationId      String?      @unique @map("donation_id")
+  createdAt       DateTime     @default(now()) @map("created_at")
+  program         Program      @relation(fields: [programId], references: [id], onDelete: Cascade)
+  donation        Donation?    @relation(fields: [donationId], references: [id], onDelete: SetNull)
 
   @@index([programId])
   @@index([status])
@@ -435,6 +484,7 @@ model AuditLog {
 
   @@index([entityType, entityId])
   @@index([actorId])
+  @@index([actorType, createdAt])
   @@index([action])
   @@index([createdAt])
   @@map("audit_logs")
@@ -529,6 +579,7 @@ model OrganizerProfile {
   verifiedBy         User?                  @relation("OrganizerVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
   documents          VerificationDocument[]
   programs           Program[]
+  withdrawals        Withdrawal[]
 
   @@index([userId])
   @@index([verificationStatus])
@@ -629,4 +680,134 @@ model FundraiserAttribution {
 
   @@index([referralId, createdAt])
   @@map("fundraiser_attributions")
+}
+
+model Withdrawal {
+  id                String           @id @default(cuid())
+  programId         String           @map("program_id")
+  organizerId       String           @map("organizer_id")
+  amount            Decimal          @db.Decimal(15, 2)
+  purpose           String           @db.Text
+  bankName          String           @map("bank_name")
+  accountNumber     String           @map("account_number")
+  accountHolder     String           @map("account_holder")
+  status            WithdrawalStatus @default(PENDING)
+  rejectionReason   String?          @map("rejection_reason") @db.Text
+  reviewedById      String?          @map("reviewed_by_id")
+  reviewedAt        DateTime?        @map("reviewed_at")
+  paidById          String?          @map("paid_by_id")
+  paidAt            DateTime?        @map("paid_at")
+  transferReference String?          @map("transfer_reference")
+  proofUrl          String?          @map("proof_url")
+  proofStorageKey   String?          @map("proof_storage_key")
+  proofResourceType String?          @map("proof_resource_type")
+  isDemo            Boolean          @default(false) @map("is_demo")
+  createdAt         DateTime         @default(now()) @map("created_at")
+  updatedAt         DateTime         @updatedAt @map("updated_at")
+  program           Program          @relation(fields: [programId], references: [id], onDelete: Restrict)
+  organizer         OrganizerProfile @relation(fields: [organizerId], references: [id], onDelete: Restrict)
+  reviewedBy        User?            @relation("WithdrawalReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  paidBy            User?            @relation("WithdrawalPayer", fields: [paidById], references: [id], onDelete: SetNull)
+  distributions     Distribution[]
+
+  @@index([programId, status])
+  @@index([organizerId, status])
+  @@index([status, createdAt])
+  @@map("withdrawals")
+}
+
+model Distribution {
+  id                   String                   @id @default(cuid())
+  programId            String                   @map("program_id")
+  withdrawalId         String?                  @map("withdrawal_id")
+  amount               Decimal                  @db.Decimal(15, 2)
+  distributedAt        DateTime                 @map("distributed_at")
+  recipientDescription String                   @map("recipient_description") @db.Text
+  description          String                   @db.Text
+  fundType             FundType                 @default(DONATION) @map("fund_type")
+  createdById          String                   @map("created_by_id")
+  isDemo               Boolean                  @default(false) @map("is_demo")
+  createdAt            DateTime                 @default(now()) @map("created_at")
+  updatedAt            DateTime                 @updatedAt @map("updated_at")
+  program              Program                  @relation(fields: [programId], references: [id], onDelete: Restrict)
+  withdrawal           Withdrawal?              @relation(fields: [withdrawalId], references: [id], onDelete: SetNull)
+  createdBy            User                     @relation("DistributionCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  reportItems          DistributionReportItem[]
+
+  @@index([programId, distributedAt])
+  @@index([withdrawalId])
+  @@map("distributions")
+}
+
+model DistributionReport {
+  id               String                   @id @default(cuid())
+  programId        String                   @map("program_id")
+  title            String
+  summary          String                   @db.Text
+  periodStart      DateTime                 @map("period_start")
+  periodEnd        DateTime                 @map("period_end")
+  totalDistributed Decimal                  @map("total_distributed") @db.Decimal(15, 2)
+  status           DistributionReportStatus @default(DRAFT)
+  publishedAt      DateTime?                @map("published_at")
+  attachmentUrls   Json?                    @map("attachment_urls")
+  revisionOfId     String?                  @map("revision_of_id")
+  revisionNote     String?                  @map("revision_note") @db.Text
+  createdById      String                   @map("created_by_id")
+  isDemo           Boolean                  @default(false) @map("is_demo")
+  createdAt        DateTime                 @default(now()) @map("created_at")
+  updatedAt        DateTime                 @updatedAt @map("updated_at")
+  program          Program                  @relation(fields: [programId], references: [id], onDelete: Restrict)
+  revisionOf       DistributionReport?      @relation("DistributionReportRevision", fields: [revisionOfId], references: [id], onDelete: SetNull)
+  revisions        DistributionReport[]     @relation("DistributionReportRevision")
+  createdBy        User                     @relation("DistributionReportCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  items            DistributionReportItem[]
+
+  @@index([programId, status, publishedAt])
+  @@map("distribution_reports")
+}
+
+model DistributionReportItem {
+  reportId       String             @map("report_id")
+  distributionId String             @map("distribution_id")
+  report         DistributionReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  distribution   Distribution       @relation(fields: [distributionId], references: [id], onDelete: Restrict)
+
+  @@id([reportId, distributionId])
+  @@index([distributionId])
+  @@map("distribution_report_items")
+}
+
+model AIKnowledgeBase {
+  id              String              @id @default(cuid())
+  title           String
+  content         String              @db.Text
+  category        AIKnowledgeCategory
+  sourceReference String?             @map("source_reference") @db.Text
+  sourceUrl       String?             @map("source_url")
+  status          AIKnowledgeStatus   @default(DRAFT)
+  isDemo          Boolean             @default(false) @map("is_demo")
+  createdById     String?             @map("created_by_id")
+  createdAt       DateTime            @default(now()) @map("created_at")
+  updatedAt       DateTime            @updatedAt @map("updated_at")
+  createdBy       User?               @relation("AIKnowledgeCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([status, category])
+  @@index([createdAt])
+  @@map("ai_knowledge_base")
+}
+
+model AIFAQ {
+  id              String              @id @default(cuid())
+  question        String              @db.Text
+  answer          String              @db.Text
+  category        AIKnowledgeCategory
+  sourceReference String?             @map("source_reference") @db.Text
+  status          AIKnowledgeStatus   @default(DRAFT)
+  sortOrder       Int                 @default(0) @map("sort_order")
+  isDemo          Boolean             @default(false) @map("is_demo")
+  createdAt       DateTime            @default(now()) @map("created_at")
+  updatedAt       DateTime            @updatedAt @map("updated_at")
+
+  @@index([status, category, sortOrder])
+  @@map("ai_faqs")
 }

@@ -7,6 +7,7 @@ import {
   VerificationDocumentType,
   VerificationStatus,
 } from "@prisma/client";
+import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { createNotification } from "@/features/notifications/services/notifications";
 import type { CurrentUser } from "@/lib/auth/guards";
@@ -140,7 +141,7 @@ const prismaRepo: ReviewOrganizerRepository = {
       await writeAuditLog(tx, {
         actorId: input.actorId,
         actorType: AuditActorType.ADMIN,
-        action: "ORGANIZER_VERIFICATION_APPROVED",
+        action: AUDIT_ACTIONS.ORGANIZER_VERIFICATION_APPROVED,
         entityType: "OrganizerProfile",
         entityId: input.organizerId,
         before: {
@@ -176,8 +177,8 @@ const prismaRepo: ReviewOrganizerRepository = {
         actorId: input.actorId,
         actorType: AuditActorType.ADMIN,
         action: input.revoked
-          ? "ORGANIZER_VERIFICATION_REVOKED"
-          : "ORGANIZER_VERIFICATION_REJECTED",
+          ? AUDIT_ACTIONS.ORGANIZER_VERIFICATION_REVOKED
+          : AUDIT_ACTIONS.ORGANIZER_VERIFICATION_REJECTED,
         entityType: "OrganizerProfile",
         entityId: input.organizerId,
         before: { verificationStatus: input.prevStatus },

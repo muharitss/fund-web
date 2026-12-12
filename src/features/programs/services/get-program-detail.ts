@@ -145,6 +145,7 @@ const defaultRepo: ProgramDetailRepository = {
           },
         },
         updates: {
+          where: { isHidden: false },
           orderBy: { publishedAt: "desc" },
           select: {
             id: true,

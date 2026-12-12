@@ -4,7 +4,7 @@
 - Phase: 7
 - Dependensi: phase-7/task-01, phase-2/task-06
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Admin mengelola informasi lembaga yang tampil di footer, drawer, dan halaman Tentang.
@@ -34,23 +34,23 @@ Admin mengelola informasi lembaga yang tampil di footer, drawer, dan halaman Ten
 - `tests/integration/site-settings.test.ts`, `tests/unit/phone-normalize.test.ts`
 
 ## Acceptance Criteria
-- [ ] Perubahan tampil di footer, drawer, dan Tentang setelah simpan.
-- [ ] Validasi format kontak dan URL berfungsi.
-- [ ] Legalitas non-placeholder butuh konfirmasi eksplisit.
-- [ ] Perubahan tercatat di audit log.
-- [ ] Non-admin ditolak.
-- [ ] Lint, typecheck, test lulus.
+- [x] Perubahan tampil di footer, drawer, dan Tentang setelah simpan.
+- [x] Validasi format kontak dan URL berfungsi.
+- [x] Legalitas non-placeholder butuh konfirmasi eksplisit.
+- [x] Perubahan tercatat di audit log.
+- [x] Non-admin ditolak.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Data legalitas asli diisi oleh lembaga, bukan oleh agent.

@@ -4,7 +4,7 @@
 - Phase: 7
 - Dependensi: phase-7/task-02, phase-7/task-03, phase-6/task-04
 - Estimasi: L
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Organizer mengajukan pencairan dana program, admin menyetujui atau menolak, lalu mencatat transfer manual beserta bukti. Semua pencairan melalui approval dan tercatat di ledger.
@@ -51,24 +51,24 @@ Organizer mengajukan pencairan dana program, admin menyetujui atau menolak, lalu
 - `tests/unit/withdrawal-status.test.ts`, `tests/integration/withdrawal.test.ts` (saldo, balapan dua pengajuan, IDOR, transisi, ledger)
 
 ## Acceptance Criteria
-- [ ] Pengajuan melebihi saldo tersedia ditolak di server.
-- [ ] Dua pengajuan bersamaan tidak bisa melampaui saldo.
-- [ ] Pencairan `PAID` menulis ledger `WITHDRAWAL_OUT` tepat sekali.
-- [ ] Bukti transfer dan data rekening tidak publik.
-- [ ] Organizer lain tidak bisa melihat atau membatalkan pencairan ini.
-- [ ] UI menyatakan bahwa saldo adalah pencatatan internal.
-- [ ] Lint, typecheck, test lulus.
+- [x] Pengajuan melebihi saldo tersedia ditolak di server.
+- [x] Dua pengajuan bersamaan tidak bisa melampaui saldo.
+- [x] Pencairan `PAID` menulis ledger `WITHDRAWAL_OUT` tepat sekali.
+- [x] Bukti transfer dan data rekening tidak publik.
+- [x] Organizer lain tidak bisa melihat atau membatalkan pencairan ini.
+- [x] UI menyatakan bahwa saldo adalah pencatatan internal.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 - Aturan bisnis lembaga (potongan operasional, batas minimum, jadwal pencairan) belum ditentukan. Jangan mengarang; angkat sebagai pertanyaan ke pemilik produk.

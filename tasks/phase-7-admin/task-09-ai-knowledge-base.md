@@ -4,7 +4,7 @@
 - Phase: 7
 - Dependensi: phase-7/task-01
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Admin mengelola knowledge base dan FAQ yang menjadi satu-satunya sumber jawaban AI Assistant.
@@ -39,22 +39,22 @@ Admin mengelola knowledge base dan FAQ yang menjadi satu-satunya sumber jawaban 
 - `tests/integration/ai-knowledge-admin.test.ts` (publish tanpa sumber ditolak untuk kategori keagamaan)
 
 ## Acceptance Criteria
-- [ ] Entri keagamaan tanpa sumber tidak bisa dipublikasikan.
-- [ ] Hanya `PUBLISHED` ditandai siap dipakai AI.
-- [ ] Perubahan tercatat di audit log.
-- [ ] Non-admin ditolak.
-- [ ] Lint, typecheck, test lulus.
+- [x] Entri keagamaan tanpa sumber tidak bisa dipublikasikan.
+- [x] Hanya `PUBLISHED` ditandai siap dipakai AI.
+- [x] Perubahan tercatat di audit log.
+- [x] Non-admin ditolak.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Isi knowledge base keagamaan sebaiknya direview oleh pihak yang berkompeten di lembaga sebelum dipublikasikan.

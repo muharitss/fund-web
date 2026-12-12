@@ -4,7 +4,7 @@
 - Phase: 7
 - Dependensi: phase-7/task-01, phase-2/task-05
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Admin dapat membuat, mengedit, menjadwalkan, dan mengelola artikel serta kategorinya.
@@ -37,23 +37,23 @@ Admin dapat membuat, mengedit, menjadwalkan, dan mengelola artikel serta kategor
 - `tests/integration/admin-article.test.ts` (sanitasi, slug unik, jadwal, kategori terpakai)
 
 ## Acceptance Criteria
-- [ ] Admin bisa membuat, menerbitkan, menjadwalkan, dan mengarsipkan artikel.
-- [ ] Konten tersanitasi di simpan dan render.
-- [ ] Slug unik dijamin.
-- [ ] Kategori terpakai tidak bisa dihapus.
-- [ ] Non-admin ditolak.
-- [ ] Lint, typecheck, test lulus.
+- [x] Admin bisa membuat, menerbitkan, menjadwalkan, dan mengarsipkan artikel.
+- [x] Konten tersanitasi di simpan dan render.
+- [x] Slug unik dijamin.
+- [x] Kategori terpakai tidak bisa dihapus.
+- [x] Non-admin ditolak.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Konten agama pada artikel harus bersumber; tambahkan field catatan sumber opsional agar editor terbiasa mencantumkan rujukan.

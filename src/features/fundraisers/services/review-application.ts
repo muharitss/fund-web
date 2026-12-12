@@ -4,6 +4,7 @@ import {
   FundraiserApplicationStatus,
   Role,
 } from "@prisma/client";
+import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { createNotification } from "@/features/notifications/services/notifications";
 import type { CurrentUser } from "@/lib/auth/guards";
@@ -127,7 +128,7 @@ const prismaRepo: ReviewFundraiserRepository = {
       await writeAuditLog(tx, {
         actorId: input.actorId,
         actorType: AuditActorType.ADMIN,
-        action: "FUNDRAISER_APPROVED",
+        action: AUDIT_ACTIONS.FUNDRAISER_APPROVED,
         entityType: "FundraiserApplication",
         entityId: input.applicationId,
         before: {
@@ -164,7 +165,7 @@ const prismaRepo: ReviewFundraiserRepository = {
       await writeAuditLog(tx, {
         actorId: input.actorId,
         actorType: AuditActorType.ADMIN,
-        action: "FUNDRAISER_REJECTED",
+        action: AUDIT_ACTIONS.FUNDRAISER_REJECTED,
         entityType: "FundraiserApplication",
         entityId: input.applicationId,
         before: { status: FundraiserApplicationStatus.PENDING },

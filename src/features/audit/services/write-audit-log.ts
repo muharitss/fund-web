@@ -1,5 +1,6 @@
 import "server-only";
 import type { AuditActorType, Prisma } from "@prisma/client";
+import { redactAuditPayload } from "./redact";
 
 export interface WriteAuditLogInput {
   actorId?: string | null;
@@ -40,8 +41,8 @@ export async function writeAuditLog(
       action: input.action,
       entityType: input.entityType,
       entityId: input.entityId,
-      before: input.before,
-      after: input.after,
+      before: redactAuditPayload(input.before),
+      after: redactAuditPayload(input.after),
       ip: input.ip ?? null,
     },
   });

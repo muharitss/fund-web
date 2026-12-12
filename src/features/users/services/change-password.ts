@@ -1,5 +1,6 @@
 import "server-only";
 import { AuditActorType } from "@prisma/client";
+import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { prisma } from "@/lib/db/prisma";
@@ -40,7 +41,7 @@ const prismaRepo: ChangePasswordRepository = {
       await writeAuditLog(tx, {
         actorId: userId,
         actorType: AuditActorType.USER,
-        action: "USER_PASSWORD_CHANGED",
+        action: AUDIT_ACTIONS.USER_PASSWORD_CHANGED,
         entityType: "User",
         entityId: userId,
         after: { passwordChanged: true, sessionsRevoked: true },

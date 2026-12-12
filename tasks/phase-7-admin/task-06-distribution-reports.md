@@ -4,7 +4,7 @@
 - Phase: 7
 - Dependensi: phase-7/task-05
 - Estimasi: L
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Mencatat penyaluran dana ke penerima manfaat dan mempublikasikan laporan penyaluran secara transparan, konsisten dengan data keuangan.
@@ -43,23 +43,23 @@ Mencatat penyaluran dana ke penerima manfaat dan mempublikasikan laporan penyalu
 - `tests/integration/distribution.test.ts` (batas pencairan, program berbeda, laporan terbit tak bisa diubah)
 
 ## Acceptance Criteria
-- [ ] Penyaluran melebihi total pencairan `PAID` ditolak.
-- [ ] `totalDistributed` selalu hasil hitung dari penyaluran.
-- [ ] Laporan terbit tidak bisa diedit langsung.
-- [ ] Laporan publik hanya menampilkan status `PUBLISHED`.
-- [ ] Data demo berlabel jelas.
-- [ ] Lint, typecheck, test lulus.
+- [x] Penyaluran melebihi total pencairan `PAID` ditolak.
+- [x] `totalDistributed` selalu hasil hitung dari penyaluran.
+- [x] Laporan terbit tidak bisa diedit langsung.
+- [x] Laporan publik hanya menampilkan status `PUBLISHED`.
+- [x] Data demo berlabel jelas.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Apakah organizer boleh mencatat penyaluran sendiri atau hanya admin adalah keputusan produk; default task ini: hanya admin. Angkat jika perlu diubah.

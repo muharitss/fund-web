@@ -33,6 +33,7 @@ export interface ArticleDetailRecord {
   content: string;
   coverImageUrl: string;
   status: ArticleStatus;
+  isArchived?: boolean;
   authorName: string;
   publishedAt: Date | null;
   category: {
@@ -72,6 +73,7 @@ const defaultRepo: ArticleDetailRepository = {
         content: true,
         coverImageUrl: true,
         status: true,
+        isArchived: true,
         authorName: true,
         publishedAt: true,
         category: {
@@ -119,6 +121,7 @@ export async function getArticleDetailBySlug(
   const article = await repo.findPublishedBySlug(trimmed, now);
   if (
     !article ||
+    article.isArchived ||
     article.status !== ArticleStatus.PUBLISHED ||
     !article.publishedAt ||
     article.publishedAt.getTime() > now.getTime()

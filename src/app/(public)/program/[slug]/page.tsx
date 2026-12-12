@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { getProgramDetailBySlug } from "@/features/programs/services/get-program-detail";
+import { getPublicProgramDistributionSummary } from "@/features/distributions/services/get-program-distributions";
 import {
   calculateProgramProgress,
   canDonateToProgram,
@@ -58,6 +59,11 @@ export default async function ProgramDetailPage({
   if (!program) {
     notFound();
   }
+
+  const distributionSummary = await getPublicProgramDistributionSummary(
+    program.id,
+    program.collectedAmount,
+  );
 
   const progress = calculateProgramProgress(
     program.collectedAmount,
@@ -165,6 +171,7 @@ export default async function ProgramDetailPage({
           updates={program.updates}
           donors={program.donors}
           prayers={program.prayers}
+          distributionSummary={distributionSummary}
         />
       </div>
 

@@ -1,0 +1,215 @@
+import "server-only";
+import { AuditActorType, Role, WithdrawalStatus } from "@prisma/client";
+import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
+import { writeAuditLog } from "@/features/audit/services/write-audit-log";
+import { createNotification } from "@/features/notifications/services/notifications";
+import type { CurrentUser } from "@/lib/auth/guards";
+import { prisma } from "@/lib/db/prisma";
+import { rejectWithdrawalSchema } from "@/lib/validations/withdrawal";
+import { canTransitionWithdrawalStatus } from "../withdrawal-status";
+
+export interface ReviewWithdrawalRepository {
+  findById(withdrawalId: string): Promise<{
+    id: string;
+    status: WithdrawalStatus;
+    amount: string;
+    programTitle: string;
+    organizerUserId: string;
+  } | null>;
+  approveInTx(input: {
+    withdrawalId: string;
+    fromStatus: WithdrawalStatus;
+    actorId: string;
+    reviewedAt: Date;
+    organizerUserId: string;
+    programTitle: string;
+    amount: string;
+    ip?: string | null;
+  }): Promise<void>;
+  rejectInTx(input: {
+    withdrawalId: string;
+    fromStatus: WithdrawalStatus;
+    reason: string;
+    actorId: string;
+    reviewedAt: Date;
+    organizerUserId: string;
+    programTitle: string;
+    ip?: string | null;
+  }): Promise<void>;
+}
+
+const prismaRepo: ReviewWithdrawalRepository = {
+  async findById(withdrawalId) {
+    const row = await prisma.withdrawal.findUnique({
+      where: { id: withdrawalId },
+      select: {
+        id: true,
+        status: true,
+        amount: true,
+        program: { select: { title: true } },
+        organizer: { select: { userId: true } },
+      },
+    });
+    if (!row) return null;
+    return {
+      id: row.id,
+      status: row.status,
+      amount: row.amount.toString(),
+      programTitle: row.program.title,
+      organizerUserId: row.organizer.userId,
+    };
+  },
+  approveInTx: (input) =>
+    prisma.$transaction(async (tx) => {
+      await tx.withdrawal.update({
+        where: { id: input.withdrawalId },
+        data: {
+          status: WithdrawalStatus.APPROVED,
+          reviewedById: input.actorId,
+          reviewedAt: input.reviewedAt,
+          rejectionReason: null,
+        },
+      });
+
+      await writeAuditLog(tx, {
+        actorId: input.actorId,
+        actorType: AuditActorType.ADMIN,
+        action: AUDIT_ACTIONS.WITHDRAWAL_APPROVED,
+        entityType: "Withdrawal",
+        entityId: input.withdrawalId,
+        before: { status: input.fromStatus },
+        after: { status: WithdrawalStatus.APPROVED },
+        ip: input.ip ?? null,
+      });
+
+      await createNotification(tx, {
+        userId: input.organizerUserId,
+        type: "WITHDRAWAL_APPROVED",
+        title: "Pengajuan Pencairan Disetujui",
+        body: `Pengajuan pencairan Rp ${input.amount} untuk "${input.programTitle}" telah disetujui dan menunggu transfer oleh tim keuangan.`,
+      });
+    }),
+  rejectInTx: (input) =>
+    prisma.$transaction(async (tx) => {
+      await tx.withdrawal.update({
+        where: { id: input.withdrawalId },
+        data: {
+          status: WithdrawalStatus.REJECTED,
+          rejectionReason: input.reason,
+          reviewedById: input.actorId,
+          reviewedAt: input.reviewedAt,
+        },
+      });
+
+      await writeAuditLog(tx, {
+        actorId: input.actorId,
+        actorType: AuditActorType.ADMIN,
+        action: AUDIT_ACTIONS.WITHDRAWAL_REJECTED,
+        entityType: "Withdrawal",
+        entityId: input.withdrawalId,
+        before: { status: input.fromStatus },
+        after: { status: WithdrawalStatus.REJECTED, rejectionReason: input.reason },
+        ip: input.ip ?? null,
+      });
+
+      await createNotification(tx, {
+        userId: input.organizerUserId,
+        type: "WITHDRAWAL_REJECTED",
+        title: "Pengajuan Pencairan Ditolak",
+        body: `Pengajuan pencairan untuk "${input.programTitle}" ditolak: ${input.reason}`,
+      });
+    }),
+};
+
+export type ReviewWithdrawalResult =
+  | { ok: true }
+  | { ok: false; statusCode: 400 | 403 | 404 | 409; message: string };
+
+export async function approveWithdrawal(
+  actor: CurrentUser | null,
+  withdrawalId: string,
+  options: { ip?: string | null } = {},
+  deps: { repo?: ReviewWithdrawalRepository; now?: () => Date } = {},
+): Promise<ReviewWithdrawalResult> {
+  if (!actor || actor.role !== Role.ADMIN) {
+    return { ok: false, statusCode: 403, message: "Hanya admin yang dapat menyetujui pencairan." };
+  }
+
+  const repo = deps.repo ?? prismaRepo;
+  const target = await repo.findById(withdrawalId);
+  if (!target) {
+    return { ok: false, statusCode: 404, message: "Pencairan tidak ditemukan." };
+  }
+
+  if (!canTransitionWithdrawalStatus(target.status, WithdrawalStatus.APPROVED)) {
+    return {
+      ok: false,
+      statusCode: 409,
+      message: "Hanya pencairan berstatus Menunggu yang dapat disetujui.",
+    };
+  }
+
+  await repo.approveInTx({
+    withdrawalId: target.id,
+    fromStatus: target.status,
+    actorId: actor.id,
+    reviewedAt: (deps.now ?? (() => new Date()))(),
+    organizerUserId: target.organizerUserId,
+    programTitle: target.programTitle,
+    amount: target.amount,
+    ip: options.ip,
+  });
+
+  return { ok: true };
+}
+
+export async function rejectWithdrawal(
+  actor: CurrentUser | null,
+  withdrawalId: string,
+  rawReason: unknown,
+  options: { ip?: string | null } = {},
+  deps: { repo?: ReviewWithdrawalRepository; now?: () => Date } = {},
+): Promise<ReviewWithdrawalResult> {
+  if (!actor || actor.role !== Role.ADMIN) {
+    return { ok: false, statusCode: 403, message: "Hanya admin yang dapat menolak pencairan." };
+  }
+
+  const parsed = rejectWithdrawalSchema.safeParse({
+    withdrawalId,
+    reason: rawReason,
+  });
+  if (!parsed.success) {
+    return {
+      ok: false,
+      statusCode: 400,
+      message: parsed.error.issues[0]?.message ?? "Alasan penolakan minimal 10 karakter.",
+    };
+  }
+
+  const repo = deps.repo ?? prismaRepo;
+  const target = await repo.findById(withdrawalId);
+  if (!target) {
+    return { ok: false, statusCode: 404, message: "Pencairan tidak ditemukan." };
+  }
+
+  if (!canTransitionWithdrawalStatus(target.status, WithdrawalStatus.REJECTED)) {
+    return {
+      ok: false,
+      statusCode: 409,
+      message: "Hanya pencairan berstatus Menunggu yang dapat ditolak.",
+    };
+  }
+
+  await repo.rejectInTx({
+    withdrawalId: target.id,
+    fromStatus: target.status,
+    reason: parsed.data.reason,
+    actorId: actor.id,
+    reviewedAt: (deps.now ?? (() => new Date()))(),
+    organizerUserId: target.organizerUserId,
+    programTitle: target.programTitle,
+    ip: options.ip,
+  });
+
+  return { ok: true };
+}

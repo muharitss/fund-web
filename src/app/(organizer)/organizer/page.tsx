@@ -45,6 +45,13 @@ export default async function OrganizerDashboardPage() {
             <span>Semua Program</span>
           </Link>
         </div>
+        <Link
+          href="/organizer/pencairan"
+          className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-border-subtle bg-secondary px-3 text-xs font-semibold text-ink-900 hover:bg-slate-100"
+        >
+          <Wallet className="h-4 w-4 text-primary" aria-hidden="true" />
+          <span>Ajukan &amp; Pantau Pencairan Dana</span>
+        </Link>
       </Card>
 
       <div className="grid grid-cols-2 gap-3">

@@ -15,12 +15,15 @@ import {
   formatRelativeTime,
   formatRupiah,
 } from "@/lib/utils/format";
+import type { PublicProgramDistributionSummary } from "@/features/distributions/services/get-program-distributions";
+import { DistributionReportList } from "./distribution-report-list";
 
 export interface ProgramTabsProps {
   descriptionHtml: string;
   updates: ProgramDetailUpdateItem[];
   donors: ProgramDetailDonorItem[];
   prayers: ProgramDetailPrayerItem[];
+  distributionSummary?: PublicProgramDistributionSummary;
 }
 
 export function ProgramTabs({
@@ -28,6 +31,7 @@ export function ProgramTabs({
   updates,
   donors,
   prayers,
+  distributionSummary,
 }: ProgramTabsProps) {
   const items: TabItem[] = [
     {
@@ -169,6 +173,15 @@ export function ProgramTabs({
           </div>
         ),
     },
+    ...(distributionSummary
+      ? [
+          {
+            id: "penyaluran",
+            label: "Penyaluran",
+            content: <DistributionReportList summary={distributionSummary} />,
+          },
+        ]
+      : []),
   ];
 
   return <Tabs items={items} defaultTabId="keterangan" />;

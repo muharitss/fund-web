@@ -9,6 +9,7 @@ import {
   ProgramCategoryType,
   WebhookEventResult,
 } from "@prisma/client";
+import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { confirmDonationAttribution } from "@/features/fundraisers/services/attribute-donation";
 import { recordLedgerEntry } from "@/features/ledger/services/record-ledger-entry";
@@ -292,7 +293,7 @@ const prismaRepo: PaymentEventRepository = {
   recordAnomalyAudit: (input) =>
     writeAuditLog(prisma, {
       actorType: input.actorType,
-      action: "PAYMENT_AMOUNT_ANOMALY",
+      action: AUDIT_ACTIONS.PAYMENT_AMOUNT_ANOMALY,
       entityType:
         input.entityType === "ZAKAT" ? "ZakatTransaction" : "Donation",
       entityId: input.entityId,
@@ -435,7 +436,7 @@ const prismaRepo: PaymentEventRepository = {
 
       await writeAuditLog(tx, {
         actorType: input.actorType,
-        action: "PAYMENT_STATUS_CHANGED",
+        action: AUDIT_ACTIONS.PAYMENT_STATUS_CHANGED,
         entityType:
           input.entityType === "ZAKAT" ? "ZakatTransaction" : "Donation",
         entityId: input.entityId,

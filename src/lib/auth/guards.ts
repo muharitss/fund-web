@@ -2,6 +2,7 @@ import "server-only";
 import type { Role } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/db/prisma";
 import { sanitizeCallbackUrl } from "@/lib/validations/auth";
 
 export interface CurrentUser {
@@ -10,6 +11,30 @@ export interface CurrentUser {
   name?: string | null;
   email?: string | null;
 }
+
+export interface CurrentUserLookup {
+  findUserById: (id: string) => Promise<{
+    id: string;
+    role: Role;
+    isActive: boolean;
+    name: string | null;
+    email: string | null;
+  } | null>;
+}
+
+const defaultUserLookup: CurrentUserLookup = {
+  findUserById: (id) =>
+    prisma.user.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        role: true,
+        isActive: true,
+        name: true,
+        email: true,
+      },
+    }),
+};
 
 export class UnauthorizedError extends Error {
   readonly statusCode = 401;
@@ -27,15 +52,23 @@ export class ForbiddenError extends Error {
   }
 }
 
-export async function getCurrentUser(): Promise<CurrentUser | null> {
+export async function getCurrentUser(
+  deps: CurrentUserLookup = defaultUserLookup,
+): Promise<CurrentUser | null> {
   const session = await auth();
   const user = session?.user;
   if (!user?.id || !user.role) return null;
+
+  const dbUser = await deps.findUserById(user.id);
+  if (!dbUser || !dbUser.isActive) {
+    return null;
+  }
+
   return {
-    id: user.id,
-    role: user.role,
-    name: user.name ?? null,
-    email: user.email ?? null,
+    id: dbUser.id,
+    role: dbUser.role,
+    name: dbUser.name ?? null,
+    email: dbUser.email ?? null,
   };
 }
 
