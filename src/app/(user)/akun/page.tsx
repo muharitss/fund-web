@@ -29,10 +29,14 @@ export default async function AkunLandingPage() {
               </h1>
               <p className="text-xs text-ink-500">{user.email}</p>
             </div>
-            <p className="text-sm text-ink-500">
-              Ringkasan dan riwayat donasi lengkap akan tersedia pada tahap
-              berikutnya.
-            </p>
+            <div className="flex flex-col gap-2 pt-1">
+              <Link
+                href="/akun/riwayat"
+                className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover"
+              >
+                Riwayat Donasi
+              </Link>
+            </div>
           </>
         ) : (
           <>

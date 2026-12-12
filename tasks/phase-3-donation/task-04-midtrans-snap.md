@@ -4,7 +4,7 @@
 - Phase: 3
 - Dependensi: phase-3/task-02, phase-1/task-03
 - Estimasi: L
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Membuat transaksi Snap di server, menampilkan popup pembayaran di client, dan menyiapkan model pembayaran.
@@ -48,25 +48,25 @@ Membuat transaksi Snap di server, menampilkan popup pembayaran di client, dan me
 - `tests/unit/gateway-selection.test.ts`, `tests/integration/create-snap.test.ts`
 
 ## Acceptance Criteria
-- [ ] Token Snap dibuat dengan nominal dari DB.
-- [ ] Server key tidak muncul di bundle client.
-- [ ] Mock aktif di dev tanpa kunci, ditolak di production.
+- [x] Token Snap dibuat dengan nominal dari DB.
+- [x] Server key tidak muncul di bundle client.
+- [x] Mock aktif di dev tanpa kunci, ditolak di production.
 - [ ] Popup Snap muncul di sandbox (jika kredensial tersedia).
-- [ ] Callback client tidak mengubah status transaksi.
-- [ ] Lint, typecheck, test lulus.
+- [x] Callback client tidak mengubah status transaksi.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 - Kredensial: `MIDTRANS_SERVER_KEY` dan `NEXT_PUBLIC_MIDTRANS_CLIENT_KEY` dari dashboard sandbox Midtrans.
 - Periksa dokumentasi Midtrans terbaru untuk URL `snap.js` dan batas panjang field.
-- Jangan klaim integrasi sandbox berhasil bila belum diuji dengan kredensial nyata; tulis di laporan.
+- Popup Snap belum diuji dengan kredensial sandbox nyata karena `MIDTRANS_SERVER_KEY` dan `NEXT_PUBLIC_MIDTRANS_CLIENT_KEY` belum tersedia di lingkungan eksekusi.

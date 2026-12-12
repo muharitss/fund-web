@@ -1,5 +1,5 @@
 import "server-only";
-import { PrayerStatus } from "@prisma/client";
+import { DonationStatus, PrayerStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { PUBLIC_PROGRAM_STATUSES } from "@/features/programs/services/types";
 import { getPrayerAuthorName } from "@/features/programs/utils/program-metrics";
@@ -36,6 +36,10 @@ const defaultRepo: PrayerRepository = {
     prisma.donationPrayer.findMany({
       where: {
         status: PrayerStatus.APPROVED,
+        OR: [
+          { donationId: null },
+          { donation: { status: DonationStatus.PAID } },
+        ],
         program: {
           status: { in: PUBLIC_PROGRAM_STATUSES },
         },

@@ -1,0 +1,249 @@
+import "server-only";
+import { DonationStatus, PrayerStatus, ProgramStatus } from "@prisma/client";
+import { canDonateToProgram } from "@/features/programs/utils/program-metrics";
+import { prisma } from "@/lib/db/prisma";
+import { generateDonationOrderId } from "@/lib/utils/order-id";
+import {
+  checkDonationCreateRateLimit,
+  defaultRateLimitStore,
+  type RateLimitStore,
+} from "@/lib/utils/rate-limit";
+import {
+  createDonationSchema,
+  idempotencyKeySchema,
+} from "@/lib/validations/donation";
+
+export interface DonationProgramRecord {
+  id: string;
+  status: ProgramStatus;
+  endDate: Date | null;
+}
+
+export interface CreatedDonationRef {
+  id: string;
+  orderId: string;
+}
+
+export interface CreateDonationRepository {
+  findProgramById(programId: string): Promise<DonationProgramRecord | null>;
+  findByIdempotencyKey(key: string): Promise<CreatedDonationRef | null>;
+  createPendingDonation(input: {
+    orderId: string;
+    idempotencyKey?: string;
+    programId: string;
+    userId: string | null;
+    donorName: string;
+    donorEmail?: string;
+    donorPhone?: string;
+    onBehalfOf?: string;
+    amount: number;
+    isAnonymous: boolean;
+    message?: string;
+  }): Promise<CreatedDonationRef>;
+}
+
+function getUniqueViolationTarget(error: unknown): string[] {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: unknown }).code === "P2002" &&
+    "meta" in error
+  ) {
+    const meta = (error as { meta?: { target?: unknown } }).meta;
+    if (Array.isArray(meta?.target)) {
+      return meta.target.map((item) => String(item));
+    }
+  }
+  return [];
+}
+
+const prismaRepo: CreateDonationRepository = {
+  findProgramById: (programId) =>
+    prisma.program.findUnique({
+      where: { id: programId },
+      select: { id: true, status: true, endDate: true },
+    }),
+  findByIdempotencyKey: (key) =>
+    prisma.donation.findUnique({
+      where: { idempotencyKey: key },
+      select: { id: true, orderId: true },
+    }),
+  createPendingDonation: (input) =>
+    prisma.$transaction(async (tx) => {
+      const donation = await tx.donation.create({
+        data: {
+          orderId: input.orderId,
+          idempotencyKey: input.idempotencyKey ?? null,
+          programId: input.programId,
+          userId: input.userId,
+          donorName: input.donorName,
+          donorEmail: input.donorEmail ?? null,
+          donorPhone: input.donorPhone ?? null,
+          onBehalfOf: input.onBehalfOf ?? null,
+          amount: input.amount,
+          isAnonymous: input.isAnonymous,
+          message: input.message ?? null,
+          status: DonationStatus.PENDING,
+        },
+        select: { id: true, orderId: true },
+      });
+
+      if (input.message) {
+        await tx.donationPrayer.create({
+          data: {
+            programId: input.programId,
+            donationId: donation.id,
+            displayName: input.donorName,
+            isAnonymous: input.isAnonymous,
+            message: input.message,
+            status: PrayerStatus.PENDING,
+          },
+        });
+      }
+
+      return donation;
+    }),
+};
+
+export interface CreateDonationContext {
+  clientIp: string;
+  sessionUserId?: string | null;
+  idempotencyKey?: string | null;
+}
+
+export interface CreateDonationDeps {
+  repo?: CreateDonationRepository;
+  rateLimitStore?: RateLimitStore;
+  generateOrderId?: () => string;
+}
+
+export type CreateDonationResult =
+  | { ok: true; donationId: string; orderId: string; deduplicated: boolean }
+  | {
+      ok: false;
+      statusCode: 400 | 422 | 429;
+      message: string;
+      fieldErrors?: Record<string, string>;
+      retryAfterSeconds?: number;
+    };
+
+export async function createDonation(
+  rawInput: unknown,
+  context: CreateDonationContext,
+  deps: CreateDonationDeps = {},
+): Promise<CreateDonationResult> {
+  const repo = deps.repo ?? prismaRepo;
+  const store = deps.rateLimitStore ?? defaultRateLimitStore;
+  const nextOrderId = deps.generateOrderId ?? generateDonationOrderId;
+
+  const limit = checkDonationCreateRateLimit(context.clientIp, store);
+  if (!limit.allowed) {
+    return {
+      ok: false,
+      statusCode: 429,
+      message: `Terlalu banyak permintaan donasi. Coba lagi dalam ${limit.retryAfterSeconds} detik.`,
+      retryAfterSeconds: limit.retryAfterSeconds,
+    };
+  }
+
+  const parsed = createDonationSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) {
+      const key = String(issue.path[0] ?? "");
+      if (key && !fieldErrors[key]) {
+        fieldErrors[key] = issue.message;
+      }
+    }
+    return {
+      ok: false,
+      statusCode: 400,
+      message: "Data donasi tidak valid. Periksa kembali isian Anda.",
+      fieldErrors,
+    };
+  }
+
+  let validatedIdempotencyKey: string | undefined;
+  if (context.idempotencyKey) {
+    const keyResult = idempotencyKeySchema.safeParse(context.idempotencyKey);
+    if (!keyResult.success) {
+      return {
+        ok: false,
+        statusCode: 400,
+        message: "Idempotency-Key tidak valid.",
+      };
+    }
+    validatedIdempotencyKey = keyResult.data;
+  }
+
+  if (validatedIdempotencyKey) {
+    const existing = await repo.findByIdempotencyKey(validatedIdempotencyKey);
+    if (existing) {
+      return {
+        ok: true,
+        donationId: existing.id,
+        orderId: existing.orderId,
+        deduplicated: true,
+      };
+    }
+  }
+
+  const program = await repo.findProgramById(parsed.data.programId);
+  if (!program || !canDonateToProgram(program.status, program.endDate)) {
+    return {
+      ok: false,
+      statusCode: 422,
+      message: "Program tidak aktif atau periode donasi telah berakhir.",
+    };
+  }
+
+  const maxOrderRetries = 5;
+  for (let attempt = 0; attempt < maxOrderRetries; attempt += 1) {
+    const orderId = nextOrderId();
+    try {
+      const created = await repo.createPendingDonation({
+        orderId,
+        idempotencyKey: validatedIdempotencyKey,
+        programId: program.id,
+        // userId selalu berasal dari session server, bukan dari payload client.
+        userId: context.sessionUserId ?? null,
+        donorName: parsed.data.donorName,
+        donorEmail: parsed.data.donorEmail,
+        donorPhone: parsed.data.donorPhone,
+        onBehalfOf: parsed.data.onBehalfOf,
+        amount: parsed.data.amount,
+        isAnonymous: parsed.data.isAnonymous,
+        message: parsed.data.message,
+      });
+
+      return {
+        ok: true,
+        donationId: created.id,
+        orderId: created.orderId,
+        deduplicated: false,
+      };
+    } catch (error) {
+      const targets = getUniqueViolationTarget(error);
+      if (validatedIdempotencyKey && targets.includes("idempotency_key")) {
+        const existing = await repo.findByIdempotencyKey(
+          validatedIdempotencyKey,
+        );
+        if (existing) {
+          return {
+            ok: true,
+            donationId: existing.id,
+            orderId: existing.orderId,
+            deduplicated: true,
+          };
+        }
+      }
+      if (targets.includes("order_id") && attempt < maxOrderRetries - 1) {
+        continue;
+      }
+      throw error;
+    }
+  }
+
+  throw new Error("Gagal membuat order ID unik setelah beberapa percobaan");
+}

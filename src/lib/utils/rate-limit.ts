@@ -96,3 +96,36 @@ export function checkRegisterRateLimit(
   );
   return store.increment(`register:${ip.trim()}`, windowMs, max);
 }
+
+export function extractClientIp(headers: Pick<Headers, "get">): string {
+  const forwarded = headers.get("x-forwarded-for");
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first) return first;
+  }
+  return headers.get("x-real-ip")?.trim() || "unknown";
+}
+
+export function checkDonationCreateRateLimit(
+  ip: string,
+  store: RateLimitStore = defaultRateLimitStore,
+): RateLimitResult {
+  const max = readPositiveInt(process.env.RATE_LIMIT_DONATION_MAX, 10);
+  const windowMs = readPositiveInt(
+    process.env.RATE_LIMIT_DONATION_WINDOW_MS,
+    10 * 60 * 1000,
+  );
+  return store.increment(`donation:${ip.trim()}`, windowMs, max);
+}
+
+export function checkReconcileRateLimit(
+  ip: string,
+  orderId: string,
+  store: RateLimitStore = defaultRateLimitStore,
+): RateLimitResult {
+  return store.increment(
+    `reconcile:${ip.trim()}:${orderId.trim()}`,
+    2 * 60 * 1000,
+    6,
+  );
+}

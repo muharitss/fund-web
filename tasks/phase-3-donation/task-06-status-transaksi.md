@@ -4,7 +4,7 @@
 - Phase: 3
 - Dependensi: phase-3/task-05
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Halaman status pembayaran `/donasi/status/[orderId]` yang membaca status dari database dan aman untuk guest.
@@ -34,23 +34,23 @@ Halaman status pembayaran `/donasi/status/[orderId]` yang membaca status dari da
 - `tests/integration/reconcile-endpoint.test.ts`
 
 ## Acceptance Criteria
-- [ ] Status berasal dari DB, bukan parameter URL.
-- [ ] Data pribadi donor tidak tampil.
-- [ ] Polling berhenti sesuai batas.
-- [ ] Rekonsiliasi dibatasi rate limit.
-- [ ] Semua status memiliki tampilan sendiri.
-- [ ] Lint, typecheck, test lulus.
+- [x] Status berasal dari DB, bukan parameter URL.
+- [x] Data pribadi donor tidak tampil.
+- [x] Polling berhenti sesuai batas.
+- [x] Rekonsiliasi dibatasi rate limit.
+- [x] Semua status memiliki tampilan sendiri.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Mode mock: sediakan tombol simulasi hanya di development (dilindungi `NODE_ENV !== "production"`) agar alur bisa diuji tanpa Midtrans.

@@ -1,0 +1,247 @@
+import "server-only";
+import { DonationStatus } from "@prisma/client";
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/db/prisma";
+import {
+  getPaymentGateway,
+  MidtransConfigError,
+  PaymentGatewayError,
+  type PaymentGateway,
+} from "@/lib/midtrans";
+import {
+  checkReconcileRateLimit,
+  defaultRateLimitStore,
+  extractClientIp,
+  type RateLimitStore,
+} from "@/lib/utils/rate-limit";
+import { reconcileRequestSchema } from "@/lib/validations/donation";
+import {
+  processPaymentEvent,
+  type PaymentEventRepository,
+} from "./process-payment-event";
+
+export interface ReconcileOrderRecord {
+  orderId: string;
+  status: DonationStatus;
+  paidAt: Date | null;
+  paymentType: string | null;
+}
+
+export interface ReconcileRepository {
+  findOrderSummary(orderId: string): Promise<ReconcileOrderRecord | null>;
+}
+
+const prismaReconcileRepo: ReconcileRepository = {
+  findOrderSummary: async (orderId) => {
+    const row = await prisma.donation.findUnique({
+      where: { orderId },
+      select: {
+        orderId: true,
+        status: true,
+        paidAt: true,
+        payment: { select: { paymentType: true } },
+      },
+    });
+    if (!row) return null;
+    return {
+      orderId: row.orderId,
+      status: row.status,
+      paidAt: row.paidAt,
+      paymentType: row.payment?.paymentType ?? null,
+    };
+  },
+};
+
+export interface ReconcileDeps {
+  reconcileRepo?: ReconcileRepository;
+  eventRepo?: PaymentEventRepository;
+  gateway?: PaymentGateway;
+  now?: () => Date;
+}
+
+export type ReconcileResult =
+  | {
+      ok: true;
+      orderId: string;
+      status: DonationStatus;
+      paymentType: string | null;
+      paidAt: Date | null;
+    }
+  | { ok: false; statusCode: 404 | 500 | 502; message: string };
+
+const TERMINAL_NO_CHECK_STATUSES = new Set<DonationStatus>([
+  DonationStatus.FAILED,
+  DonationStatus.EXPIRED,
+  DonationStatus.CANCELLED,
+  DonationStatus.REFUNDED,
+]);
+
+export async function reconcileTransaction(
+  orderId: string,
+  ip?: string | null,
+  deps: ReconcileDeps = {},
+): Promise<ReconcileResult> {
+  const repo = deps.reconcileRepo ?? prismaReconcileRepo;
+  const existing = await repo.findOrderSummary(orderId);
+  if (!existing) {
+    return {
+      ok: false,
+      statusCode: 404,
+      message: "Transaksi tidak ditemukan.",
+    };
+  }
+
+  if (TERMINAL_NO_CHECK_STATUSES.has(existing.status)) {
+    return {
+      ok: true,
+      orderId: existing.orderId,
+      status: existing.status,
+      paymentType: existing.paymentType,
+      paidAt: existing.paidAt,
+    };
+  }
+
+  let gateway: PaymentGateway;
+  try {
+    gateway = deps.gateway ?? getPaymentGateway();
+  } catch (error) {
+    if (error instanceof MidtransConfigError) {
+      return {
+        ok: false,
+        statusCode: 500,
+        message: "Layanan pembayaran belum dikonfigurasi.",
+      };
+    }
+    throw error;
+  }
+
+  if (gateway.mode === "mock") {
+    return {
+      ok: true,
+      orderId: existing.orderId,
+      status: existing.status,
+      paymentType: existing.paymentType,
+      paidAt: existing.paidAt,
+    };
+  }
+
+  try {
+    const remote = await gateway.getTransactionStatus(orderId);
+    const processed = await processPaymentEvent(
+      {
+        source: "RECONCILE",
+        orderId: remote.orderId,
+        transactionStatus: remote.transactionStatus,
+        fraudStatus: remote.fraudStatus,
+        statusCode: remote.statusCode,
+        grossAmount: remote.grossAmount,
+        currency: remote.currency,
+        paymentType: remote.paymentType,
+        transactionId: remote.transactionId,
+        rawPayload: remote.raw,
+        ip,
+      },
+      { repo: deps.eventRepo, now: deps.now },
+    );
+
+    const latest = await repo.findOrderSummary(orderId);
+    return {
+      ok: true,
+      orderId,
+      status: latest?.status ?? processed.status ?? existing.status,
+      paymentType: latest?.paymentType ?? existing.paymentType,
+      paidAt: latest?.paidAt ?? existing.paidAt,
+    };
+  } catch (error) {
+    if (error instanceof PaymentGatewayError) {
+      if (error.statusCode === 404) {
+        return {
+          ok: true,
+          orderId: existing.orderId,
+          status: existing.status,
+          paymentType: existing.paymentType,
+          paidAt: existing.paidAt,
+        };
+      }
+      return {
+        ok: false,
+        statusCode: 502,
+        message: "Gagal memeriksa status ke penyedia pembayaran.",
+      };
+    }
+    throw error;
+  }
+}
+
+export interface ReconcileHandlerDeps {
+  rateLimitStore?: RateLimitStore;
+  reconcile?: typeof reconcileTransaction;
+}
+
+export async function handleReconcileRequest(
+  request: Request,
+  deps: ReconcileHandlerDeps = {},
+) {
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      { error: "Format permintaan tidak valid." },
+      { status: 400 },
+    );
+  }
+
+  const parsed = reconcileRequestSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "orderId tidak valid." },
+      { status: 400 },
+    );
+  }
+
+  const ip = extractClientIp(request.headers);
+  const limit = checkReconcileRateLimit(
+    ip,
+    parsed.data.orderId,
+    deps.rateLimitStore ?? defaultRateLimitStore,
+  );
+  if (!limit.allowed) {
+    return NextResponse.json(
+      {
+        error: `Terlalu sering memeriksa status. Coba lagi dalam ${limit.retryAfterSeconds} detik.`,
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(limit.retryAfterSeconds) },
+      },
+    );
+  }
+
+  try {
+    const runReconcile = deps.reconcile ?? reconcileTransaction;
+    const result = await runReconcile(parsed.data.orderId, ip);
+    if (!result.ok) {
+      return NextResponse.json(
+        { error: result.message },
+        { status: result.statusCode },
+      );
+    }
+
+    return NextResponse.json(
+      {
+        orderId: result.orderId,
+        status: result.status,
+        paymentType: result.paymentType,
+        paidAt: result.paidAt,
+      },
+      { status: 200 },
+    );
+  } catch (error) {
+    console.error("[payments/reconcile] Gagal rekonsiliasi transaksi", error);
+    return NextResponse.json(
+      { error: "Gagal memeriksa status pembayaran." },
+      { status: 500 },
+    );
+  }
+}

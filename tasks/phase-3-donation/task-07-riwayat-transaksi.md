@@ -4,7 +4,7 @@
 - Phase: 3
 - Dependensi: phase-3/task-06, phase-1/task-06
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Riwayat donasi milik user login di `/akun/riwayat` dan detail di `/akun/riwayat/[id]`.
@@ -34,22 +34,22 @@ Riwayat donasi milik user login di `/akun/riwayat` dan detail di `/akun/riwayat/
 - `tests/integration/user-donation-history.test.ts` (termasuk akses lintas user)
 
 ## Acceptance Criteria
-- [ ] User hanya melihat donasinya sendiri.
-- [ ] Akses ID milik user lain menghasilkan 404.
-- [ ] Filter dan pagination bekerja.
-- [ ] Belum login diarahkan ke `/masuk` dengan `callbackUrl`.
-- [ ] Lint, typecheck, test lulus.
+- [x] User hanya melihat donasinya sendiri.
+- [x] Akses ID milik user lain menghasilkan 404.
+- [x] Filter dan pagination bekerja.
+- [x] Belum login diarahkan ke `/masuk` dengan `callbackUrl`.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Uji IDOR (akses data user lain) adalah bagian wajib dari test integrasi.

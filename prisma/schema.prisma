@@ -28,6 +28,7 @@ model User {
   profile       UserProfile?
   accounts      Account[]
   sessions      Session[]
+  donations     Donation[]
 
   @@index([email])
   @@index([role])
@@ -119,6 +120,47 @@ enum PrayerStatus {
   REJECTED
 }
 
+enum DonationStatus {
+  PENDING
+  PAID
+  FAILED
+  EXPIRED
+  CANCELLED
+  REFUNDED
+}
+
+enum PaymentProvider {
+  MIDTRANS
+}
+
+enum WebhookEventResult {
+  PROCESSED
+  DUPLICATE
+  REJECTED
+  ANOMALY
+  IGNORED
+}
+
+enum LedgerEntryType {
+  DONATION_IN
+  ZAKAT_IN
+  REFUND_OUT
+  WITHDRAWAL_OUT
+  ADJUSTMENT
+}
+
+enum FundType {
+  DONATION
+  ZAKAT
+}
+
+enum AuditActorType {
+  USER
+  ADMIN
+  SYSTEM
+  WEBHOOK
+}
+
 model ProgramCategory {
   id        String              @id @default(cuid())
   slug      String              @unique
@@ -157,6 +199,7 @@ model Program {
   category           ProgramCategory @relation(fields: [categoryId], references: [id])
   updates            ProgramUpdate[]
   prayers            DonationPrayer[]
+  donations          Donation[]
 
   @@index([slug])
   @@index([status])
@@ -223,14 +266,128 @@ model DonationPrayer {
   isAnonymous Boolean      @default(false) @map("is_anonymous")
   message     String       @db.Text
   status      PrayerStatus @default(PENDING)
-  donationId  String?      @map("donation_id")
+  donationId  String?      @unique @map("donation_id")
   createdAt   DateTime     @default(now()) @map("created_at")
   program     Program      @relation(fields: [programId], references: [id], onDelete: Cascade)
+  donation    Donation?    @relation(fields: [donationId], references: [id], onDelete: SetNull)
 
   @@index([programId])
   @@index([status])
   @@index([createdAt])
   @@map("donation_prayers")
+}
+
+model Donation {
+  id                   String                @id @default(cuid())
+  orderId              String                @unique @map("order_id")
+  idempotencyKey       String?               @unique @map("idempotency_key")
+  programId            String                @map("program_id")
+  userId               String?               @map("user_id")
+  donorName            String                @map("donor_name")
+  donorEmail           String?               @map("donor_email")
+  donorPhone           String?               @map("donor_phone")
+  onBehalfOf           String?               @map("on_behalf_of")
+  amount               Decimal               @db.Decimal(15, 2)
+  isAnonymous          Boolean               @default(false) @map("is_anonymous")
+  message              String?               @db.Text
+  status               DonationStatus        @default(PENDING)
+  paidAt               DateTime?             @map("paid_at")
+  fundraiserReferralId String?               @map("fundraiser_referral_id")
+  isDemo               Boolean               @default(false) @map("is_demo")
+  createdAt            DateTime              @default(now()) @map("created_at")
+  updatedAt            DateTime              @updatedAt @map("updated_at")
+  program              Program               @relation(fields: [programId], references: [id], onDelete: Restrict)
+  user                 User?                 @relation(fields: [userId], references: [id], onDelete: SetNull)
+  payment              PaymentTransaction?
+  prayer               DonationPrayer?
+
+  @@index([programId])
+  @@index([userId])
+  @@index([status])
+  @@index([orderId])
+  @@index([createdAt])
+  @@index([userId, status, createdAt])
+  @@map("donations")
+}
+
+model PaymentTransaction {
+  id                    String          @id @default(cuid())
+  orderId               String          @unique @map("order_id")
+  provider              PaymentProvider @default(MIDTRANS)
+  donationId            String?         @unique @map("donation_id")
+  zakatTransactionId    String?         @unique @map("zakat_transaction_id")
+  grossAmount           Decimal         @map("gross_amount") @db.Decimal(15, 2)
+  currency              String          @default("IDR")
+  snapToken             String?         @map("snap_token")
+  redirectUrl           String?         @map("redirect_url")
+  status                DonationStatus  @default(PENDING)
+  paymentType           String?         @map("payment_type")
+  providerTransactionId String?         @map("provider_transaction_id")
+  expiresAt             DateTime?       @map("expires_at")
+  rawResponse           Json?           @map("raw_response")
+  createdAt             DateTime        @default(now()) @map("created_at")
+  updatedAt             DateTime        @updatedAt @map("updated_at")
+  donation              Donation?       @relation(fields: [donationId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("payment_transactions")
+}
+
+model PaymentWebhookEvent {
+  id                    String             @id @default(cuid())
+  orderId               String             @map("order_id")
+  transactionStatus     String             @map("transaction_status")
+  providerTransactionId String?            @map("provider_transaction_id")
+  statusCode            String?            @map("status_code")
+  dedupeKey             String?            @unique @map("dedupe_key")
+  payload               Json
+  signatureValid        Boolean            @map("signature_valid")
+  result                WebhookEventResult
+  processedAt           DateTime?          @map("processed_at")
+  createdAt             DateTime           @default(now()) @map("created_at")
+
+  @@index([orderId])
+  @@index([createdAt])
+  @@map("payment_webhook_events")
+}
+
+model FinancialLedger {
+  id            String          @id @default(cuid())
+  entryType     LedgerEntryType @map("entry_type")
+  fundType      FundType        @map("fund_type")
+  amount        Decimal         @db.Decimal(15, 2)
+  programId     String?         @map("program_id")
+  referenceType String          @map("reference_type")
+  referenceId   String          @map("reference_id")
+  description   String
+  createdAt     DateTime        @default(now()) @map("created_at")
+
+  @@index([fundType, entryType])
+  @@index([programId])
+  @@index([referenceType, referenceId])
+  @@index([createdAt])
+  @@map("financial_ledgers")
+}
+
+model AuditLog {
+  id         String         @id @default(cuid())
+  actorId    String?        @map("actor_id")
+  actorType  AuditActorType @map("actor_type")
+  action     String
+  entityType String         @map("entity_type")
+  entityId   String         @map("entity_id")
+  before     Json?
+  after      Json?
+  ip         String?
+  createdAt  DateTime       @default(now()) @map("created_at")
+
+  @@index([entityType, entityId])
+  @@index([actorId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("audit_logs")
 }
 
 model SiteSetting {

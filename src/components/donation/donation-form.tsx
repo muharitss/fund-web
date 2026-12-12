@@ -1,0 +1,427 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { ArrowLeft, CheckCircle2, HeartHandshake } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  DONATION_MAX_AMOUNT,
+  DONATION_MESSAGE_MAX_LENGTH,
+  DONATION_MIN_AMOUNT,
+  DONATION_PRESET_AMOUNTS,
+} from "@/config/donation";
+import { formatRupiah } from "@/lib/utils/format";
+import { cn } from "@/lib/utils/cn";
+import { createDonationSchema } from "@/lib/validations/donation";
+import { PayButton, type PayButtonPayload } from "./pay-button";
+
+export interface DonationFormProps {
+  program: {
+    id: string;
+    slug: string;
+    title: string;
+  };
+  initialUser?: {
+    name?: string | null;
+    email?: string | null;
+    phone?: string | null;
+  } | null;
+  midtransClientKey?: string;
+  midtransIsProduction: boolean;
+}
+
+type FormStep = 1 | 2 | 3;
+
+const STEP_LABELS: Record<FormStep, string> = {
+  1: "Nominal",
+  2: "Identitas & Doa",
+  3: "Konfirmasi",
+};
+
+function generateClientUuid(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `don-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+export function DonationForm({
+  program,
+  initialUser,
+  midtransClientKey,
+  midtransIsProduction,
+}: DonationFormProps) {
+  const [step, setStep] = useState<FormStep>(1);
+  const [amountText, setAmountText] = useState("50000");
+  const [donorName, setDonorName] = useState(initialUser?.name ?? "");
+  const [donorEmail, setDonorEmail] = useState(initialUser?.email ?? "");
+  const [donorPhone, setDonorPhone] = useState(initialUser?.phone ?? "");
+  const [hasOnBehalfOf, setHasOnBehalfOf] = useState(false);
+  const [onBehalfOf, setOnBehalfOf] = useState("");
+  const [message, setMessage] = useState("");
+  const [isAnonymous, setIsAnonymous] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [serverError, setServerError] = useState("");
+  const [idempotencyKey] = useState(() => generateClientUuid());
+
+  const parsedAmount = useMemo(() => {
+    const digits = amountText.replace(/\D/g, "");
+    return digits ? Number(digits) : 0;
+  }, [amountText]);
+
+  const payload: PayButtonPayload = useMemo(
+    () => ({
+      programId: program.id,
+      amount: parsedAmount,
+      donorName: donorName.trim(),
+      donorEmail: donorEmail.trim() || undefined,
+      donorPhone: donorPhone.trim() || undefined,
+      onBehalfOf: hasOnBehalfOf ? onBehalfOf.trim() || undefined : undefined,
+      isAnonymous,
+      message: message.trim() || undefined,
+    }),
+    [
+      program.id,
+      parsedAmount,
+      donorName,
+      donorEmail,
+      donorPhone,
+      hasOnBehalfOf,
+      onBehalfOf,
+      isAnonymous,
+      message,
+    ],
+  );
+
+  function validateStep(targetStep: FormStep): boolean {
+    const result = createDonationSchema.safeParse(payload);
+    if (result.success) {
+      setFieldErrors({});
+      return true;
+    }
+
+    const errors: Record<string, string> = {};
+    for (const issue of result.error.issues) {
+      const key = String(issue.path[0] ?? "");
+      if (key && !errors[key]) {
+        errors[key] = issue.message;
+      }
+    }
+
+    const step1Keys = ["amount"];
+    const step2Keys = [
+      "donorName",
+      "donorEmail",
+      "donorPhone",
+      "onBehalfOf",
+      "message",
+    ];
+    const relevantKeys = targetStep === 1 ? step1Keys : step2Keys;
+    const filtered: Record<string, string> = {};
+    for (const key of relevantKeys) {
+      if (errors[key]) filtered[key] = errors[key];
+    }
+
+    if (targetStep === 2 && hasOnBehalfOf && !onBehalfOf.trim()) {
+      filtered.onBehalfOf = "Nama penerima atas nama wajib diisi";
+    }
+
+    setFieldErrors(filtered);
+    return Object.keys(filtered).length === 0;
+  }
+
+  function handleNextFromStep1() {
+    setServerError("");
+    if (validateStep(1)) setStep(2);
+  }
+
+  function handleNextFromStep2() {
+    setServerError("");
+    if (validateStep(2)) setStep(3);
+  }
+
+  function handleServerError(
+    errMessage: string,
+    serverFields?: Record<string, string>,
+  ) {
+    setServerError(errMessage);
+    if (serverFields && Object.keys(serverFields).length > 0) {
+      setFieldErrors(serverFields);
+      if (serverFields.amount) {
+        setStep(1);
+      } else {
+        setStep(2);
+      }
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <Card className="space-y-2 p-3.5">
+        <div className="flex items-start gap-2.5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
+            <HeartHandshake className="h-4 w-4" aria-hidden="true" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-medium text-ink-500">
+              Anda akan berdonasi untuk
+            </p>
+            <h1 className="line-clamp-2 text-sm font-bold text-ink-900">
+              {program.title}
+            </h1>
+          </div>
+        </div>
+
+        <ol className="grid grid-cols-3 gap-1.5 pt-1">
+          {([1, 2, 3] as const).map((item) => {
+            const active = step === item;
+            const completed = step > item;
+            return (
+              <li
+                key={item}
+                className={cn(
+                  "flex items-center gap-1 rounded-md px-2 py-1.5 text-[11px] font-medium",
+                  active && "bg-primary-soft text-primary-hover",
+                  completed && "bg-success-soft text-green-700",
+                  !active && !completed && "bg-slate-100 text-ink-500",
+                )}
+              >
+                {completed ? (
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                ) : (
+                  <span className="font-bold">{item}.</span>
+                )}
+                <span className="truncate">{STEP_LABELS[item]}</span>
+              </li>
+            );
+          })}
+        </ol>
+      </Card>
+
+      {serverError && (
+        <div
+          role="alert"
+          className="rounded-lg border border-red-200 bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-red-700"
+        >
+          {serverError}
+        </div>
+      )}
+
+      {step === 1 && (
+        <Card className="space-y-4">
+          <div className="space-y-2">
+            <p className="text-sm font-semibold text-ink-900">
+              Pilih Nominal Donasi
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {DONATION_PRESET_AMOUNTS.map((preset) => {
+                const selected = parsedAmount === preset;
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => {
+                      setAmountText(String(preset));
+                      setFieldErrors({});
+                    }}
+                    className={cn(
+                      "min-h-11 rounded-lg border px-3 py-2 text-sm font-semibold transition-colors",
+                      selected
+                        ? "border-primary bg-primary-soft text-primary-hover"
+                        : "border-border-subtle bg-white text-ink-900 hover:bg-slate-50",
+                    )}
+                  >
+                    {formatRupiah(preset)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <Input
+            label="Atau masukkan nominal lain (Rp)"
+            type="text"
+            inputMode="numeric"
+            value={amountText}
+            onChange={(e) => {
+              setAmountText(e.target.value.replace(/\D/g, ""));
+              if (fieldErrors.amount) {
+                setFieldErrors((prev) => ({ ...prev, amount: "" }));
+              }
+            }}
+            placeholder="Contoh: 50000"
+            error={fieldErrors.amount}
+            hint={`Minimal ${formatRupiah(DONATION_MIN_AMOUNT)} — Maksimal ${formatRupiah(DONATION_MAX_AMOUNT)}`}
+          />
+
+          <Button type="button" size="lg" fullWidth onClick={handleNextFromStep1}>
+            Lanjut Isi Identitas
+          </Button>
+        </Card>
+      )}
+
+      {step === 2 && (
+        <Card className="space-y-4">
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setStep(1)}
+              className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-ink-700 hover:text-ink-900"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span>Ubah Nominal ({formatRupiah(parsedAmount)})</span>
+            </button>
+          </div>
+
+          <Input
+            label="Nama Lengkap"
+            required
+            value={donorName}
+            onChange={(e) => setDonorName(e.target.value)}
+            placeholder="Nama Anda"
+            error={fieldErrors.donorName}
+          />
+
+          <Input
+            label="Email"
+            type="email"
+            value={donorEmail}
+            onChange={(e) => setDonorEmail(e.target.value)}
+            placeholder="nama@contoh.com"
+            error={fieldErrors.donorEmail}
+            hint="Isi email atau nomor WhatsApp (minimal salah satu)"
+          />
+
+          <Input
+            label="Nomor WhatsApp"
+            type="tel"
+            inputMode="tel"
+            value={donorPhone}
+            onChange={(e) => setDonorPhone(e.target.value)}
+            placeholder="081234567890"
+            error={fieldErrors.donorPhone}
+          />
+
+          <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-border-subtle px-3 py-2 text-sm text-ink-900">
+            <input
+              type="checkbox"
+              checked={hasOnBehalfOf}
+              onChange={(e) => setHasOnBehalfOf(e.target.checked)}
+              className="h-4 w-4 accent-emerald-600"
+            />
+            <span>Donasi atas nama orang lain</span>
+          </label>
+
+          {hasOnBehalfOf && (
+            <Input
+              label="Atas Nama"
+              required
+              value={onBehalfOf}
+              onChange={(e) => setOnBehalfOf(e.target.value)}
+              placeholder="Nama keluarga atau orang yang dituju"
+              error={fieldErrors.onBehalfOf}
+            />
+          )}
+
+          <div className="space-y-1.5">
+            <Textarea
+              label="Doa atau Pesan Kebaikan (Opsional)"
+              value={message}
+              maxLength={DONATION_MESSAGE_MAX_LENGTH}
+              onChange={(e) => setMessage(e.target.value)}
+              placeholder="Tuliskan doa terbaik Anda untuk program ini..."
+              error={fieldErrors.message}
+              hint={`${message.length}/${DONATION_MESSAGE_MAX_LENGTH} karakter`}
+            />
+          </div>
+
+          <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-border-subtle px-3 py-2 text-sm text-ink-900">
+            <input
+              type="checkbox"
+              checked={isAnonymous}
+              onChange={(e) => setIsAnonymous(e.target.checked)}
+              className="h-4 w-4 accent-emerald-600"
+            />
+            <span>Sembunyikan nama saya (tampil sebagai Hamba Allah)</span>
+          </label>
+
+          <Button type="button" size="lg" fullWidth onClick={handleNextFromStep2}>
+            Lanjut ke Ringkasan
+          </Button>
+        </Card>
+      )}
+
+      {step === 3 && (
+        <Card className="space-y-4">
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setStep(2)}
+              className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-ink-700 hover:text-ink-900"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span>Ubah Identitas & Doa</span>
+            </button>
+          </div>
+
+          <div className="space-y-2.5 rounded-lg bg-slate-50 p-3.5 text-sm">
+            <p className="text-xs font-semibold uppercase tracking-wide text-ink-500">
+              Ringkasan Donasi
+            </p>
+            <div className="flex justify-between gap-2">
+              <span className="text-ink-500">Program</span>
+              <span className="max-w-[60%] text-right font-medium text-ink-900">
+                {program.title}
+              </span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-ink-500">Donatur</span>
+              <span className="text-right font-medium text-ink-900">
+                {isAnonymous ? "Hamba Allah (Anonim)" : donorName.trim()}
+              </span>
+            </div>
+            {hasOnBehalfOf && onBehalfOf.trim() && (
+              <div className="flex justify-between gap-2">
+                <span className="text-ink-500">Atas Nama</span>
+                <span className="text-right font-medium text-ink-900">
+                  {onBehalfOf.trim()}
+                </span>
+              </div>
+            )}
+            <div className="flex justify-between gap-2">
+              <span className="text-ink-500">Nominal Donasi</span>
+              <span className="font-medium text-ink-900">
+                {formatRupiah(parsedAmount)}
+              </span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-ink-500">Biaya Tambahan</span>
+              <span className="font-medium text-ink-900">Rp 0</span>
+            </div>
+            <div className="flex justify-between gap-2 border-t border-border-subtle pt-2.5">
+              <span className="font-bold text-ink-900">Total Pembayaran</span>
+              <span className="text-base font-bold text-primary">
+                {formatRupiah(parsedAmount)}
+              </span>
+            </div>
+          </div>
+
+          <p className="text-xs leading-relaxed text-ink-500">
+            Metode pembayaran (QRIS, Virtual Account, atau e-wallet) akan dipilih
+            pada jendela aman Midtrans Snap setelah Anda menekan tombol di bawah.
+          </p>
+
+          <PayButton
+            idempotencyKey={idempotencyKey}
+            payload={payload}
+            midtransClientKey={midtransClientKey}
+            midtransIsProduction={midtransIsProduction}
+            onError={handleServerError}
+          />
+        </Card>
+      )}
+    </div>
+  );
+}

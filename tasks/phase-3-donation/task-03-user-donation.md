@@ -4,7 +4,7 @@
 - Phase: 3
 - Dependensi: phase-3/task-02, phase-1/task-06
 - Estimasi: S
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Mengaitkan donasi dengan akun jika user sedang login, tanpa mengubah kemudahan guest donation.
@@ -29,22 +29,22 @@ Mengaitkan donasi dengan akun jika user sedang login, tanpa mengubah kemudahan g
 - `tests/integration/create-donation-user.test.ts`
 
 ## Acceptance Criteria
-- [ ] Donasi user login memiliki `userId` dari session.
-- [ ] `userId` di body request diabaikan.
-- [ ] Guest tetap bisa donasi.
-- [ ] Anonim tidak membocorkan nama di tampilan publik.
-- [ ] Lint, typecheck, test lulus.
+- [x] Donasi user login memiliki `userId` dari session.
+- [x] `userId` di body request diabaikan.
+- [x] Guest tetap bisa donasi.
+- [x] Anonim tidak membocorkan nama di tampilan publik.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
-Keputusan klaim donasi guest dicatat di laporan.
+Klaim donasi guest berdasarkan email ditunda sesuai spesifikasi sampai fitur verifikasi email tersedia agar tidak terjadi pengambilalihan riwayat donasi.

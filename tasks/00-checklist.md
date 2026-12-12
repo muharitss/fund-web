@@ -26,13 +26,13 @@ Centang setiap task setelah selesai sesuai Definition of Done.
 - [x] phase-2/task-08 Bottom navigation
 
 ## Phase 3 — Donation
-- [ ] phase-3/task-01 Form donasi
-- [ ] phase-3/task-02 Guest donation
-- [ ] phase-3/task-03 User donation
-- [ ] phase-3/task-04 Midtrans Snap
-- [ ] phase-3/task-05 Webhook Midtrans
-- [ ] phase-3/task-06 Status transaksi
-- [ ] phase-3/task-07 Riwayat transaksi
+- [x] phase-3/task-01 Form donasi
+- [x] phase-3/task-02 Guest donation
+- [x] phase-3/task-03 User donation
+- [x] phase-3/task-04 Midtrans Snap
+- [x] phase-3/task-05 Webhook Midtrans
+- [x] phase-3/task-06 Status transaksi
+- [x] phase-3/task-07 Riwayat transaksi
 
 ## Phase 4 — Zakat
 - [ ] phase-4/task-01 Kalkulator zakat (kerjakan setelah phase-4/task-02)

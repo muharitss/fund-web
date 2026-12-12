@@ -55,6 +55,17 @@ export async function requireRole(...roles: Role[]): Promise<CurrentUser> {
   return user;
 }
 
+export async function requirePageUser(
+  callbackUrl: string,
+): Promise<CurrentUser> {
+  const user = await getCurrentUser();
+  if (!user) {
+    const safeCallback = sanitizeCallbackUrl(callbackUrl, "/akun");
+    redirect(`/masuk?callbackUrl=${encodeURIComponent(safeCallback)}`);
+  }
+  return user;
+}
+
 export async function requirePageRole(
   callbackUrl: string,
   ...roles: Role[]

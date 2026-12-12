@@ -4,7 +4,7 @@
 - Phase: 3
 - Dependensi: phase-3/task-04
 - Estimasi: L
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Satu-satunya jalur yang mengubah status pembayaran: webhook terverifikasi, idempotent, dan tercatat.
@@ -62,26 +62,25 @@ Satu-satunya jalur yang mengubah status pembayaran: webhook terverifikasi, idemp
 - `tests/integration/webhook-midtrans.test.ts` (signature salah, duplikat, nominal beda, urutan event, transisi tak valid, double-count)
 
 ## Acceptance Criteria
-- [ ] Signature salah ditolak dan tidak mengubah data.
-- [ ] Webhook dikirim dua kali tidak menggandakan `collectedAmount`, ledger, atau donor count.
-- [ ] Nominal tidak cocok tidak mengubah status.
-- [ ] Transisi tidak valid diabaikan.
-- [ ] Semua perubahan dalam satu DB transaction.
-- [ ] Ledger dan audit log tertulis untuk transisi `PAID`.
-- [ ] Rekonsiliasi memakai logika yang sama.
-- [ ] Lint, typecheck, test lulus.
+- [x] Signature salah ditolak dan tidak mengubah data.
+- [x] Webhook dikirim dua kali tidak menggandakan `collectedAmount`, ledger, atau donor count.
+- [x] Nominal tidak cocok tidak mengubah status.
+- [x] Transisi tidak valid diabaikan.
+- [x] Semua perubahan dalam satu DB transaction.
+- [x] Ledger dan audit log tertulis untuk transisi `PAID`.
+- [x] Rekonsiliasi memakai logika yang sama.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
-- Uji lokal memakai payload tiruan yang ditandatangani dengan server key uji; webhook sandbox nyata butuh URL publik (mis. tunnel) dan diatur di dashboard Midtrans. Jangan klaim sudah teruji end-to-end jika belum.
-- Cocokkan daftar status/field dengan dokumentasi Midtrans terbaru.
+- Diuji dengan payload tiruan bertandatangan SHA-512 dan repository test; webhook sandbox nyata dengan tunnel publik belum dijalankan karena kredensial Midtrans sandbox & PostgreSQL lokal belum tersedia.

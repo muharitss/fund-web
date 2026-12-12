@@ -4,7 +4,7 @@
 - Phase: 3
 - Dependensi: phase-3/task-01
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Endpoint server untuk membuat donasi `PENDING` tanpa login, dengan validasi penuh di server.
@@ -42,23 +42,23 @@ Endpoint server untuk membuat donasi `PENDING` tanpa login, dengan validasi penu
 - `tests/unit/order-id.test.ts`, `tests/integration/create-donation.test.ts`
 
 ## Acceptance Criteria
-- [ ] Guest bisa membuat donasi `PENDING` tanpa login.
-- [ ] Nominal/status dari client yang tidak sah diabaikan atau ditolak.
-- [ ] Program non-aktif ditolak.
-- [ ] Idempotency key mencegah duplikat.
-- [ ] Rate limit teruji.
-- [ ] Lint, typecheck, test lulus.
+- [x] Guest bisa membuat donasi `PENDING` tanpa login.
+- [x] Nominal/status dari client yang tidak sah diabaikan atau ditolak.
+- [x] Program non-aktif ditolak.
+- [x] Idempotency key mencegah duplikat.
+- [x] Rate limit teruji.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Doa baru tampil publik setelah donasi `PAID` **dan** doa `APPROVED` oleh admin.

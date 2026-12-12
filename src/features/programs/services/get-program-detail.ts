@@ -1,5 +1,10 @@
 import "server-only";
-import { PrayerStatus, ProgramCategoryType, ProgramStatus } from "@prisma/client";
+import {
+  DonationStatus,
+  PrayerStatus,
+  ProgramCategoryType,
+  ProgramStatus,
+} from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { sanitizeHtml } from "@/lib/utils/sanitize";
 import { getPrayerAuthorName } from "@/features/programs/utils/program-metrics";
@@ -88,6 +93,14 @@ export interface ProgramDetailRecordLike {
     message: string;
     createdAt: Date;
   }>;
+  donations?: Array<{
+    id: string;
+    donorName: string;
+    isAnonymous: boolean;
+    amount: { toString(): string };
+    paidAt: Date | null;
+    createdAt: Date;
+  }>;
 }
 
 export interface ProgramDetailRepository {
@@ -135,7 +148,13 @@ const defaultRepo: ProgramDetailRepository = {
           },
         },
         prayers: {
-          where: { status: PrayerStatus.APPROVED },
+          where: {
+            status: PrayerStatus.APPROVED,
+            OR: [
+              { donationId: null },
+              { donation: { status: DonationStatus.PAID } },
+            ],
+          },
           orderBy: { createdAt: "desc" },
           take: 20,
           select: {
@@ -143,6 +162,19 @@ const defaultRepo: ProgramDetailRepository = {
             displayName: true,
             isAnonymous: true,
             message: true,
+            createdAt: true,
+          },
+        },
+        donations: {
+          where: { status: DonationStatus.PAID },
+          orderBy: [{ paidAt: "desc" }, { createdAt: "desc" }],
+          take: 20,
+          select: {
+            id: true,
+            donorName: true,
+            isAnonymous: true,
+            amount: true,
+            paidAt: true,
             createdAt: true,
           },
         },
@@ -191,7 +223,11 @@ export async function getProgramDetailBySlug(
       message: prayer.message,
       createdAt: prayer.createdAt,
     })),
-    // shortcut: model Donation belum ada sebelum phase-3; kembalikan array kosong tanpa data palsu.
-    donors: [],
+    donors: (program.donations ?? []).map((donation) => ({
+      id: donation.id,
+      donorName: getPrayerAuthorName(donation.donorName, donation.isAnonymous),
+      amount: donation.amount.toString(),
+      createdAt: donation.paidAt ?? donation.createdAt,
+    })),
   };
 }

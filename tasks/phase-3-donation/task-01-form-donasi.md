@@ -4,7 +4,7 @@
 - Phase: 3
 - Dependensi: phase-2/task-03
 - Estimasi: L
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Membangun UI form donasi `/donasi/[programId]` beserta validasi bersama (client dan server) dan schema donasi.
@@ -49,22 +49,22 @@ Membangun UI form donasi `/donasi/[programId]` beserta validasi bersama (client 
 - `tests/unit/donation-validation.test.ts`
 
 ## Acceptance Criteria
-- [ ] Form tampil dan tervalidasi di sisi client.
-- [ ] Nominal di bawah/atas batas ditolak.
-- [ ] Program tidak aktif tidak bisa diakses form-nya.
-- [ ] Skema validasi bersama siap dipakai server.
-- [ ] Lint, typecheck, test lulus.
+- [x] Form tampil dan tervalidasi di sisi client.
+- [x] Nominal di bawah/atas batas ditolak.
+- [x] Program tidak aktif tidak bisa diakses form-nya.
+- [x] Skema validasi bersama siap dipakai server.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
-Tombol submit sementara menampilkan pesan "Pembayaran belum aktif" sampai task-02 s/d 04 selesai; tombol tersebut jangan dibuat seolah berhasil.
+Migrasi SQL `prisma/migrations/20261212020000_phase3_donation/migration.sql` dibuat via `prisma migrate diff` dan divalidasi dengan `prisma validate` karena PostgreSQL lokal belum berjalan di lingkungan eksekusi. Tombol submit sudah langsung terhubung ke API donasi dan Midtrans Snap (task-02 s/d task-04).
