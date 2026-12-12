@@ -4,7 +4,7 @@
 - Phase: 5
 - Dependensi: phase-1/task-06, phase-2/task-08, phase-3/task-07
 - Estimasi: L
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Halaman `/akun` dengan dua kondisi: guest (ajakan masuk/daftar) dan user login (dashboard).
@@ -38,22 +38,22 @@ Halaman `/akun` dengan dua kondisi: guest (ajakan masuk/daftar) dan user login (
 - `tests/integration/account-page.test.ts`
 
 ## Acceptance Criteria
-- [ ] Guest dan user login melihat tampilan berbeda yang benar.
-- [ ] Tidak ada data pribadi bocor ke guest.
-- [ ] Pintasan role hanya untuk role yang sesuai.
-- [ ] Tombol hanya muncul jika fungsinya tersedia.
-- [ ] Lint, typecheck, test lulus.
+- [x] Guest dan user login melihat tampilan berbeda yang benar.
+- [x] Tidak ada data pribadi bocor ke guest.
+- [x] Pintasan role hanya untuk role yang sesuai.
+- [x] Tombol hanya muncul jika fungsinya tersedia.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Tombol AI diaktifkan di phase-8/task-04.

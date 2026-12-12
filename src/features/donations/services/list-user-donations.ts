@@ -1,5 +1,5 @@
 import "server-only";
-import { DonationStatus } from "@prisma/client";
+import { DonationStatus, type Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import {
   donationHistoryQuerySchema,
@@ -29,12 +29,14 @@ export interface UserDonationListResult {
   page: number;
   totalPages: number;
   filter: DonationHistoryStatusFilter;
+  search?: string;
 }
 
 export interface ListUserDonationsRepository {
   countAndFind(input: {
     userId: string;
     statuses?: DonationStatus[];
+    search?: string;
     skip: number;
     take: number;
   }): Promise<{
@@ -52,10 +54,18 @@ export interface ListUserDonationsRepository {
 }
 
 const prismaRepo: ListUserDonationsRepository = {
-  async countAndFind({ userId, statuses, skip, take }) {
-    const where = {
+  async countAndFind({ userId, statuses, search, skip, take }) {
+    const where: Prisma.DonationWhereInput = {
       userId,
       ...(statuses ? { status: { in: statuses } } : {}),
+      ...(search
+        ? {
+            OR: [
+              { orderId: { contains: search, mode: "insensitive" } },
+              { program: { title: { contains: search, mode: "insensitive" } } },
+            ],
+          }
+        : {}),
     };
 
     const [total, items] = await prisma.$transaction([
@@ -109,6 +119,7 @@ export async function listUserDonations(
     halaman: Array.isArray(rawQuery.halaman)
       ? rawQuery.halaman[0]
       : rawQuery.halaman,
+    q: Array.isArray(rawQuery.q) ? rawQuery.q[0] : rawQuery.q,
   });
 
   const statuses = mapStatusFilter(parsed.status);
@@ -117,6 +128,7 @@ export async function listUserDonations(
   const { total, items } = await repo.countAndFind({
     userId,
     statuses,
+    search: parsed.q,
     skip,
     take: USER_DONATIONS_PAGE_SIZE,
   });
@@ -137,5 +149,6 @@ export async function listUserDonations(
     page: Math.min(parsed.halaman, totalPages),
     totalPages,
     filter: parsed.status,
+    search: parsed.q,
   };
 }

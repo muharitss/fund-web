@@ -4,7 +4,7 @@
 - Phase: 5
 - Dependensi: phase-5/task-01, phase-2/task-02
 - Estimasi: S
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Menampilkan rekomendasi program aktif yang relevan di dashboard akun dengan aturan sederhana dan transparan.
@@ -32,21 +32,21 @@ Aturan (berurutan, hasil maksimal 5 program unik):
 - `tests/unit/recommendation-rules.test.ts`
 
 ## Acceptance Criteria
-- [ ] Maksimal 5, tanpa duplikat.
-- [ ] Program non-aktif tidak muncul.
-- [ ] Bekerja untuk user tanpa riwayat.
-- [ ] Lint, typecheck, test lulus.
+- [x] Maksimal 5, tanpa duplikat.
+- [x] Program non-aktif tidak muncul.
+- [x] Bekerja untuk user tanpa riwayat.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Tidak ada.

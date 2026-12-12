@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Calculator, HeartHandshake } from "lucide-react";
+import { Calculator, HeartHandshake, SearchX } from "lucide-react";
 import { DonationHistoryItem } from "@/components/account/donation-history-item";
+import { HistorySearch } from "@/components/account/history-search";
 import { ZakatHistoryItem } from "@/components/account/zakat-history-item";
 import { UrlPagination } from "@/components/shared/url-pagination";
 import { Card } from "@/components/ui/card";
@@ -43,6 +44,7 @@ export default async function RiwayatPage({ searchParams }: RiwayatPageProps) {
     halaman: Array.isArray(rawQuery.halaman)
       ? rawQuery.halaman[0]
       : rawQuery.halaman,
+    q: Array.isArray(rawQuery.q) ? rawQuery.q[0] : rawQuery.q,
   });
 
   const activeTab = query.tab;
@@ -110,12 +112,15 @@ export default async function RiwayatPage({ searchParams }: RiwayatPageProps) {
         </Card>
       )}
 
+      <HistorySearch initialQuery={query.q} />
+
       <div className="flex flex-wrap gap-1.5">
         {FILTER_OPTIONS.map((option) => {
           const active = currentFilter === option.value;
           const params = new URLSearchParams();
           if (activeTab === "zakat") params.set("tab", "zakat");
           if (option.value !== "semua") params.set("status", option.value);
+          if (query.q) params.set("q", query.q);
           const qs = params.toString();
           const href = qs ? `/akun/riwayat?${qs}` : "/akun/riwayat";
 
@@ -138,19 +143,35 @@ export default async function RiwayatPage({ searchParams }: RiwayatPageProps) {
 
       {activeTab === "zakat" && zakatResult ? (
         zakatResult.items.length === 0 ? (
-          <EmptyState
-            title="Belum ada riwayat zakat"
-            description="Hitung dan tunaikan zakat penghasilan, maal, atau fitrah dengan mudah."
-            icon={<Calculator className="h-6 w-6" aria-hidden="true" />}
-            action={
-              <Link
-                href="/zakat"
-                className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover"
-              >
-                Hitung Zakat Sekarang
-              </Link>
-            }
-          />
+          query.q ? (
+            <EmptyState
+              title="Riwayat zakat tidak ditemukan"
+              description={`Tidak ada transaksi zakat yang cocok dengan "${query.q}".`}
+              icon={<SearchX className="h-6 w-6" aria-hidden="true" />}
+              action={
+                <Link
+                  href="/akun/riwayat?tab=zakat"
+                  className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border-subtle bg-white px-4 text-sm font-semibold text-ink-900 hover:bg-slate-50"
+                >
+                  Reset Pencarian
+                </Link>
+              }
+            />
+          ) : (
+            <EmptyState
+              title="Belum ada riwayat zakat"
+              description="Hitung dan tunaikan zakat penghasilan, maal, atau fitrah dengan mudah."
+              icon={<Calculator className="h-6 w-6" aria-hidden="true" />}
+              action={
+                <Link
+                  href="/zakat"
+                  className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover"
+                >
+                  Hitung Zakat Sekarang
+                </Link>
+              }
+            />
+          )
         ) : (
           <div className="space-y-2.5">
             {zakatResult.items.map((item) => (
@@ -159,19 +180,35 @@ export default async function RiwayatPage({ searchParams }: RiwayatPageProps) {
           </div>
         )
       ) : donationResult && donationResult.items.length === 0 ? (
-        <EmptyState
-          title="Belum ada riwayat donasi"
-          description="Mari mulai berbagi kebaikan pada program-program terverifikasi kami."
-          icon={<HeartHandshake className="h-6 w-6" aria-hidden="true" />}
-          action={
-            <Link
-              href="/program"
-              className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover"
-            >
-              Lihat Program
-            </Link>
-          }
-        />
+        query.q ? (
+          <EmptyState
+            title="Riwayat donasi tidak ditemukan"
+            description={`Tidak ada transaksi donasi yang cocok dengan "${query.q}".`}
+            icon={<SearchX className="h-6 w-6" aria-hidden="true" />}
+            action={
+              <Link
+                href="/akun/riwayat"
+                className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border-subtle bg-white px-4 text-sm font-semibold text-ink-900 hover:bg-slate-50"
+              >
+                Reset Pencarian
+              </Link>
+            }
+          />
+        ) : (
+          <EmptyState
+            title="Belum ada riwayat donasi"
+            description="Mari mulai berbagi kebaikan pada program-program terverifikasi kami."
+            icon={<HeartHandshake className="h-6 w-6" aria-hidden="true" />}
+            action={
+              <Link
+                href="/program"
+                className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover"
+              >
+                Lihat Program
+              </Link>
+            }
+          />
+        )
       ) : (
         <div className="space-y-2.5">
           {donationResult?.items.map((item) => (

@@ -3,6 +3,7 @@ import { DONATION_MAX_AMOUNT } from "@/config/donation";
 import { ZAKAT_INPUT_MAX_AMOUNT, ZAKAT_MAX_PERSON_COUNT } from "@/config/zakat";
 import {
   donationHistoryStatusFilterSchema,
+  historySearchSchema,
   normalizeIndonesianPhone,
   sanitizePlainText,
 } from "@/lib/validations/donation";
@@ -120,4 +121,5 @@ export const zakatHistoryQuerySchema = z.object({
   tab: z.enum(["donasi", "zakat"]).catch("donasi"),
   status: donationHistoryStatusFilterSchema.catch("semua"),
   halaman: z.coerce.number().int().positive().catch(1),
+  q: historySearchSchema.catch(undefined),
 });

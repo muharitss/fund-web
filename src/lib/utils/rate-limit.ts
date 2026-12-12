@@ -141,3 +141,15 @@ export function checkReconcileRateLimit(
     6,
   );
 }
+
+export function checkChangePasswordRateLimit(
+  userId: string,
+  ip: string,
+  store: RateLimitStore = defaultRateLimitStore,
+): RateLimitResult {
+  return store.increment(
+    `change-pw:${userId.trim()}:${ip.trim()}`,
+    15 * 60 * 1000,
+    5,
+  );
+}

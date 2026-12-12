@@ -4,7 +4,7 @@
 - Phase: 5
 - Dependensi: phase-5/task-01
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Kartu ringkasan donasi di `/akun` dengan fitur sembunyikan/tampilkan nominal dan statistik yang akurat.
@@ -31,22 +31,22 @@ Kartu ringkasan donasi di `/akun` dengan fitur sembunyikan/tampilkan nominal dan
 - `tests/integration/user-summary.test.ts` (hanya `PAID`, zakat terpisah, user lain tidak terhitung)
 
 ## Acceptance Criteria
-- [ ] Hanya transaksi `PAID` milik user yang dihitung.
-- [ ] Zakat tidak tercampur.
-- [ ] Show/hide berfungsi dan aksesibel (`aria-pressed`, label).
-- [ ] Nilai nol tidak merusak tampilan.
-- [ ] Lint, typecheck, test lulus.
+- [x] Hanya transaksi `PAID` milik user yang dihitung.
+- [x] Zakat tidak tercampur.
+- [x] Show/hide berfungsi dan aksesibel (`aria-pressed`, label).
+- [x] Nilai nol tidak merusak tampilan.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Gunakan agregasi Prisma (`aggregate/groupBy`) dengan `Decimal`.

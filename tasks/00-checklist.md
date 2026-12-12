@@ -42,11 +42,11 @@ Centang setiap task setelah selesai sesuai Definition of Done.
 - [x] phase-4/task-05 Riwayat zakat
 
 ## Phase 5 — User Account
-- [ ] phase-5/task-01 Dashboard akun
-- [ ] phase-5/task-02 Ringkasan donasi
-- [ ] phase-5/task-03 Riwayat
-- [ ] phase-5/task-04 Rekomendasi program
-- [ ] phase-5/task-05 Profil
+- [x] phase-5/task-01 Dashboard akun
+- [x] phase-5/task-02 Ringkasan donasi
+- [x] phase-5/task-03 Riwayat
+- [x] phase-5/task-04 Rekomendasi program
+- [x] phase-5/task-05 Profil
 
 ## Phase 6 — Organizer & Fundraiser
 - [ ] phase-6/task-01 Organizer profile

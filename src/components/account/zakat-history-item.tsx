@@ -19,7 +19,8 @@ export function ZakatHistoryItem({ item }: ZakatHistoryItemProps) {
     <Link href={`/akun/riwayat/zakat/${item.id}`} className="block">
       <Card className="flex items-center justify-between gap-3 p-3.5 transition-colors hover:bg-slate-50">
         <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Badge variant="primary">Zakat</Badge>
             <Badge variant={meta.variant}>{meta.label}</Badge>
             <span className="text-[11px] text-ink-500">
               {formatDate(timestamp, "short")}

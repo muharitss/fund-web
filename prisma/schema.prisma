@@ -21,6 +21,7 @@ model User {
   emailVerified DateTime?    @map("email_verified")
   passwordHash  String?      @map("password_hash")
   image         String?
+  imagePublicId String?      @map("image_public_id")
   role          Role         @default(USER)
   isActive      Boolean      @default(true) @map("is_active")
   createdAt     DateTime     @default(now()) @map("created_at")

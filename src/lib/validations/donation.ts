@@ -129,9 +129,16 @@ export type DonationHistoryStatusFilter = z.infer<
   typeof donationHistoryStatusFilterSchema
 >;
 
+export const historySearchSchema = z.preprocess((value) => {
+  if (typeof value !== "string") return undefined;
+  const cleaned = sanitizePlainText(value);
+  return cleaned.length >= 2 ? cleaned.slice(0, 100) : undefined;
+}, z.string().min(2).max(100).optional());
+
 export const donationHistoryQuerySchema = z.object({
   status: donationHistoryStatusFilterSchema.catch("semua"),
   halaman: z.coerce.number().int().positive().catch(1),
+  q: historySearchSchema.catch(undefined),
 });
 
 export type DonationHistoryQuery = z.infer<typeof donationHistoryQuerySchema>;

@@ -1,5 +1,6 @@
 import "server-only";
-import { DonationStatus, ZakatType } from "@prisma/client";
+import { DonationStatus, type Prisma, ZakatType } from "@prisma/client";
+import { ZAKAT_TYPE_LABELS } from "@/config/zakat";
 import { prisma } from "@/lib/db/prisma";
 import {
   donationHistoryQuerySchema,
@@ -26,12 +27,14 @@ export interface UserZakatListResult {
   totalPages: number;
   filter: DonationHistoryStatusFilter;
   paidTotal: string;
+  search?: string;
 }
 
 export interface ListUserZakatRepository {
   countAndFind(input: {
     userId: string;
     statuses?: DonationStatus[];
+    search?: string;
     skip: number;
     take: number;
   }): Promise<{
@@ -49,11 +52,29 @@ export interface ListUserZakatRepository {
   }>;
 }
 
+function findMatchingZakatTypes(search: string): ZakatType[] {
+  const needle = search.toLowerCase();
+  return (Object.entries(ZAKAT_TYPE_LABELS) as Array<[ZakatType, string]>)
+    .filter(([, label]) => label.toLowerCase().includes(needle))
+    .map(([type]) => type);
+}
+
 const prismaRepo: ListUserZakatRepository = {
-  async countAndFind({ userId, statuses, skip, take }) {
-    const where = {
+  async countAndFind({ userId, statuses, search, skip, take }) {
+    const matchingTypes = search ? findMatchingZakatTypes(search) : [];
+    const where: Prisma.ZakatTransactionWhereInput = {
       userId,
       ...(statuses ? { status: { in: statuses } } : {}),
+      ...(search
+        ? {
+            OR: [
+              { orderId: { contains: search, mode: "insensitive" } },
+              ...(matchingTypes.length > 0
+                ? [{ zakatType: { in: matchingTypes } }]
+                : []),
+            ],
+          }
+        : {}),
     };
 
     const [total, items, aggregatePaid] = await prisma.$transaction([
@@ -113,6 +134,7 @@ export async function listUserZakat(
     halaman: Array.isArray(rawQuery.halaman)
       ? rawQuery.halaman[0]
       : rawQuery.halaman,
+    q: Array.isArray(rawQuery.q) ? rawQuery.q[0] : rawQuery.q,
   });
 
   const statuses = mapStatusFilter(parsed.status);
@@ -121,6 +143,7 @@ export async function listUserZakat(
   const { total, paidTotal, items } = await repo.countAndFind({
     userId,
     statuses,
+    search: parsed.q,
     skip,
     take: USER_ZAKAT_PAGE_SIZE,
   });
@@ -142,5 +165,6 @@ export async function listUserZakat(
     totalPages,
     filter: parsed.status,
     paidTotal,
+    search: parsed.q,
   };
 }
