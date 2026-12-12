@@ -1,0 +1,67 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  listArticles,
+  type ListArticlesRepository,
+  type PublicArticleCardItem,
+} from "@/features/articles/services/list-articles";
+
+vi.mock("@/lib/db/prisma", () => ({
+  prisma: {},
+}));
+
+function makeArticle(
+  id: string,
+  overrides: Partial<PublicArticleCardItem> = {},
+): PublicArticleCardItem {
+  return {
+    id,
+    slug: `artikel-${id}`,
+    title: `Judul ${id}`,
+    excerpt: `Ringkasan ${id}`,
+    coverImageUrl: "/images/placeholder-cover.svg",
+    isFeatured: false,
+    authorName: "Redaksi",
+    publishedAt: new Date("2026-12-01T00:00:00Z"),
+    category: { id: "cat-1", slug: "edukasi-zakat", name: "Edukasi Zakat" },
+    ...overrides,
+  };
+}
+
+describe("listArticles service integration", () => {
+  it("shows featured article only on page 1 without filters and excludes it from regular list", async () => {
+    const featuredItem = makeArticle("featured-1", { isFeatured: true });
+    const regularItem = makeArticle("regular-1");
+
+    const repo: ListArticlesRepository = {
+      async findCategories() {
+        return [{ id: "cat-1", slug: "edukasi-zakat", name: "Edukasi Zakat" }];
+      },
+      async findFeatured() {
+        return featuredItem;
+      },
+      async countAndFind({ where }) {
+        const excludedId =
+          where.id && typeof where.id === "object" && "not" in where.id
+            ? where.id.not
+            : undefined;
+        const pool = [featuredItem, regularItem].filter(
+          (item) => item.id !== excludedId,
+        );
+        return { total: pool.length, items: pool };
+      },
+    };
+
+    const page1 = await listArticles({}, { repo });
+    expect(page1.featured?.id).toBe("featured-1");
+    expect(page1.items.map((i) => i.id)).toEqual(["regular-1"]);
+
+    const page2 = await listArticles({ halaman: "2" }, { repo });
+    expect(page2.featured).toBeNull();
+
+    const filtered = await listArticles({ kategori: "edukasi-zakat" }, { repo });
+    expect(filtered.featured).toBeNull();
+
+    const searched = await listArticles({ q: "zakat" }, { repo });
+    expect(searched.featured).toBeNull();
+  });
+});

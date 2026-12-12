@@ -4,7 +4,7 @@
 - Phase: 2
 - Dependensi: phase-2/task-02
 - Estimasi: L
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Halaman `/program/[slug]` yang informatif, dengan tab konten dan tombol donasi melayang.
@@ -43,23 +43,23 @@ Halaman `/program/[slug]` yang informatif, dengan tab konten dan tombol donasi m
 - `tests/unit/progress.test.ts`, `tests/unit/sanitize.test.ts`
 
 ## Acceptance Criteria
-- [ ] Slug tidak valid atau program non-publik menghasilkan 404.
-- [ ] Semua tab berfungsi dengan empty state.
-- [ ] HTML berbahaya (`<script>`, `onerror`) dihapus dari deskripsi.
-- [ ] CTA tidak menutupi konten dan tetap di dalam container 430px.
-- [ ] Program selesai tidak bisa didonasikan dari CTA.
-- [ ] Lint, typecheck, test lulus.
+- [x] Slug tidak valid atau program non-publik menghasilkan 404.
+- [x] Semua tab berfungsi dengan empty state.
+- [x] HTML berbahaya (`<script>`, `onerror`) dihapus dari deskripsi.
+- [x] CTA tidak menutupi konten dan tetap di dalam container 430px.
+- [x] Program selesai tidak bisa didonasikan dari CTA.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Daftar donatur nyata bergantung pada model Donation di phase-3; kerjakan dengan query yang aman jika tabel belum ada (gunakan empty state, jangan data palsu).

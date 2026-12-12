@@ -4,7 +4,7 @@
 - Phase: 2
 - Dependensi: phase-1/task-05, phase-2/task-06
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Drawer navigasi dari sisi kanan pada area mobile.
@@ -34,22 +34,22 @@ Drawer navigasi dari sisi kanan pada area mobile.
 - `tests/e2e/drawer.spec.ts` (jika Playwright sudah ada; jika belum, catat untuk phase-9)
 
 ## Acceptance Criteria
-- [ ] Drawer dari kanan dan tidak melebihi lebar container di layar desktop.
-- [ ] Tiga cara menutup berfungsi (overlay, tombol, Escape).
-- [ ] Scroll body terkunci saat terbuka.
-- [ ] Aksesibel (fokus dan `aria-modal`).
-- [ ] Lint, typecheck lulus.
+- [x] Drawer dari kanan dan tidak melebihi lebar container di layar desktop.
+- [x] Tiga cara menutup berfungsi (overlay, tombol, Escape).
+- [x] Scroll body terkunci saat terbuka.
+- [x] Aksesibel (fokus dan `aria-modal`).
+- [x] Lint, typecheck lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
-Halaman `/zakat` baru lengkap di phase-4; tautan sudah boleh ada karena rutenya akan tersedia (sementara tampilkan halaman placeholder resmi "Segera hadir", bukan 404).
+Halaman `/zakat` baru lengkap di phase-4; tautan sudah boleh ada karena rutenya akan tersedia (sementara tampilkan halaman placeholder resmi "Segera hadir", bukan 404). `tests/e2e/drawer.spec.ts` dicatat untuk phase-9 karena Playwright belum terpasang pada repo.

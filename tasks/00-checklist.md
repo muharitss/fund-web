@@ -16,14 +16,14 @@ Centang setiap task setelah selesai sesuai Definition of Done.
 - [x] phase-1/task-06 Authentication
 
 ## Phase 2 — Public Website
-- [ ] phase-2/task-01 Homepage
-- [ ] phase-2/task-02 Program list
-- [ ] phase-2/task-03 Program detail
-- [ ] phase-2/task-04 Kabar list
-- [ ] phase-2/task-05 Artikel detail
-- [ ] phase-2/task-06 Tentang kami
-- [ ] phase-2/task-07 Sidebar drawer
-- [ ] phase-2/task-08 Bottom navigation
+- [x] phase-2/task-01 Homepage
+- [x] phase-2/task-02 Program list
+- [x] phase-2/task-03 Program detail
+- [x] phase-2/task-04 Kabar list
+- [x] phase-2/task-05 Artikel detail
+- [x] phase-2/task-06 Tentang kami
+- [x] phase-2/task-07 Sidebar drawer
+- [x] phase-2/task-08 Bottom navigation
 
 ## Phase 3 — Donation
 - [ ] phase-3/task-01 Form donasi

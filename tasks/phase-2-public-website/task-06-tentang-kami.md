@@ -4,7 +4,7 @@
 - Phase: 2
 - Dependensi: phase-1/task-05
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Halaman `/tentang` berisi informasi lembaga yang diambil dari pengaturan situs, serta model `SiteSetting` yang dipakai juga oleh footer dan drawer.
@@ -33,21 +33,21 @@ Halaman `/tentang` berisi informasi lembaga yang diambil dari pengaturan situs, 
 - `tests/unit/site-settings.test.ts`
 
 ## Acceptance Criteria
-- [ ] Halaman menampilkan data dari DB dan aman jika data kosong.
-- [ ] Legalitas placeholder terlihat jelas sebagai demo.
-- [ ] Tidak ada tautan/tombol dengan data kosong.
-- [ ] Lint, typecheck, test lulus.
+- [x] Halaman menampilkan data dari DB dan aman jika data kosong.
+- [x] Legalitas placeholder terlihat jelas sebagai demo.
+- [x] Tidak ada tautan/tombol dengan data kosong.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Data awal diisi di phase-9/task-08.

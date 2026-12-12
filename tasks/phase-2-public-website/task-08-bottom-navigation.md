@@ -4,7 +4,7 @@
 - Phase: 2
 - Dependensi: phase-1/task-05
 - Estimasi: S
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Bottom navigation tetap dengan tepat 4 menu.
@@ -33,22 +33,22 @@ Bottom navigation tetap dengan tepat 4 menu.
 - `tests/unit/nav-active.test.ts`
 
 ## Acceptance Criteria
-- [ ] Hanya 4 item.
-- [ ] State aktif benar untuk rute turunan.
-- [ ] Tidak menutupi konten terbawah.
-- [ ] Tersembunyi di halaman auth dan donasi.
-- [ ] Lint, typecheck, test lulus.
+- [x] Hanya 4 item.
+- [x] State aktif benar untuk rute turunan.
+- [x] Tidak menutupi konten terbawah.
+- [x] Tersembunyi di halaman auth dan donasi.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Rute `/akun` untuk guest menampilkan CTA login (dikerjakan di phase-5/task-01).

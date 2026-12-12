@@ -1,0 +1,189 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { ProgramCategoryType } from "@prisma/client";
+import { Search, X } from "lucide-react";
+import { PROGRAM_CATEGORY_LABELS } from "@/features/programs/utils/program-metrics";
+import type {
+  ProgramQuery,
+  ProgramSortOption,
+  ProgramStatusFilter,
+} from "@/lib/validations/program-query";
+import { cn } from "@/lib/utils/cn";
+
+export interface ProgramFiltersProps {
+  query: ProgramQuery;
+}
+
+const CATEGORY_OPTIONS: Array<{ value: ProgramCategoryType | ""; label: string }> = [
+  { value: "", label: "Semua" },
+  { value: ProgramCategoryType.AL_QURAN, label: PROGRAM_CATEGORY_LABELS.AL_QURAN },
+  { value: ProgramCategoryType.SEDEKAH, label: PROGRAM_CATEGORY_LABELS.SEDEKAH },
+  { value: ProgramCategoryType.WAKAF, label: PROGRAM_CATEGORY_LABELS.WAKAF },
+  { value: ProgramCategoryType.ZAKAT, label: PROGRAM_CATEGORY_LABELS.ZAKAT },
+];
+
+const STATUS_OPTIONS: Array<{ value: ProgramStatusFilter; label: string }> = [
+  { value: "aktif", label: "Aktif" },
+  { value: "selesai", label: "Selesai" },
+];
+
+const SORT_OPTIONS: Array<{ value: ProgramSortOption; label: string }> = [
+  { value: "terbaru", label: "Terbaru" },
+  { value: "mendesak", label: "Mendesak" },
+  { value: "terbanyak", label: "Terbanyak" },
+];
+
+export function ProgramFilters({ query }: ProgramFiltersProps) {
+  const router = useRouter();
+  const pathname = usePathname() ?? "/program";
+  const searchParams = useSearchParams();
+  const [searchText, setSearchText] = useState(query.q ?? "");
+
+  useEffect(() => {
+    setSearchText(query.q ?? "");
+  }, [query.q]);
+
+  function pushParams(updates: Record<string, string | undefined>) {
+    const params = new URLSearchParams(searchParams.toString());
+    for (const [key, val] of Object.entries(updates)) {
+      if (!val) {
+        params.delete(key);
+      } else {
+        params.set(key, val);
+      }
+    }
+    params.delete("halaman");
+    const qs = params.toString();
+    router.push(qs ? `${pathname}?${qs}` : pathname);
+  }
+
+  useEffect(() => {
+    const trimmed = searchText.trim();
+    const currentQ = query.q ?? "";
+    if (trimmed === currentQ) return;
+    if (trimmed.length === 1) return;
+
+    const timer = setTimeout(() => {
+      pushParams({ q: trimmed.length >= 2 ? trimmed : undefined });
+    }, 400);
+
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchText, query.q]);
+
+  return (
+    <div className="space-y-3">
+      <div className="relative">
+        <Search
+          className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-ink-500"
+          aria-hidden="true"
+        />
+        <input
+          type="search"
+          value={searchText}
+          onChange={(e) => setSearchText(e.target.value)}
+          placeholder="Cari program kebaikan (min. 2 huruf)..."
+          aria-label="Cari program"
+          className="min-h-11 w-full rounded-lg border border-border-subtle bg-white py-2.5 pr-10 pl-10 text-sm text-ink-900 placeholder:text-ink-500 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+        />
+        {searchText && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearchText("");
+              pushParams({ q: undefined });
+            }}
+            aria-label="Hapus pencarian"
+            className="absolute top-1/2 right-2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-ink-500 hover:bg-slate-100"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        )}
+      </div>
+
+      <div
+        className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        role="group"
+        aria-label="Filter kategori program"
+      >
+        {CATEGORY_OPTIONS.map((option) => {
+          const active = (query.kategori ?? "") === option.value;
+          return (
+            <button
+              key={option.label}
+              type="button"
+              onClick={() =>
+                pushParams({
+                  kategori: option.value || undefined,
+                })
+              }
+              aria-pressed={active}
+              className={cn(
+                "min-h-11 shrink-0 rounded-full border px-3.5 text-xs font-semibold transition-colors",
+                active
+                  ? "border-primary bg-primary text-white"
+                  : "border-border-subtle bg-white text-ink-700 hover:bg-slate-50",
+              )}
+            >
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex items-center justify-between gap-2">
+        <div
+          className="inline-flex rounded-lg border border-border-subtle bg-white p-1"
+          role="group"
+          aria-label="Filter status program"
+        >
+          {STATUS_OPTIONS.map((opt) => {
+            const active = query.status === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() =>
+                  pushParams({
+                    status: opt.value === "aktif" ? undefined : opt.value,
+                  })
+                }
+                aria-pressed={active}
+                className={cn(
+                  "min-h-9 rounded-md px-3 text-xs font-semibold transition-colors",
+                  active
+                    ? "bg-primary-soft text-primary-hover"
+                    : "text-ink-500 hover:text-ink-900",
+                )}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <label className="flex items-center gap-1.5 text-xs text-ink-500">
+          <span className="sr-only">Urutkan program</span>
+          <select
+            aria-label="Urutkan program"
+            value={query.urut}
+            onChange={(e) =>
+              pushParams({
+                urut: e.target.value === "terbaru" ? undefined : e.target.value,
+              })
+            }
+            className="min-h-11 rounded-lg border border-border-subtle bg-white px-3 text-xs font-medium text-ink-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+          >
+            {SORT_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+    </div>
+  );
+}

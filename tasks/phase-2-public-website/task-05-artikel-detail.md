@@ -4,7 +4,7 @@
 - Phase: 2
 - Dependensi: phase-2/task-04
 - Estimasi: S
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Halaman `/kabar/[slug]` dengan konten artikel yang aman dan nyaman dibaca.
@@ -31,22 +31,22 @@ Halaman `/kabar/[slug]` dengan konten artikel yang aman dan nyaman dibaca.
 - `tests/unit/sanitize.test.ts` (tambah kasus artikel)
 
 ## Acceptance Criteria
-- [ ] Artikel draft menghasilkan 404.
-- [ ] Konten berbahaya tidak dirender.
-- [ ] Artikel terkait benar dan tidak duplikat.
-- [ ] Tidak ada overflow horizontal untuk gambar/tabel panjang.
-- [ ] Lint, typecheck, test lulus.
+- [x] Artikel draft menghasilkan 404.
+- [x] Konten berbahaya tidak dirender.
+- [x] Artikel terkait benar dan tidak duplikat.
+- [x] Tidak ada overflow horizontal untuk gambar/tabel panjang.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Editor rich text untuk admin dibahas di phase-7/task-07.

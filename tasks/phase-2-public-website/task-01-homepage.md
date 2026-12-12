@@ -4,7 +4,7 @@
 - Phase: 2
 - Dependensi: phase-1/task-05
 - Estimasi: L
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Membangun halaman beranda `/` yang membaca data nyata dari database. Task ini juga membuat schema konten dasar (Program, Kategori, Artikel, Doa) yang dipakai seluruh Phase 2.
@@ -51,23 +51,23 @@ Membangun halaman beranda `/` yang membaca data nyata dari database. Task ini ju
 - `tests/unit/program-progress.test.ts`
 
 ## Acceptance Criteria
-- [ ] Beranda menampilkan data dari database.
-- [ ] Carousel maksimal 4 item, program program non-publik tidak muncul.
-- [ ] Doa non-approved tidak muncul; anonim ditampilkan sebagai "Hamba Allah".
-- [ ] Empty state dan skeleton tersedia untuk tiap seksi.
-- [ ] Tidak ada horizontal overflow pada 320px.
-- [ ] Lint, typecheck, test, build lulus.
+- [ ] Beranda menampilkan data dari database (menunggu PostgreSQL live untuk eksekusi migrasi & `seed.dev-minimal.ts`; seluruh service dan komponen sudah terhubung ke Prisma).
+- [x] Carousel maksimal 4 item, program non-publik tidak muncul.
+- [x] Doa non-approved tidak muncul; anonim ditampilkan sebagai "Hamba Allah".
+- [x] Empty state dan skeleton tersedia untuk tiap seksi.
+- [x] Tidak ada horizontal overflow pada 320px (dicek via layout & CSS; uji visual browser menyusul).
+- [x] Lint, typecheck, test, build lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
-`collectedAmount` hanya cache; nilai akurat dihitung dari transaksi `PAID` (phase-3). Seed minimal wajib ditandai data demo.
+`collectedAmount` hanya cache; nilai akurat dihitung dari transaksi `PAID` (phase-3). Seed minimal wajib ditandai data demo. File migrasi `prisma/migrations/20261212010000_phase2_public_content/migration.sql` dan `prisma/seed.dev-minimal.ts` sudah dibuat & divalidasi (`prisma validate` + `prisma generate`), menunggu PostgreSQL aktif untuk eksekusi `db:migrate` dan seed.

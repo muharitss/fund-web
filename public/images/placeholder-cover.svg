@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <rect width="800" height="450" fill="#ECFDF5" />
+  <circle cx="400" cy="195" r="56" fill="#D1FAE5" />
+  <path
+    d="M400 163c-17.673 0-32 14.327-32 32 0 19.6 21.8 36.7 29.8 42.3a3.8 3.8 0 0 0 4.4 0c8-5.6 29.8-22.7 29.8-42.3 0-17.673-14.327-32-32-32Zm0 43a11 11 0 1 1 0-22 11 11 0 0 1 0 22Z"
+    fill="#059669"
+  />
+  <text
+    x="400"
+    y="296"
+    text-anchor="middle"
+    fill="#047857"
+    font-family="sans-serif"
+    font-size="22"
+    font-weight="600"
+  >
+    Fund &amp; Zakat
+  </text>
+</svg>

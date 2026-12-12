@@ -4,7 +4,7 @@
 - Phase: 2
 - Dependensi: phase-2/task-01
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Halaman `/program` dengan pencarian, filter, sorting, dan pagination.
@@ -36,22 +36,22 @@ Halaman `/program` dengan pencarian, filter, sorting, dan pagination.
 - `tests/unit/program-query.test.ts`, `tests/integration/list-programs.test.ts`
 
 ## Acceptance Criteria
-- [ ] Semua filter dan sorting bekerja dan tercermin di URL.
-- [ ] Param tidak valid tidak menyebabkan error 500.
-- [ ] Program non-publik tidak pernah tampil.
-- [ ] Pagination benar di halaman pertama, tengah, dan terakhir.
-- [ ] Lint, typecheck, test lulus.
+- [x] Semua filter dan sorting bekerja dan tercermin di URL.
+- [x] Param tidak valid tidak menyebabkan error 500.
+- [x] Program non-publik tidak pernah tampil.
+- [x] Pagination benar di halaman pertama, tengah, dan terakhir.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Pencarian cukup `contains` + `mode: insensitive`; full-text search di luar MVP.

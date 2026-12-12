@@ -90,3 +90,156 @@ model VerificationToken {
   @@unique([identifier, token])
   @@map("verification_tokens")
 }
+
+enum ProgramStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  ACTIVE
+  COMPLETED
+  REJECTED
+  SUSPENDED
+}
+
+enum ProgramCategoryType {
+  AL_QURAN
+  SEDEKAH
+  WAKAF
+  ZAKAT
+}
+
+enum ArticleStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum PrayerStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model ProgramCategory {
+  id        String              @id @default(cuid())
+  slug      String              @unique
+  name      String
+  type      ProgramCategoryType
+  sortOrder Int                 @default(0) @map("sort_order")
+  createdAt DateTime            @default(now()) @map("created_at")
+  updatedAt DateTime            @updatedAt @map("updated_at")
+  programs  Program[]
+
+  @@index([type])
+  @@index([sortOrder])
+  @@map("program_categories")
+}
+
+model Program {
+  id                 String          @id @default(cuid())
+  slug               String          @unique
+  title              String
+  summary            String
+  description        String          @db.Text
+  coverImageUrl      String          @map("cover_image_url")
+  coverImagePublicId String?         @map("cover_image_public_id")
+  targetAmount       Decimal         @map("target_amount") @db.Decimal(15, 2)
+  collectedAmount    Decimal         @default(0) @map("collected_amount") @db.Decimal(15, 2)
+  donorCount         Int             @default(0) @map("donor_count")
+  status             ProgramStatus   @default(DRAFT)
+  isFeatured         Boolean         @default(false) @map("is_featured")
+  startDate          DateTime        @default(now()) @map("start_date")
+  endDate            DateTime?       @map("end_date")
+  categoryId         String          @map("category_id")
+  organizerId        String?         @map("organizer_id")
+  publishedAt        DateTime?       @map("published_at")
+  createdAt          DateTime        @default(now()) @map("created_at")
+  updatedAt          DateTime        @updatedAt @map("updated_at")
+  category           ProgramCategory @relation(fields: [categoryId], references: [id])
+  updates            ProgramUpdate[]
+  prayers            DonationPrayer[]
+
+  @@index([slug])
+  @@index([status])
+  @@index([categoryId])
+  @@index([publishedAt])
+  @@index([status, publishedAt])
+  @@map("programs")
+}
+
+model ProgramUpdate {
+  id          String   @id @default(cuid())
+  programId   String   @map("program_id")
+  title       String
+  content     String   @db.Text
+  imageUrl    String?  @map("image_url")
+  publishedAt DateTime @default(now()) @map("published_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  program     Program  @relation(fields: [programId], references: [id], onDelete: Cascade)
+
+  @@index([programId])
+  @@index([publishedAt])
+  @@map("program_updates")
+}
+
+model ArticleCategory {
+  id        String    @id @default(cuid())
+  slug      String    @unique
+  name      String
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  articles  Article[]
+
+  @@map("article_categories")
+}
+
+model Article {
+  id            String          @id @default(cuid())
+  slug          String          @unique
+  title         String
+  excerpt       String
+  content       String          @db.Text
+  coverImageUrl String          @map("cover_image_url")
+  status        ArticleStatus   @default(DRAFT)
+  isFeatured    Boolean         @default(false) @map("is_featured")
+  authorName    String          @map("author_name")
+  categoryId    String          @map("category_id")
+  publishedAt   DateTime?       @map("published_at")
+  createdAt     DateTime        @default(now()) @map("created_at")
+  updatedAt     DateTime        @updatedAt @map("updated_at")
+  category      ArticleCategory @relation(fields: [categoryId], references: [id])
+
+  @@index([slug])
+  @@index([status])
+  @@index([categoryId])
+  @@index([publishedAt])
+  @@map("articles")
+}
+
+model DonationPrayer {
+  id          String       @id @default(cuid())
+  programId   String       @map("program_id")
+  displayName String       @map("display_name")
+  isAnonymous Boolean      @default(false) @map("is_anonymous")
+  message     String       @db.Text
+  status      PrayerStatus @default(PENDING)
+  donationId  String?      @map("donation_id")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  program     Program      @relation(fields: [programId], references: [id], onDelete: Cascade)
+
+  @@index([programId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("donation_prayers")
+}
+
+model SiteSetting {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       Json
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  updatedById String?  @map("updated_by_id")
+
+  @@index([key])
+  @@map("site_settings")
+}

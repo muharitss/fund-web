@@ -1,0 +1,197 @@
+import "server-only";
+import { PrayerStatus, ProgramCategoryType, ProgramStatus } from "@prisma/client";
+import { prisma } from "@/lib/db/prisma";
+import { sanitizeHtml } from "@/lib/utils/sanitize";
+import { getPrayerAuthorName } from "@/features/programs/utils/program-metrics";
+import { PUBLIC_PROGRAM_STATUSES } from "./types";
+
+export interface ProgramDetailUpdateItem {
+  id: string;
+  title: string;
+  contentHtml: string;
+  imageUrl: string | null;
+  publishedAt: Date;
+}
+
+export interface ProgramDetailPrayerItem {
+  id: string;
+  authorName: string;
+  message: string;
+  createdAt: Date;
+}
+
+export interface ProgramDetailDonorItem {
+  id: string;
+  donorName: string;
+  amount: string;
+  createdAt: Date;
+}
+
+export interface ProgramDetailDTO {
+  id: string;
+  slug: string;
+  title: string;
+  summary: string;
+  descriptionHtml: string;
+  coverImageUrl: string;
+  targetAmount: string;
+  collectedAmount: string;
+  donorCount: number;
+  status: ProgramStatus;
+  startDate: Date;
+  endDate: Date | null;
+  publishedAt: Date | null;
+  organizerId: string | null;
+  category: {
+    id: string;
+    slug: string;
+    name: string;
+    type: ProgramCategoryType;
+  };
+  updates: ProgramDetailUpdateItem[];
+  prayers: ProgramDetailPrayerItem[];
+  donors: ProgramDetailDonorItem[];
+}
+
+export interface ProgramDetailRecordLike {
+  id: string;
+  slug: string;
+  title: string;
+  summary: string;
+  description: string;
+  coverImageUrl: string;
+  targetAmount: { toString(): string };
+  collectedAmount: { toString(): string };
+  donorCount: number;
+  status: ProgramStatus;
+  startDate: Date;
+  endDate: Date | null;
+  publishedAt: Date | null;
+  organizerId: string | null;
+  category: {
+    id: string;
+    slug: string;
+    name: string;
+    type: ProgramCategoryType;
+  };
+  updates: Array<{
+    id: string;
+    title: string;
+    content: string;
+    imageUrl: string | null;
+    publishedAt: Date;
+  }>;
+  prayers: Array<{
+    id: string;
+    displayName: string;
+    isAnonymous: boolean;
+    message: string;
+    createdAt: Date;
+  }>;
+}
+
+export interface ProgramDetailRepository {
+  findPublicBySlug: (slug: string) => Promise<ProgramDetailRecordLike | null>;
+}
+
+const defaultRepo: ProgramDetailRepository = {
+  findPublicBySlug: (slug) =>
+    prisma.program.findFirst({
+      where: {
+        slug,
+        status: { in: PUBLIC_PROGRAM_STATUSES },
+      },
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        summary: true,
+        description: true,
+        coverImageUrl: true,
+        targetAmount: true,
+        collectedAmount: true,
+        donorCount: true,
+        status: true,
+        startDate: true,
+        endDate: true,
+        publishedAt: true,
+        organizerId: true,
+        category: {
+          select: {
+            id: true,
+            slug: true,
+            name: true,
+            type: true,
+          },
+        },
+        updates: {
+          orderBy: { publishedAt: "desc" },
+          select: {
+            id: true,
+            title: true,
+            content: true,
+            imageUrl: true,
+            publishedAt: true,
+          },
+        },
+        prayers: {
+          where: { status: PrayerStatus.APPROVED },
+          orderBy: { createdAt: "desc" },
+          take: 20,
+          select: {
+            id: true,
+            displayName: true,
+            isAnonymous: true,
+            message: true,
+            createdAt: true,
+          },
+        },
+      },
+    }),
+};
+
+export async function getProgramDetailBySlug(
+  slug: string,
+  repo: ProgramDetailRepository = defaultRepo,
+): Promise<ProgramDetailDTO | null> {
+  const trimmed = slug.trim();
+  if (!trimmed) return null;
+
+  const program = await repo.findPublicBySlug(trimmed);
+  if (!program || !PUBLIC_PROGRAM_STATUSES.includes(program.status)) {
+    return null;
+  }
+
+  return {
+    id: program.id,
+    slug: program.slug,
+    title: program.title,
+    summary: program.summary,
+    descriptionHtml: sanitizeHtml(program.description),
+    coverImageUrl: program.coverImageUrl,
+    targetAmount: program.targetAmount.toString(),
+    collectedAmount: program.collectedAmount.toString(),
+    donorCount: program.donorCount,
+    status: program.status,
+    startDate: program.startDate,
+    endDate: program.endDate,
+    publishedAt: program.publishedAt,
+    organizerId: program.organizerId,
+    category: program.category,
+    updates: program.updates.map((update) => ({
+      id: update.id,
+      title: update.title,
+      contentHtml: sanitizeHtml(update.content),
+      imageUrl: update.imageUrl,
+      publishedAt: update.publishedAt,
+    })),
+    prayers: program.prayers.map((prayer) => ({
+      id: prayer.id,
+      authorName: getPrayerAuthorName(prayer.displayName, prayer.isAnonymous),
+      message: prayer.message,
+      createdAt: prayer.createdAt,
+    })),
+    // shortcut: model Donation belum ada sebelum phase-3; kembalikan array kosong tanpa data palsu.
+    donors: [],
+  };
+}
