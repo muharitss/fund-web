@@ -4,7 +4,7 @@
 - Phase: 6
 - Dependensi: phase-6/task-05, phase-3/task-05, phase-2/task-03
 - Estimasi: L
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Fundraiser mendapat tautan referral unik per program, dan donasi dari tautan itu teratribusi dengan benar tanpa menggandakan transaksi.
@@ -44,23 +44,23 @@ Fundraiser mendapat tautan referral unik per program, dan donasi dari tautan itu
 - `tests/integration/referral-attribution.test.ts` (kode tidak valid, program tidak cocok, duplikat webhook, self-referral)
 
 ## Acceptance Criteria
-- [ ] Donasi dari tautan referral teratribusi ke fundraiser yang benar.
-- [ ] Webhook ganda tidak menggandakan atribusi.
-- [ ] Referral untuk program berbeda tidak teratribusi.
-- [ ] Self-referral tidak teratribusi.
-- [ ] Statistik hanya menghitung `PAID`.
-- [ ] Lint, typecheck, test lulus.
+- [x] Donasi dari tautan referral teratribusi ke fundraiser yang benar.
+- [x] Webhook ganda tidak menggandakan atribusi.
+- [x] Referral untuk program berbeda tidak teratribusi.
+- [x] Self-referral tidak teratribusi.
+- [x] Statistik hanya menghitung `PAID`.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Cookie referral termasuk data pelacakan; tambahkan penjelasan singkat di halaman Tentang/kebijakan privasi bila ada.

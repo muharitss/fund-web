@@ -1,0 +1,98 @@
+import { ProgramStatus } from "@prisma/client";
+import { describe, expect, it, vi } from "vitest";
+import {
+  getOrganizerProgramStats,
+  type ProgramStatsRepository,
+} from "@/features/programs/services/get-program-stats";
+import {
+  getOrganizerDashboardSummary,
+  type OrganizerProgramsRepository,
+} from "@/features/programs/services/list-organizer-programs";
+
+vi.mock("@/lib/db/prisma", () => ({ prisma: {} }));
+
+describe("organizer program dashboard & stats (IDOR + PAID + anonymity)", () => {
+  it("computes dashboard summary strictly from PAID donations", async () => {
+    const repo: OrganizerProgramsRepository = {
+      countByStatus: async () => [
+        { status: ProgramStatus.ACTIVE, count: 2 },
+        { status: ProgramStatus.DRAFT, count: 1 },
+      ],
+      sumPaidDonationsForOrganizer: async () => ({
+        totalAmount: "450000",
+        donorCount: 3,
+      }),
+      findProgramsPage: async () => ({ total: 0, rows: [] }),
+      aggregatePaidByProgramIds: async () => new Map(),
+    };
+
+    const summary = await getOrganizerDashboardSummary("org_1", repo);
+    expect(summary.totalPrograms).toBe(3);
+    expect(summary.countsByStatus.ACTIVE).toBe(2);
+    expect(summary.countsByStatus.DRAFT).toBe(1);
+    expect(summary.totalCollectedAmount).toBe("450000");
+    expect(summary.totalDonorCount).toBe(3);
+  });
+
+  it("blocks IDOR access to another organizer program and hides donor PII/anonymous names", async () => {
+    const repo: ProgramStatsRepository = {
+      findOwnedProgram: async (organizerId, programId) => {
+        if (organizerId !== "org_owner" || programId !== "prog_1") return null;
+        return {
+          id: "prog_1",
+          slug: "wakaf-alquran",
+          title: "Wakaf Al-Quran",
+          summary: "Penyaluran mushaf Al-Quran ke pelosok.",
+          description: "<p>Deskripsi lengkap wakaf.</p>",
+          coverImageUrl: "https://example.com/cover.jpg",
+          categoryId: "cat_1",
+          categoryName: "Wakaf",
+          status: ProgramStatus.ACTIVE,
+          rejectionReason: null,
+          supportingDocUrl: null,
+          targetAmount: { toString: () => "1000000" },
+          startDate: new Date("2026-12-01T00:00:00Z"),
+          endDate: null,
+        };
+      },
+      listPaidDonationsForProgram: async () => [
+        {
+          id: "d1",
+          donorName: "Siti Rahma",
+          isAnonymous: true,
+          amount: { toString: () => "150000" },
+          paidAt: new Date("2026-12-12T05:00:00Z"),
+          createdAt: new Date("2026-12-12T05:00:00Z"),
+          hasFundraiserAttribution: true,
+        },
+        {
+          id: "d2",
+          donorName: "Ahmad",
+          isAnonymous: false,
+          amount: { toString: () => "100000" },
+          paidAt: new Date("2026-12-11T05:00:00Z"),
+          createdAt: new Date("2026-12-11T05:00:00Z"),
+          hasFundraiserAttribution: false,
+        },
+      ],
+    };
+
+    const idorResult = await getOrganizerProgramStats("org_intruder", "prog_1", {
+      repo,
+    });
+    expect(idorResult).toBeNull();
+
+    const stats = await getOrganizerProgramStats("org_owner", "prog_1", {
+      repo,
+      now: () => new Date("2026-12-12T12:00:00Z"),
+    });
+    expect(stats).not.toBeNull();
+    expect(stats!.collectedAmount).toBe("250000");
+    expect(stats!.donorCount).toBe(2);
+    expect(stats!.fundraiserAttributedAmount).toBe("150000");
+    expect(stats!.fundraiserAttributedCount).toBe(1);
+    expect(stats!.recentDonors[0]?.donorName).toBe("Hamba Allah");
+    expect(stats!.recentDonors[1]?.donorName).toBe("Ahmad");
+    expect(stats!.dailyDonations).toHaveLength(30);
+  });
+});

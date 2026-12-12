@@ -180,6 +180,16 @@ export default async function TentangKamiPage() {
           </div>
         </Card>
       )}
+
+      <Card className="space-y-2">
+        <h2 className="text-base font-bold text-ink-900">Privasi &amp; Pelacakan</h2>
+        <p className="text-xs leading-relaxed text-ink-600">
+          Saat Anda membuka tautan program yang dibagikan relawan fundraiser (parameter{" "}
+          <code>?ref=</code>), kami menyimpan kode referral tersebut dalam cookie aman selama
+          7 hari untuk mencatat atribusi donasi secara transparan tanpa melacak aktivitas di luar
+          platform.
+        </p>
+      </Card>
     </div>
   );
 }

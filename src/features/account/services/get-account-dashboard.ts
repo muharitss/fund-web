@@ -32,11 +32,11 @@ export interface DashboardFeatureAvailability {
   aiAssistant: boolean;
 }
 
-// shortcut: organizer, fundraiser, dan AI chat diaktifkan saat fase masing-masing selesai (phase-6 & phase-8).
+// shortcut: AI chat diaktifkan saat fase masing-masing selesai (phase-8).
 export const DEFAULT_FEATURE_AVAILABILITY: DashboardFeatureAvailability = {
   adminDashboard: true,
-  organizerDashboard: false,
-  fundraiserDashboard: false,
+  organizerDashboard: true,
+  fundraiserDashboard: true,
   aiAssistant: false,
 };
 

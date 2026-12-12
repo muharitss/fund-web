@@ -1,4 +1,6 @@
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { REFERRAL_COOKIE_NAME } from "@/config/fundraiser";
 import { createDonation } from "@/features/donations/services/create-donation";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { extractClientIp } from "@/lib/utils/rate-limit";
@@ -15,14 +17,19 @@ export async function POST(request: Request) {
   }
 
   try {
-    const [currentUser] = await Promise.all([getCurrentUser()]);
+    const [currentUser, cookieStore] = await Promise.all([
+      getCurrentUser(),
+      cookies(),
+    ]);
     const clientIp = extractClientIp(request.headers);
     const idempotencyKey = request.headers.get("idempotency-key");
+    const referralCode = cookieStore.get(REFERRAL_COOKIE_NAME)?.value ?? null;
 
     const result = await createDonation(body, {
       clientIp,
       sessionUserId: currentUser?.id ?? null,
       idempotencyKey,
+      referralCode,
     });
 
     if (!result.ok) {

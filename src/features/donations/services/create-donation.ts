@@ -32,6 +32,7 @@ export interface CreateDonationRepository {
     idempotencyKey?: string;
     programId: string;
     userId: string | null;
+    fundraiserReferralId?: string | null;
     donorName: string;
     donorEmail?: string;
     donorPhone?: string;
@@ -40,6 +41,12 @@ export interface CreateDonationRepository {
     isAnonymous: boolean;
     message?: string;
   }): Promise<CreatedDonationRef>;
+  findReferralByCode?(code: string): Promise<{
+    id: string;
+    programId: string;
+    fundraiserUserId: string;
+    fundraiserActive: boolean;
+  } | null>;
 }
 
 function getUniqueViolationTarget(error: unknown): string[] {
@@ -77,6 +84,7 @@ const prismaRepo: CreateDonationRepository = {
           idempotencyKey: input.idempotencyKey ?? null,
           programId: input.programId,
           userId: input.userId,
+          fundraiserReferralId: input.fundraiserReferralId ?? null,
           donorName: input.donorName,
           donorEmail: input.donorEmail ?? null,
           donorPhone: input.donorPhone ?? null,
@@ -104,12 +112,30 @@ const prismaRepo: CreateDonationRepository = {
 
       return donation;
     }),
+  findReferralByCode: async (code) => {
+    const row = await prisma.fundraiserReferral.findUnique({
+      where: { code },
+      select: {
+        id: true,
+        programId: true,
+        fundraiser: { select: { userId: true, isActive: true } },
+      },
+    });
+    if (!row) return null;
+    return {
+      id: row.id,
+      programId: row.programId,
+      fundraiserUserId: row.fundraiser.userId,
+      fundraiserActive: row.fundraiser.isActive,
+    };
+  },
 };
 
 export interface CreateDonationContext {
   clientIp: string;
   sessionUserId?: string | null;
   idempotencyKey?: string | null;
+  referralCode?: string | null;
 }
 
 export interface CreateDonationDeps {
@@ -198,6 +224,23 @@ export async function createDonation(
     };
   }
 
+  let fundraiserReferralId: string | null = null;
+  const rawReferralCode = context.referralCode?.trim().toUpperCase();
+  if (rawReferralCode && repo.findReferralByCode) {
+    const referral = await repo.findReferralByCode(rawReferralCode);
+    const isSelfReferral =
+      Boolean(context.sessionUserId) &&
+      referral?.fundraiserUserId === context.sessionUserId;
+    if (
+      referral &&
+      referral.fundraiserActive &&
+      referral.programId === program.id &&
+      !isSelfReferral
+    ) {
+      fundraiserReferralId = referral.id;
+    }
+  }
+
   const maxOrderRetries = 5;
   for (let attempt = 0; attempt < maxOrderRetries; attempt += 1) {
     const orderId = nextOrderId();
@@ -208,6 +251,7 @@ export async function createDonation(
         programId: program.id,
         // userId selalu berasal dari session server, bukan dari payload client.
         userId: context.sessionUserId ?? null,
+        fundraiserReferralId,
         donorName: parsed.data.donorName,
         donorEmail: parsed.data.donorEmail,
         donorPhone: parsed.data.donorPhone,

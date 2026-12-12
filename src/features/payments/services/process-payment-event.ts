@@ -6,9 +6,11 @@ import {
   LedgerEntryType,
   PaymentProvider,
   Prisma,
+  ProgramCategoryType,
   WebhookEventResult,
 } from "@prisma/client";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
+import { confirmDonationAttribution } from "@/features/fundraisers/services/attribute-donation";
 import { recordLedgerEntry } from "@/features/ledger/services/record-ledger-entry";
 import { prisma } from "@/lib/db/prisma";
 import {
@@ -38,6 +40,9 @@ export interface PaymentOrderRecord {
   entityId: string;
   orderId: string;
   programId?: string;
+  programCategoryType?: ProgramCategoryType;
+  donorUserId?: string | null;
+  fundraiserReferralId?: string | null;
   amount: { toString(): string };
   status: DonationStatus;
   paidAt: Date | null;
@@ -77,6 +82,9 @@ export interface PaymentEventRepository {
     entityId: string;
     orderId: string;
     programId?: string;
+    programCategoryType?: ProgramCategoryType;
+    donorUserId?: string | null;
+    fundraiserReferralId?: string | null;
     amount: string;
     fromStatus: DonationStatus;
     toStatus: DonationStatus;
@@ -163,9 +171,16 @@ const prismaRepo: PaymentEventRepository = {
             id: true,
             orderId: true,
             programId: true,
+            userId: true,
+            fundraiserReferralId: true,
             amount: true,
             status: true,
             paidAt: true,
+            program: {
+              select: {
+                category: { select: { type: true } },
+              },
+            },
           },
         },
         zakatTransaction: {
@@ -186,6 +201,9 @@ const prismaRepo: PaymentEventRepository = {
         entityId: payment.donation.id,
         orderId: payment.donation.orderId,
         programId: payment.donation.programId,
+        programCategoryType: payment.donation.program.category.type,
+        donorUserId: payment.donation.userId,
+        fundraiserReferralId: payment.donation.fundraiserReferralId,
         amount: payment.donation.amount,
         status: payment.donation.status,
         paidAt: payment.donation.paidAt,
@@ -219,9 +237,16 @@ const prismaRepo: PaymentEventRepository = {
         id: true,
         orderId: true,
         programId: true,
+        userId: true,
+        fundraiserReferralId: true,
         amount: true,
         status: true,
         paidAt: true,
+        program: {
+          select: {
+            category: { select: { type: true } },
+          },
+        },
       },
     });
     if (donation) {
@@ -230,6 +255,9 @@ const prismaRepo: PaymentEventRepository = {
         entityId: donation.id,
         orderId: donation.orderId,
         programId: donation.programId,
+        programCategoryType: donation.program.category.type,
+        donorUserId: donation.userId,
+        fundraiserReferralId: donation.fundraiserReferralId,
         amount: donation.amount,
         status: donation.status,
         paidAt: donation.paidAt,
@@ -332,6 +360,9 @@ const prismaRepo: PaymentEventRepository = {
         input.toStatus === DonationStatus.REFUNDED;
 
       if (input.entityType === "DONATION" && input.programId) {
+        const isZakatProgram =
+          input.programCategoryType === ProgramCategoryType.ZAKAT;
+        const fundType = isZakatProgram ? FundType.ZAKAT : FundType.DONATION;
         if (isFirstPaid) {
           await tx.program.update({
             where: { id: input.programId },
@@ -341,14 +372,24 @@ const prismaRepo: PaymentEventRepository = {
             },
           });
           await recordLedgerEntry(tx, {
-            entryType: LedgerEntryType.DONATION_IN,
-            fundType: FundType.DONATION,
+            entryType: isZakatProgram
+              ? LedgerEntryType.ZAKAT_IN
+              : LedgerEntryType.DONATION_IN,
+            fundType,
             amount: input.amount,
             programId: input.programId,
             referenceType: "Donation",
             referenceId: input.entityId,
-            description: `Donasi masuk ${input.orderId}`,
+            description: `${isZakatProgram ? "Zakat program" : "Donasi"} masuk ${input.orderId}`,
           });
+          if (input.fundraiserReferralId) {
+            await confirmDonationAttribution(tx, {
+              donationId: input.entityId,
+              programId: input.programId,
+              donorUserId: input.donorUserId,
+              fundraiserReferralId: input.fundraiserReferralId,
+            });
+          }
         } else if (isRefund) {
           await tx.program.update({
             where: { id: input.programId },
@@ -359,12 +400,12 @@ const prismaRepo: PaymentEventRepository = {
           });
           await recordLedgerEntry(tx, {
             entryType: LedgerEntryType.REFUND_OUT,
-            fundType: FundType.DONATION,
+            fundType,
             amount: input.amount,
             programId: input.programId,
             referenceType: "Donation",
             referenceId: input.entityId,
-            description: `Refund donasi ${input.orderId}`,
+            description: `Refund ${isZakatProgram ? "zakat program" : "donasi"} ${input.orderId}`,
           });
         }
       } else if (input.entityType === "ZAKAT") {
@@ -577,6 +618,9 @@ export async function processPaymentEvent(
       entityId: record.entityId,
       orderId: record.orderId,
       programId: record.programId,
+      programCategoryType: record.programCategoryType,
+      donorUserId: record.donorUserId,
+      fundraiserReferralId: record.fundraiserReferralId,
       amount: dbAmount,
       fromStatus: record.status,
       toStatus: targetStatus,

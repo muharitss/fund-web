@@ -4,10 +4,12 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Building2,
   Calculator,
   ChevronRight,
   LayoutDashboard,
   Menu,
+  Megaphone,
   ShieldCheck,
   X,
 } from "lucide-react";
@@ -27,6 +29,16 @@ export interface AdminShellProps {
 
 const ADMIN_LINKS = [
   { label: "Ringkasan", href: "/admin", icon: LayoutDashboard },
+  {
+    label: "Verifikasi Organizer",
+    href: "/admin/organizer",
+    icon: Building2,
+  },
+  {
+    label: "Fundraiser",
+    href: "/admin/fundraiser",
+    icon: Megaphone,
+  },
   {
     label: "Konfigurasi Zakat",
     href: "/admin/zakat/konfigurasi",

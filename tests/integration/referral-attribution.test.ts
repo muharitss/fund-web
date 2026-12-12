@@ -1,0 +1,212 @@
+import { ProgramStatus } from "@prisma/client";
+import { describe, expect, it, vi } from "vitest";
+import {
+  createDonation,
+  type CreateDonationRepository,
+} from "@/features/donations/services/create-donation";
+import {
+  confirmDonationAttribution,
+  type AttributionTxClient,
+} from "@/features/fundraisers/services/attribute-donation";
+import {
+  getFundraiserDashboard,
+  type FundraiserStatsRepository,
+} from "@/features/fundraisers/services/get-fundraiser-stats";
+import {
+  trackReferralClick,
+  type ReferralTrackingRepository,
+} from "@/features/fundraisers/services/track-referral";
+import { MemoryRateLimitStore } from "@/lib/utils/rate-limit";
+
+vi.mock("@/lib/db/prisma", () => ({ prisma: {} }));
+
+describe("referral tracking & webhook attribution", () => {
+  it("tracks clicks with cookie deduplication and ignores invalid/mismatched codes", async () => {
+    let clicks = 0;
+    const repo: ReferralTrackingRepository = {
+      findFundraiserProfileByUserId: async () => null,
+      findProgramForReferral: async () => null,
+      findProgramReferral: async () => null,
+      referralCodeExists: async () => false,
+      createProgramReferral: async () => {
+        throw new Error("unused");
+      },
+      findByCode: async (code) => {
+        if (code !== "ABCD2345-WXYZ") return null;
+        return {
+          id: "ref_1",
+          code: "ABCD2345-WXYZ",
+          programId: "prog_a",
+          programSlug: "wakaf-sumur",
+          programStatus: ProgramStatus.ACTIVE,
+          fundraiserId: "fr_1",
+          fundraiserUserId: "user_fr",
+          fundraiserActive: true,
+        };
+      },
+      incrementClickCount: async () => {
+        clicks += 1;
+      },
+    };
+
+    const invalid = await trackReferralClick("TIDAKADA", "wakaf-sumur", null, { repo });
+    expect(invalid.valid).toBe(false);
+
+    const mismatch = await trackReferralClick("ABCD2345-WXYZ", "program-lain", null, { repo });
+    expect(mismatch.valid).toBe(false);
+
+    const firstHit = await trackReferralClick("abcd2345-wxyz", "wakaf-sumur", null, { repo });
+    expect(firstHit).toEqual({ valid: true, code: "ABCD2345-WXYZ", counted: true });
+    expect(clicks).toBe(1);
+
+    const refreshHit = await trackReferralClick(
+      "ABCD2345-WXYZ",
+      "wakaf-sumur",
+      "ABCD2345-WXYZ",
+      { repo },
+    );
+    expect(refreshHit).toEqual({ valid: true, code: "ABCD2345-WXYZ", counted: false });
+    expect(clicks).toBe(1);
+  });
+
+  it("blocks self-referral and mismatched program on donation creation, and attributes PAID idempotently", async () => {
+    const donations: Array<{ id: string; fundraiserReferralId?: string | null }> = [];
+    const donationRepo: CreateDonationRepository = {
+      findProgramById: async (id) => ({
+        id,
+        status: ProgramStatus.ACTIVE,
+        endDate: null,
+      }),
+      findByIdempotencyKey: async () => null,
+      findReferralByCode: async (code) => {
+        if (code !== "REF-PROGA") return null;
+        return {
+          id: "ref_a",
+          programId: "prog_a",
+          fundraiserUserId: "user_fr",
+          fundraiserActive: true,
+        };
+      },
+      createPendingDonation: async (input) => {
+        const id = `don_${donations.length + 1}`;
+        donations.push({ id, fundraiserReferralId: input.fundraiserReferralId });
+        return { id, orderId: input.orderId };
+      },
+    };
+
+    const store = new MemoryRateLimitStore();
+
+    // Self-referral -> tidak diatribusikan.
+    await createDonation(
+      {
+        programId: "prog_a",
+        amount: 50_000,
+        donorName: "Fundraiser Sendiri",
+        donorEmail: "fr@example.com",
+        isAnonymous: false,
+      },
+      { clientIp: "1.1.1.1", sessionUserId: "user_fr", referralCode: "REF-PROGA" },
+      { repo: donationRepo, rateLimitStore: store },
+    );
+    expect(donations[0]?.fundraiserReferralId).toBeNull();
+
+    // Program berbeda -> tidak diatribusikan.
+    await createDonation(
+      {
+        programId: "prog_b",
+        amount: 50_000,
+        donorName: "Donatur B",
+        donorEmail: "b@example.com",
+        isAnonymous: false,
+      },
+      { clientIp: "1.1.1.2", sessionUserId: "user_other", referralCode: "REF-PROGA" },
+      { repo: donationRepo, rateLimitStore: store },
+    );
+    expect(donations[1]?.fundraiserReferralId).toBeNull();
+
+    // Program cocok & bukan self-referral -> referral tersimpan.
+    await createDonation(
+      {
+        programId: "prog_a",
+        amount: 75_000,
+        donorName: "Donatur Sah",
+        donorEmail: "sah@example.com",
+        isAnonymous: false,
+      },
+      { clientIp: "1.1.1.3", sessionUserId: "user_donor", referralCode: "REF-PROGA" },
+      { repo: donationRepo, rateLimitStore: store },
+    );
+    expect(donations[2]?.fundraiserReferralId).toBe("ref_a");
+
+    // Atribusi idempotent saat webhook PAID ganda.
+    const attributedDonations = new Set<string>();
+    const txClient: AttributionTxClient = {
+      fundraiserReferral: {
+        findUnique: async () => ({
+          id: "ref_a",
+          programId: "prog_a",
+          fundraiser: { userId: "user_fr", isActive: true },
+        }),
+      },
+      fundraiserAttribution: {
+        create: async ({ data }) => {
+          if (attributedDonations.has(data.donationId)) {
+            const err = new Error("Unique violation") as Error & { code: string };
+            err.code = "P2002";
+            throw err;
+          }
+          attributedDonations.add(data.donationId);
+          return data;
+        },
+      },
+    };
+
+    const first = await confirmDonationAttribution(txClient, {
+      donationId: "don_3",
+      programId: "prog_a",
+      donorUserId: "user_donor",
+      fundraiserReferralId: "ref_a",
+    });
+    const duplicate = await confirmDonationAttribution(txClient, {
+      donationId: "don_3",
+      programId: "prog_a",
+      donorUserId: "user_donor",
+      fundraiserReferralId: "ref_a",
+    });
+    expect(first.attributed).toBe(true);
+    expect(duplicate.attributed).toBe(false);
+    expect(attributedDonations.size).toBe(1);
+  });
+
+  it("aggregates fundraiser dashboard totals exclusively from PAID donations", async () => {
+    const statsRepo: FundraiserStatsRepository = {
+      findProfileByUserId: async () => ({
+        id: "fr_1",
+        displayName: "Relawan A",
+        referralCode: "ABCD2345",
+        isActive: true,
+      }),
+      listReferralsWithPaidDonations: async () => [
+        {
+          id: "ref_1",
+          code: "ABCD2345-1234",
+          clickCount: 12,
+          programId: "prog_a",
+          programSlug: "wakaf-sumur",
+          programTitle: "Wakaf Sumur",
+          programStatus: ProgramStatus.ACTIVE,
+          paidDonations: [
+            { amount: { toString: () => "100000.00" } },
+            { amount: { toString: () => "50000.00" } },
+          ],
+        },
+      ],
+      listActivePrograms: async () => [],
+    };
+
+    const dash = await getFundraiserDashboard("user_fr", statsRepo);
+    expect(dash?.totalPaidAmount).toBe("150000");
+    expect(dash?.totalPaidDonors).toBe(2);
+    expect(dash?.totalClicks).toBe(12);
+  });
+});

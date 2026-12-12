@@ -1,14 +1,19 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { AccountHeader } from "@/components/account/account-header";
 import { CategoryGrid } from "@/components/account/category-grid";
 import { DonationSummaryCard } from "@/components/account/donation-summary-card";
 import { FloatingActions } from "@/components/account/floating-actions";
 import { GuestState } from "@/components/account/guest-state";
+import { NotificationsCard } from "@/components/account/notifications-card";
 import { RecentActivity } from "@/components/account/recent-activity";
 import { RecommendedPrograms } from "@/components/account/recommended-programs";
 import { AccountStats } from "@/components/account/stats";
+import { Card } from "@/components/ui/card";
 import { getAccountDashboardData } from "@/features/account/services/get-account-dashboard";
+import { listUserNotifications } from "@/features/notifications/services/notifications";
 import { getCurrentUser } from "@/lib/auth/guards";
+import { prisma } from "@/lib/db/prisma";
 
 export const dynamic = "force-dynamic";
 
@@ -30,11 +35,38 @@ export default async function AkunLandingPage() {
     );
   }
 
+  const [notifications, organizerProfile, fundraiserProfile] = await Promise.all([
+    listUserNotifications(data.user.id, 5),
+    prisma.organizerProfile.findUnique({
+      where: { userId: data.user.id },
+      select: { verificationStatus: true },
+    }),
+    prisma.fundraiserProfile.findUnique({
+      where: { userId: data.user.id },
+      select: { id: true },
+    }),
+  ]);
+
   return (
     <div className="space-y-5 px-4 py-4">
       <AccountHeader user={data.user} roleShortcuts={data.roleShortcuts} />
+      <NotificationsCard items={notifications} />
       <DonationSummaryCard summary={data.summary} />
       <CategoryGrid />
+      <Card className="grid grid-cols-2 gap-2 p-3">
+        <Link
+          href={organizerProfile ? "/organizer/profil" : "/organizer/daftar"}
+          className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border-subtle bg-white px-3 text-center text-xs font-semibold text-ink-900 hover:bg-slate-50"
+        >
+          {organizerProfile ? "Profil Organizer" : "Daftar Organizer"}
+        </Link>
+        <Link
+          href="/akun/fundraiser"
+          className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border-subtle bg-white px-3 text-center text-xs font-semibold text-ink-900 hover:bg-slate-50"
+        >
+          {fundraiserProfile ? "Dashboard Fundraiser" : "Daftar Fundraiser"}
+        </Link>
+      </Card>
       <AccountStats
         donationPaidCount={data.summary.donationPaidCount}
         supportedProgramsCount={data.summary.supportedProgramsCount}

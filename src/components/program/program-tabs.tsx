@@ -68,15 +68,33 @@ export function ProgramTabs({
                     {update.title}
                   </h3>
                 </div>
-                {update.imageUrl && (
-                  <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-slate-100">
-                    <SafeImage
-                      src={update.imageUrl}
-                      alt={update.title}
-                      fill
-                      sizes="(max-width: 430px) 100vw, 400px"
-                      className="object-cover"
-                    />
+                {(update.imageUrls.length > 0 || update.imageUrl) && (
+                  <div
+                    className={
+                      update.imageUrls.length > 1
+                        ? "grid grid-cols-2 gap-2"
+                        : "space-y-2"
+                    }
+                  >
+                    {(update.imageUrls.length > 0
+                      ? update.imageUrls
+                      : update.imageUrl
+                        ? [update.imageUrl]
+                        : []
+                    ).map((imgSrc, idx) => (
+                      <div
+                        key={`${update.id}-img-${idx}`}
+                        className="relative aspect-video w-full overflow-hidden rounded-lg bg-slate-100"
+                      >
+                        <SafeImage
+                          src={imgSrc}
+                          alt={`${update.title} (${idx + 1})`}
+                          fill
+                          sizes="(max-width: 430px) 100vw, 400px"
+                          className="object-cover"
+                        />
+                      </div>
+                    ))}
                   </div>
                 )}
                 <div

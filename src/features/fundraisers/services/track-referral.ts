@@ -1,0 +1,225 @@
+import "server-only";
+import { ProgramStatus } from "@prisma/client";
+import { prisma } from "@/lib/db/prisma";
+import { generateReferralCode } from "./generate-referral-code";
+
+export interface ReferralLookupRecord {
+  id: string;
+  code: string;
+  programId: string;
+  programSlug: string;
+  programStatus: ProgramStatus;
+  fundraiserId: string;
+  fundraiserUserId: string;
+  fundraiserActive: boolean;
+}
+
+export interface ReferralTrackingRepository {
+  findFundraiserProfileByUserId(userId: string): Promise<{
+    id: string;
+    referralCode: string;
+    isActive: boolean;
+  } | null>;
+  findProgramForReferral(programId: string): Promise<{
+    id: string;
+    slug: string;
+    status: ProgramStatus;
+  } | null>;
+  findProgramReferral(
+    fundraiserId: string,
+    programId: string,
+  ): Promise<{ id: string; code: string } | null>;
+  referralCodeExists(code: string): Promise<boolean>;
+  createProgramReferral(input: {
+    fundraiserId: string;
+    programId: string;
+    code: string;
+  }): Promise<{ id: string; code: string }>;
+  findByCode(code: string): Promise<ReferralLookupRecord | null>;
+  incrementClickCount(referralId: string): Promise<void>;
+}
+
+const prismaRepo: ReferralTrackingRepository = {
+  findFundraiserProfileByUserId: (userId) =>
+    prisma.fundraiserProfile.findUnique({
+      where: { userId },
+      select: { id: true, referralCode: true, isActive: true },
+    }),
+  findProgramForReferral: (programId) =>
+    prisma.program.findUnique({
+      where: { id: programId },
+      select: { id: true, slug: true, status: true },
+    }),
+  findProgramReferral: (fundraiserId, programId) =>
+    prisma.fundraiserReferral.findUnique({
+      where: {
+        fundraiserId_programId: { fundraiserId, programId },
+      },
+      select: { id: true, code: true },
+    }),
+  referralCodeExists: async (code) => {
+    const found = await prisma.fundraiserReferral.findUnique({
+      where: { code },
+      select: { id: true },
+    });
+    return Boolean(found);
+  },
+  createProgramReferral: (input) =>
+    prisma.fundraiserReferral.create({
+      data: {
+        fundraiserId: input.fundraiserId,
+        programId: input.programId,
+        code: input.code,
+      },
+      select: { id: true, code: true },
+    }),
+  findByCode: async (code) => {
+    const row = await prisma.fundraiserReferral.findUnique({
+      where: { code },
+      select: {
+        id: true,
+        code: true,
+        programId: true,
+        fundraiserId: true,
+        program: { select: { slug: true, status: true } },
+        fundraiser: { select: { userId: true, isActive: true } },
+      },
+    });
+    if (!row) return null;
+    return {
+      id: row.id,
+      code: row.code,
+      programId: row.programId,
+      programSlug: row.program.slug,
+      programStatus: row.program.status,
+      fundraiserId: row.fundraiserId,
+      fundraiserUserId: row.fundraiser.userId,
+      fundraiserActive: row.fundraiser.isActive,
+    };
+  },
+  incrementClickCount: (referralId) =>
+    prisma.fundraiserReferral
+      .update({
+        where: { id: referralId },
+        data: { clickCount: { increment: 1 } },
+      })
+      .then(() => undefined),
+};
+
+export type CreateProgramReferralResult =
+  | { ok: true; referralId: string; code: string; programSlug: string }
+  | { ok: false; statusCode: 400 | 403 | 404; message: string };
+
+export async function getOrCreateProgramReferral(
+  userId: string,
+  programId: string,
+  deps: { repo?: ReferralTrackingRepository } = {},
+): Promise<CreateProgramReferralResult> {
+  const repo = deps.repo ?? prismaRepo;
+  const profile = await repo.findFundraiserProfileByUserId(userId);
+  if (!profile || !profile.isActive) {
+    return {
+      ok: false,
+      statusCode: 403,
+      message: "Akun Anda belum aktif sebagai fundraiser.",
+    };
+  }
+
+  const program = await repo.findProgramForReferral(programId);
+  if (!program) {
+    return { ok: false, statusCode: 404, message: "Program tidak ditemukan." };
+  }
+  if (program.status !== ProgramStatus.ACTIVE) {
+    return {
+      ok: false,
+      statusCode: 400,
+      message: "Tautan referral hanya dapat dibuat untuk program yang sedang aktif.",
+    };
+  }
+
+  const existing = await repo.findProgramReferral(profile.id, program.id);
+  if (existing) {
+    return {
+      ok: true,
+      referralId: existing.id,
+      code: existing.code,
+      programSlug: program.slug,
+    };
+  }
+
+  let code = `${profile.referralCode}-${generateReferralCode(4)}`;
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    if (!(await repo.referralCodeExists(code))) break;
+    code = `${profile.referralCode}-${generateReferralCode(4)}`;
+  }
+
+  const created = await repo.createProgramReferral({
+    fundraiserId: profile.id,
+    programId: program.id,
+    code,
+  });
+
+  return {
+    ok: true,
+    referralId: created.id,
+    code: created.code,
+    programSlug: program.slug,
+  };
+}
+
+export async function trackReferralClick(
+  rawCode: string,
+  programSlug: string,
+  existingCookieRef?: string | null,
+  deps: { repo?: ReferralTrackingRepository } = {},
+): Promise<{ valid: boolean; code?: string; counted: boolean }> {
+  const normalizedCode = rawCode.trim().toUpperCase();
+  if (!normalizedCode || !programSlug.trim()) {
+    return { valid: false, counted: false };
+  }
+
+  const repo = deps.repo ?? prismaRepo;
+  const referral = await repo.findByCode(normalizedCode);
+  if (
+    !referral ||
+    !referral.fundraiserActive ||
+    referral.programStatus !== ProgramStatus.ACTIVE ||
+    referral.programSlug !== programSlug.trim()
+  ) {
+    return { valid: false, counted: false };
+  }
+
+  const alreadyTracked =
+    existingCookieRef?.trim().toUpperCase() === referral.code;
+  if (!alreadyTracked) {
+    await repo.incrementClickCount(referral.id);
+  }
+
+  return { valid: true, code: referral.code, counted: !alreadyTracked };
+}
+
+export async function resolveReferralForDonation(
+  input: {
+    referralCode?: string | null;
+    programId: string;
+    donorUserId?: string | null;
+  },
+  deps: { repo?: ReferralTrackingRepository } = {},
+): Promise<string | null> {
+  const code = input.referralCode?.trim().toUpperCase();
+  if (!code) return null;
+
+  const repo = deps.repo ?? prismaRepo;
+  const referral = await repo.findByCode(code);
+  if (!referral || !referral.fundraiserActive) {
+    return null;
+  }
+  if (referral.programId !== input.programId) {
+    return null;
+  }
+  if (input.donorUserId && referral.fundraiserUserId === input.donorUserId) {
+    return null;
+  }
+
+  return referral.id;
+}

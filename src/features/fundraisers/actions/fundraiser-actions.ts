@@ -1,0 +1,119 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { applyAsFundraiser } from "@/features/fundraisers/services/apply";
+import {
+  approveFundraiserApplication,
+  rejectFundraiserApplication,
+} from "@/features/fundraisers/services/review-application";
+import { getOrCreateProgramReferral } from "@/features/fundraisers/services/track-referral";
+import { getCurrentUser, requireUser } from "@/lib/auth/guards";
+import { extractClientIp } from "@/lib/utils/rate-limit";
+
+export interface FundraiserActionState {
+  status: "idle" | "success" | "error";
+  message?: string;
+  fieldErrors?: Record<string, string>;
+}
+
+export async function applyFundraiserAction(
+  _prev: FundraiserActionState,
+  formData: FormData,
+): Promise<FundraiserActionState> {
+  const [user, hdrs] = await Promise.all([requireUser(), headers()]);
+  const result = await applyAsFundraiser(
+    user.id,
+    {
+      motivation: formData.get("motivation"),
+      socialMediaUrl: formData.get("socialMediaUrl") ?? undefined,
+    },
+    { ip: extractClientIp(hdrs) },
+  );
+
+  if (!result.ok) {
+    return {
+      status: "error",
+      message: result.message,
+      fieldErrors: result.fieldErrors,
+    };
+  }
+
+  revalidatePath("/akun/fundraiser");
+  revalidatePath("/admin/fundraiser");
+  return {
+    status: "success",
+    message: "Pengajuan relawan fundraiser berhasil dikirim.",
+  };
+}
+
+export async function createProgramReferralAction(
+  _prev: FundraiserActionState,
+  formData: FormData,
+): Promise<FundraiserActionState> {
+  const user = await requireUser();
+  const programId = String(formData.get("programId") ?? "").trim();
+  const result = await getOrCreateProgramReferral(user.id, programId);
+
+  if (!result.ok) {
+    return { status: "error", message: result.message };
+  }
+
+  revalidatePath("/akun/fundraiser");
+  return {
+    status: "success",
+    message: "Tautan referral program berhasil disiapkan.",
+  };
+}
+
+export async function approveFundraiserAction(
+  _prev: FundraiserActionState,
+  formData: FormData,
+): Promise<FundraiserActionState> {
+  const [actor, hdrs] = await Promise.all([getCurrentUser(), headers()]);
+  const applicationId = String(formData.get("applicationId") ?? "").trim();
+
+  const result = await approveFundraiserApplication(actor, applicationId, {
+    ip: extractClientIp(hdrs),
+  });
+
+  if (!result.ok) {
+    return { status: "error", message: result.message };
+  }
+
+  revalidatePath("/admin/fundraiser");
+  revalidatePath("/akun/fundraiser");
+  revalidatePath("/akun");
+  return {
+    status: "success",
+    message: "Pengajuan fundraiser disetujui.",
+  };
+}
+
+export async function rejectFundraiserAction(
+  _prev: FundraiserActionState,
+  formData: FormData,
+): Promise<FundraiserActionState> {
+  const [actor, hdrs] = await Promise.all([getCurrentUser(), headers()]);
+  const applicationId = String(formData.get("applicationId") ?? "").trim();
+  const rejectionReason = formData.get("rejectionReason");
+
+  const result = await rejectFundraiserApplication(
+    actor,
+    applicationId,
+    rejectionReason,
+    { ip: extractClientIp(hdrs) },
+  );
+
+  if (!result.ok) {
+    return { status: "error", message: result.message };
+  }
+
+  revalidatePath("/admin/fundraiser");
+  revalidatePath("/akun/fundraiser");
+  revalidatePath("/akun");
+  return {
+    status: "success",
+    message: "Pengajuan fundraiser ditolak.",
+  };
+}

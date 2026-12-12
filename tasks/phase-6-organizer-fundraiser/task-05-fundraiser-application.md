@@ -4,7 +4,7 @@
 - Phase: 6
 - Dependensi: phase-1/task-06, phase-5/task-01
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 User dapat mengajukan diri sebagai fundraiser; admin menyetujui atau menolak. Tanpa komisi atau reward di MVP.
@@ -37,23 +37,23 @@ User dapat mengajukan diri sebagai fundraiser; admin menyetujui atau menolak. Ta
 - `tests/unit/referral-code.test.ts`, `tests/integration/fundraiser-application.test.ts`
 
 ## Acceptance Criteria
-- [ ] Pengajuan, persetujuan, dan penolakan berfungsi.
-- [ ] Referral code unik dan tidak ambigu.
-- [ ] Role tidak turun akibat persetujuan.
-- [ ] Non-admin tidak bisa mereview.
-- [ ] Tidak ada teks atau field komisi.
-- [ ] Lint, typecheck, test lulus.
+- [x] Pengajuan, persetujuan, dan penolakan berfungsi.
+- [x] Referral code unik dan tidak ambigu.
+- [x] Role tidak turun akibat persetujuan.
+- [x] Non-admin tidak bisa mereview.
+- [x] Tidak ada teks atau field komisi.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Masalah multi-role (user yang organizer sekaligus fundraiser) adalah keputusan arsitektur; angkat ke pemilik produk bila ditemukan konflik.

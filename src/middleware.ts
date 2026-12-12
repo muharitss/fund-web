@@ -67,14 +67,6 @@ export default auth((req) => {
     return new NextResponse("Akses ditolak", { status: 403 });
   }
 
-  if (
-    isOrganizerPath(pathname) &&
-    user.role !== "ORGANIZER" &&
-    user.role !== "ADMIN"
-  ) {
-    return new NextResponse("Akses ditolak", { status: 403 });
-  }
-
   return NextResponse.next();
 });
 

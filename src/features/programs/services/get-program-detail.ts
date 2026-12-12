@@ -15,6 +15,7 @@ export interface ProgramDetailUpdateItem {
   title: string;
   contentHtml: string;
   imageUrl: string | null;
+  imageUrls: string[];
   publishedAt: Date;
 }
 
@@ -47,6 +48,7 @@ export interface ProgramDetailDTO {
   endDate: Date | null;
   publishedAt: Date | null;
   organizerId: string | null;
+  organizerName: string | null;
   category: {
     id: string;
     slug: string;
@@ -73,6 +75,7 @@ export interface ProgramDetailRecordLike {
   endDate: Date | null;
   publishedAt: Date | null;
   organizerId: string | null;
+  organizer?: { name: string } | null;
   category: {
     id: string;
     slug: string;
@@ -84,6 +87,7 @@ export interface ProgramDetailRecordLike {
     title: string;
     content: string;
     imageUrl: string | null;
+    imageUrls?: string[];
     publishedAt: Date;
   }>;
   prayers: Array<{
@@ -129,6 +133,9 @@ const defaultRepo: ProgramDetailRepository = {
         endDate: true,
         publishedAt: true,
         organizerId: true,
+        organizer: {
+          select: { name: true },
+        },
         category: {
           select: {
             id: true,
@@ -144,6 +151,7 @@ const defaultRepo: ProgramDetailRepository = {
             title: true,
             content: true,
             imageUrl: true,
+            imageUrls: true,
             publishedAt: true,
           },
         },
@@ -209,14 +217,24 @@ export async function getProgramDetailBySlug(
     endDate: program.endDate,
     publishedAt: program.publishedAt,
     organizerId: program.organizerId,
+    organizerName: program.organizer?.name ?? null,
     category: program.category,
-    updates: program.updates.map((update) => ({
-      id: update.id,
-      title: update.title,
-      contentHtml: sanitizeHtml(update.content),
-      imageUrl: update.imageUrl,
-      publishedAt: update.publishedAt,
-    })),
+    updates: program.updates.map((update) => {
+      const mergedImages =
+        update.imageUrls && update.imageUrls.length > 0
+          ? update.imageUrls
+          : update.imageUrl
+            ? [update.imageUrl]
+            : [];
+      return {
+        id: update.id,
+        title: update.title,
+        contentHtml: sanitizeHtml(update.content),
+        imageUrl: mergedImages[0] ?? null,
+        imageUrls: mergedImages,
+        publishedAt: update.publishedAt,
+      };
+    }),
     prayers: program.prayers.map((prayer) => ({
       id: prayer.id,
       authorName: getPrayerAuthorName(prayer.displayName, prayer.isAnonymous),

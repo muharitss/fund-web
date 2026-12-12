@@ -49,13 +49,13 @@ Centang setiap task setelah selesai sesuai Definition of Done.
 - [x] phase-5/task-05 Profil
 
 ## Phase 6 — Organizer & Fundraiser
-- [ ] phase-6/task-01 Organizer profile
-- [ ] phase-6/task-02 Create program
-- [ ] phase-6/task-03 Verification
-- [ ] phase-6/task-04 Program management
-- [ ] phase-6/task-05 Fundraiser application
-- [ ] phase-6/task-06 Referral tracking
-- [ ] phase-6/task-07 Program update
+- [x] phase-6/task-01 Organizer profile
+- [x] phase-6/task-02 Create program
+- [x] phase-6/task-03 Verification
+- [x] phase-6/task-04 Program management
+- [x] phase-6/task-05 Fundraiser application
+- [x] phase-6/task-06 Referral tracking
+- [x] phase-6/task-07 Program update
 
 ## Phase 7 — Admin
 - [ ] phase-7/task-01 Admin dashboard

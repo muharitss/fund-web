@@ -1,0 +1,162 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { upsertOrganizerProfile } from "@/features/organizers/services/organizer-profile";
+import {
+  approveOrganizer,
+  rejectOrganizer,
+} from "@/features/organizers/services/review-organizer";
+import { submitOrganizerVerification } from "@/features/organizers/services/submit-verification";
+import { getCurrentUser, requireUser } from "@/lib/auth/guards";
+import { extractClientIp } from "@/lib/utils/rate-limit";
+
+export interface OrganizerActionState {
+  status: "idle" | "success" | "error";
+  message?: string;
+  fieldErrors?: Record<string, string>;
+  warning?: string;
+}
+
+export async function saveOrganizerProfileAction(
+  _prev: OrganizerActionState,
+  formData: FormData,
+): Promise<OrganizerActionState> {
+  const [user, hdrs] = await Promise.all([requireUser(), headers()]);
+  const ip = extractClientIp(hdrs);
+
+  try {
+    const result = await upsertOrganizerProfile(
+      user.id,
+      {
+        type: formData.get("type"),
+        name: formData.get("name"),
+        description: formData.get("description"),
+        phone: formData.get("phone"),
+        address: formData.get("address"),
+        websiteUrl: formData.get("websiteUrl") ?? undefined,
+      },
+      { ip },
+    );
+
+    if (!result.ok) {
+      return {
+        status: "error",
+        message: result.message,
+        fieldErrors: result.fieldErrors,
+      };
+    }
+
+    revalidatePath("/organizer/daftar");
+    revalidatePath("/organizer/profil");
+    revalidatePath("/organizer");
+    return {
+      status: "success",
+      message: "Profil organizer berhasil disimpan.",
+    };
+  } catch (error) {
+    console.error("[organizer/profil] Gagal menyimpan profil", error);
+    return {
+      status: "error",
+      message: "Terjadi kesalahan saat menyimpan profil organizer.",
+    };
+  }
+}
+
+export async function submitOrganizerVerificationAction(
+  prev: OrganizerActionState,
+): Promise<OrganizerActionState> {
+  void prev;
+  const [user, hdrs] = await Promise.all([requireUser(), headers()]);
+  const ip = extractClientIp(hdrs);
+
+  try {
+    const result = await submitOrganizerVerification(user.id, { ip });
+    if (!result.ok) {
+      return {
+        status: "error",
+        message: result.message,
+      };
+    }
+
+    revalidatePath("/organizer/profil");
+    revalidatePath("/admin/organizer");
+    return {
+      status: "success",
+      message: "Pengajuan verifikasi dikirim. Tim admin akan meninjau profil Anda.",
+    };
+  } catch (error) {
+    console.error("[organizer/profil] Gagal mengajukan verifikasi", error);
+    return {
+      status: "error",
+      message: "Terjadi kesalahan saat mengajukan verifikasi.",
+    };
+  }
+}
+
+export async function approveOrganizerAction(
+  _prev: OrganizerActionState,
+  formData: FormData,
+): Promise<OrganizerActionState> {
+  const [actor, hdrs] = await Promise.all([getCurrentUser(), headers()]);
+  const organizerId = String(formData.get("organizerId") ?? "").trim();
+
+  try {
+    const result = await approveOrganizer(actor, organizerId, {
+      ip: extractClientIp(hdrs),
+    });
+
+    if (!result.ok) {
+      return { status: "error", message: result.message };
+    }
+
+    revalidatePath("/admin/organizer");
+    revalidatePath(`/admin/organizer/${organizerId}`);
+    revalidatePath("/akun");
+    return {
+      status: "success",
+      message: "Organizer berhasil diverifikasi dan disetujui.",
+    };
+  } catch (error) {
+    console.error("[admin/organizer] Gagal menyetujui organizer", error);
+    return {
+      status: "error",
+      message: "Terjadi kesalahan saat menyetujui organizer.",
+    };
+  }
+}
+
+export async function rejectOrganizerAction(
+  _prev: OrganizerActionState,
+  formData: FormData,
+): Promise<OrganizerActionState> {
+  const [actor, hdrs] = await Promise.all([getCurrentUser(), headers()]);
+  const organizerId = String(formData.get("organizerId") ?? "").trim();
+  const rejectionReason = formData.get("rejectionReason");
+
+  try {
+    const result = await rejectOrganizer(actor, organizerId, rejectionReason, {
+      ip: extractClientIp(hdrs),
+    });
+
+    if (!result.ok) {
+      return { status: "error", message: result.message };
+    }
+
+    revalidatePath("/admin/organizer");
+    revalidatePath(`/admin/organizer/${organizerId}`);
+    revalidatePath("/organizer/profil");
+    revalidatePath("/akun");
+    return {
+      status: "success",
+      message: "Status verifikasi organizer telah diperbarui menjadi Ditolak.",
+      warning: result.warning,
+    };
+  } catch (error) {
+    console.error("[admin/organizer] Gagal menolak organizer", error);
+    return {
+      status: "error",
+      message: "Terjadi kesalahan saat menolak organizer.",
+    };
+  }
+}

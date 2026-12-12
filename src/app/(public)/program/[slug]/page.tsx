@@ -69,7 +69,7 @@ export default async function ProgramDetailPage({
 
   return (
     <div className="space-y-4 pb-20">
-      <ReferralTracker referralCode={refParam} />
+      <ReferralTracker referralCode={refParam} programSlug={program.slug} />
 
       <div className="relative aspect-[16/10] w-full bg-slate-100">
         <SafeImage
@@ -149,7 +149,8 @@ export default async function ProgramDetailPage({
           <div className="min-w-0 flex-1">
             <p className="text-xs text-ink-500">Penyelenggara Program</p>
             <p className="truncate text-sm font-semibold text-ink-900">
-              {program.organizerId ? "Mitra Pengelola Program" : "Pengelola Platform"}
+              {program.organizerName ??
+                (program.organizerId ? "Mitra Pengelola Program" : "Pengelola Platform")}
             </p>
             {refParam && (
               <p className="truncate text-[11px] text-primary">

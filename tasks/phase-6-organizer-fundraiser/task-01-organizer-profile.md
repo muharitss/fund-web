@@ -4,7 +4,7 @@
 - Phase: 6
 - Dependensi: phase-1/task-06, phase-5/task-05
 - Estimasi: L
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Pengguna dapat mendaftar sebagai organizer, mengisi profil lembaga/individu, dan mengunggah dokumen identitas yang disimpan secara privat.
@@ -46,23 +46,23 @@ Pengguna dapat mendaftar sebagai organizer, mengisi profil lembaga/individu, dan
 - `tests/integration/organizer-profile.test.ts`, `tests/integration/document-access.test.ts`
 
 ## Acceptance Criteria
-- [ ] User bisa mengisi profil dan mengunggah dokumen.
-- [ ] Dokumen tidak bisa diakses lewat URL publik.
-- [ ] User lain tidak bisa melihat dokumen milik organizer lain.
-- [ ] Data terkunci setelah diajukan.
-- [ ] Role tidak berubah sebelum persetujuan admin.
-- [ ] Lint, typecheck, test lulus.
+- [x] User bisa mengisi profil dan mengunggah dokumen.
+- [x] Dokumen tidak bisa diakses lewat URL publik.
+- [x] User lain tidak bisa melihat dokumen milik organizer lain.
+- [x] Data terkunci setelah diajukan.
+- [x] Role tidak berubah sebelum persetujuan admin.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 - Butuh kredensial Cloudinary untuk uji unggah nyata.

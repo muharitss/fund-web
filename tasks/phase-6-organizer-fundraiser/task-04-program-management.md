@@ -4,7 +4,7 @@
 - Phase: 6
 - Dependensi: phase-6/task-02, phase-3/task-05
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Dashboard organizer untuk memantau program, statusnya, dan statistik donasi.
@@ -35,22 +35,22 @@ Dashboard organizer untuk memantau program, statusnya, dan statistik donasi.
 - `tests/integration/organizer-programs.test.ts` (termasuk IDOR)
 
 ## Acceptance Criteria
-- [ ] Organizer hanya melihat programnya sendiri.
-- [ ] Statistik dihitung dari transaksi `PAID`.
-- [ ] Data pribadi donatur tidak terlihat.
-- [ ] Tombol aksi sesuai status.
-- [ ] Lint, typecheck, test lulus.
+- [x] Organizer hanya melihat programnya sendiri.
+- [x] Statistik dihitung dari transaksi `PAID`.
+- [x] Data pribadi donatur tidak terlihat.
+- [x] Tombol aksi sesuai status.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Grafik boleh berupa komponen SVG sederhana; hindari library chart berat kecuali dibutuhkan dan dicatat.

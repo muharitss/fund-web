@@ -4,7 +4,7 @@
 - Phase: 6
 - Dependensi: phase-6/task-01, phase-1/task-06
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Alur verifikasi organizer: organizer mengajukan, admin meninjau, lalu menyetujui atau menolak dengan alasan.
@@ -36,23 +36,23 @@ Alur verifikasi organizer: organizer mengajukan, admin meninjau, lalu menyetujui
 - `tests/integration/organizer-verification.test.ts`
 
 ## Acceptance Criteria
-- [ ] Persetujuan mengubah status dan role secara atomik.
-- [ ] Penolakan wajib alasan dan bisa diajukan ulang.
-- [ ] Non-admin tidak bisa memanggil aksi review.
-- [ ] Akses dokumen oleh admin tercatat.
-- [ ] Notifikasi dibuat.
-- [ ] Lint, typecheck, test lulus.
+- [x] Persetujuan mengubah status dan role secara atomik.
+- [x] Penolakan wajib alasan dan bisa diajukan ulang.
+- [x] Non-admin tidak bisa memanggil aksi review.
+- [x] Akses dokumen oleh admin tercatat.
+- [x] Notifikasi dibuat.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Task ini menyediakan shell admin untuk organizer; menu admin lengkap dibangun di phase-7.

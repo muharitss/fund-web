@@ -1,0 +1,201 @@
+"use client";
+
+import { useActionState, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Check, Copy, Link2, MousePointerClick, Share2, Users, Wallet } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Select } from "@/components/ui/select";
+import { useToast } from "@/components/ui/toast";
+import {
+  createProgramReferralAction,
+  type FundraiserActionState,
+} from "@/features/fundraisers/actions/fundraiser-actions";
+import type { FundraiserDashboardData } from "@/features/fundraisers/services/get-fundraiser-stats";
+import { formatRupiah } from "@/lib/utils/format";
+
+const INITIAL_STATE: FundraiserActionState = { status: "idle" };
+
+export function FundraiserDashboard({
+  data,
+}: {
+  data: FundraiserDashboardData;
+}) {
+  const router = useRouter();
+  const { showToast } = useToast();
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [state, action, pending] = useActionState(
+    createProgramReferralAction,
+    INITIAL_STATE,
+  );
+
+  useEffect(() => {
+    if (state.status === "success" && state.message) {
+      showToast({ message: state.message, variant: "success" });
+      router.refresh();
+    } else if (state.status === "error" && state.message) {
+      showToast({ message: state.message, variant: "error" });
+    }
+  }, [state, router, showToast]);
+
+  function buildLink(slug: string, code: string): string {
+    const path = `/program/${slug}?ref=${encodeURIComponent(code)}`;
+    if (typeof window !== "undefined") {
+      return `${window.location.origin}${path}`;
+    }
+    return path;
+  }
+
+  async function handleCopy(slug: string, code: string) {
+    const url = buildLink(slug, code);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedCode(code);
+      showToast({ message: "Tautan referral disalin.", variant: "success" });
+      setTimeout(() => setCopiedCode(null), 2000);
+    } catch {
+      showToast({ message: "Gagal menyalin tautan.", variant: "error" });
+    }
+  }
+
+  async function handleShare(title: string, slug: string, code: string) {
+    const url = buildLink(slug, code);
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title, url });
+        return;
+      } catch (error) {
+        if ((error as Error)?.name === "AbortError") return;
+      }
+    }
+    await handleCopy(slug, code);
+  }
+
+  return (
+    <div className="space-y-4">
+      <Card className="space-y-1 p-4">
+        <p className="text-xs text-ink-500">Relawan Fundraiser</p>
+        <h1 className="text-base font-bold text-ink-900">
+          {data.profile.displayName}
+        </h1>
+        <p className="text-xs text-ink-500">
+          Kode Induk: <span className="font-mono font-semibold text-ink-900">{data.profile.referralCode}</span>
+        </p>
+      </Card>
+
+      <div className="grid grid-cols-3 gap-2">
+        <Card className="space-y-1 p-3">
+          <div className="flex items-center gap-1 text-[11px] text-ink-500">
+            <Wallet className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+            <span>Terkumpul</span>
+          </div>
+          <p className="text-xs font-bold text-primary">
+            {formatRupiah(data.totalPaidAmount)}
+          </p>
+        </Card>
+        <Card className="space-y-1 p-3">
+          <div className="flex items-center gap-1 text-[11px] text-ink-500">
+            <Users className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+            <span>Donatur</span>
+          </div>
+          <p className="text-xs font-bold text-ink-900">{data.totalPaidDonors}</p>
+        </Card>
+        <Card className="space-y-1 p-3">
+          <div className="flex items-center gap-1 text-[11px] text-ink-500">
+            <MousePointerClick className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+            <span>Klik</span>
+          </div>
+          <p className="text-xs font-bold text-ink-900">{data.totalClicks}</p>
+        </Card>
+      </div>
+
+      <Card className="space-y-3 p-4">
+        <div className="flex items-center gap-2">
+          <Link2 className="h-4 w-4 text-primary" aria-hidden="true" />
+          <h2 className="text-sm font-bold text-ink-900">
+            Buat Tautan Program
+          </h2>
+        </div>
+
+        {data.availablePrograms.length === 0 ? (
+          <p className="text-xs text-ink-500">
+            Belum ada program aktif yang tersedia untuk dipromosikan.
+          </p>
+        ) : (
+          <form action={action} className="space-y-3">
+            <Select
+              label="Pilih Program Aktif"
+              name="programId"
+              defaultValue={data.availablePrograms[0]?.id ?? ""}
+              options={data.availablePrograms.map((p) => ({
+                value: p.id,
+                label: p.title,
+              }))}
+            />
+            <Button type="submit" fullWidth loading={pending}>
+              Buat Tautan Referral
+            </Button>
+          </form>
+        )}
+      </Card>
+
+      <div className="space-y-3">
+        <h2 className="text-sm font-bold text-ink-900">
+          Program yang Didukung ({data.referrals.length})
+        </h2>
+
+        {data.referrals.length === 0 ? (
+          <EmptyState
+            title="Belum ada tautan program"
+            description="Pilih program aktif di atas untuk mendapatkan tautan referral unik."
+          />
+        ) : (
+          data.referrals.map((ref) => (
+            <Card key={ref.referralId} className="space-y-2.5 p-3.5">
+              <div className="space-y-0.5">
+                <p className="text-sm font-bold text-ink-900">{ref.programTitle}</p>
+                <p className="truncate font-mono text-[11px] text-ink-500">
+                  /program/{ref.programSlug}?ref={ref.code}
+                </p>
+              </div>
+              <div className="flex items-center justify-between text-xs text-ink-600">
+                <span>
+                  <strong className="text-primary">{formatRupiah(ref.paidAmount)}</strong> ({ref.paidCount} donatur)
+                </span>
+                <span>{ref.clickCount} klik</span>
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="flex-1"
+                  onClick={() => handleCopy(ref.programSlug, ref.code)}
+                >
+                  {copiedCode === ref.code ? (
+                    <Check className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span>{copiedCode === ref.code ? "Tersalin" : "Salin Tautan"}</span>
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  className="flex-1"
+                  onClick={() =>
+                    handleShare(ref.programTitle, ref.programSlug, ref.code)
+                  }
+                >
+                  <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Bagikan</span>
+                </Button>
+              </div>
+            </Card>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}

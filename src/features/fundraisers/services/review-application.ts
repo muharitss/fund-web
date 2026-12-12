@@ -1,0 +1,327 @@
+import "server-only";
+import {
+  AuditActorType,
+  FundraiserApplicationStatus,
+  Role,
+} from "@prisma/client";
+import { writeAuditLog } from "@/features/audit/services/write-audit-log";
+import { createNotification } from "@/features/notifications/services/notifications";
+import type { CurrentUser } from "@/lib/auth/guards";
+import { prisma } from "@/lib/db/prisma";
+import { rejectFundraiserSchema } from "@/lib/validations/fundraiser";
+import { generateUniqueReferralCode } from "./generate-referral-code";
+
+export interface FundraiserApplicationListItem {
+  id: string;
+  userId: string;
+  motivation: string;
+  socialMediaUrl: string | null;
+  status: FundraiserApplicationStatus;
+  rejectionReason: string | null;
+  createdAt: Date;
+  reviewedAt: Date | null;
+  userName: string | null;
+  userEmail: string;
+  userRole: Role;
+}
+
+export interface ReviewFundraiserRepository {
+  findApplicationById(id: string): Promise<{
+    id: string;
+    userId: string;
+    status: FundraiserApplicationStatus;
+    userName: string | null;
+    userEmail: string;
+    userRole: Role;
+    hasProfile: boolean;
+  } | null>;
+  referralCodeExists(code: string): Promise<boolean>;
+  approveInTx(input: {
+    applicationId: string;
+    userId: string;
+    displayName: string;
+    referralCode: string;
+    prevRole: Role;
+    nextRole: Role;
+    createProfile: boolean;
+    actorId: string;
+    reviewedAt: Date;
+    ip?: string | null;
+  }): Promise<void>;
+  rejectInTx(input: {
+    applicationId: string;
+    userId: string;
+    reason: string;
+    actorId: string;
+    reviewedAt: Date;
+    ip?: string | null;
+  }): Promise<void>;
+}
+
+const prismaRepo: ReviewFundraiserRepository = {
+  findApplicationById: async (id) => {
+    const app = await prisma.fundraiserApplication.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        userId: true,
+        status: true,
+        user: {
+          select: {
+            name: true,
+            email: true,
+            role: true,
+            fundraiserProfile: { select: { id: true } },
+          },
+        },
+      },
+    });
+    if (!app) return null;
+    return {
+      id: app.id,
+      userId: app.userId,
+      status: app.status,
+      userName: app.user.name,
+      userEmail: app.user.email,
+      userRole: app.user.role,
+      hasProfile: Boolean(app.user.fundraiserProfile),
+    };
+  },
+  referralCodeExists: async (code) => {
+    const found = await prisma.fundraiserProfile.findUnique({
+      where: { referralCode: code },
+      select: { id: true },
+    });
+    return Boolean(found);
+  },
+  approveInTx: (input) =>
+    prisma.$transaction(async (tx) => {
+      await tx.fundraiserApplication.update({
+        where: { id: input.applicationId },
+        data: {
+          status: FundraiserApplicationStatus.APPROVED,
+          reviewedById: input.actorId,
+          reviewedAt: input.reviewedAt,
+          rejectionReason: null,
+        },
+      });
+
+      if (input.createProfile) {
+        await tx.fundraiserProfile.create({
+          data: {
+            userId: input.userId,
+            displayName: input.displayName,
+            referralCode: input.referralCode,
+            isActive: true,
+          },
+        });
+      }
+
+      if (input.prevRole !== input.nextRole) {
+        await tx.user.update({
+          where: { id: input.userId },
+          data: { role: input.nextRole },
+        });
+      }
+
+      await writeAuditLog(tx, {
+        actorId: input.actorId,
+        actorType: AuditActorType.ADMIN,
+        action: "FUNDRAISER_APPROVED",
+        entityType: "FundraiserApplication",
+        entityId: input.applicationId,
+        before: {
+          status: FundraiserApplicationStatus.PENDING,
+          userRole: input.prevRole,
+        },
+        after: {
+          status: FundraiserApplicationStatus.APPROVED,
+          userRole: input.nextRole,
+          referralCode: input.referralCode,
+        },
+        ip: input.ip ?? null,
+      });
+
+      await createNotification(tx, {
+        userId: input.userId,
+        type: "FUNDRAISER_APPROVED",
+        title: "Pengajuan Fundraiser Disetujui",
+        body: "Selamat, Anda kini aktif sebagai relawan fundraiser. Buat dan bagikan tautan referral program di halaman Fundraiser.",
+      });
+    }),
+  rejectInTx: (input) =>
+    prisma.$transaction(async (tx) => {
+      await tx.fundraiserApplication.update({
+        where: { id: input.applicationId },
+        data: {
+          status: FundraiserApplicationStatus.REJECTED,
+          rejectionReason: input.reason,
+          reviewedById: input.actorId,
+          reviewedAt: input.reviewedAt,
+        },
+      });
+
+      await writeAuditLog(tx, {
+        actorId: input.actorId,
+        actorType: AuditActorType.ADMIN,
+        action: "FUNDRAISER_REJECTED",
+        entityType: "FundraiserApplication",
+        entityId: input.applicationId,
+        before: { status: FundraiserApplicationStatus.PENDING },
+        after: {
+          status: FundraiserApplicationStatus.REJECTED,
+          rejectionReason: input.reason,
+        },
+        ip: input.ip ?? null,
+      });
+
+      await createNotification(tx, {
+        userId: input.userId,
+        type: "FUNDRAISER_REJECTED",
+        title: "Pengajuan Fundraiser Ditolak",
+        body: `Catatan admin: ${input.reason}`,
+      });
+    }),
+};
+
+export async function listFundraiserApplications(
+  status?: FundraiserApplicationStatus,
+): Promise<FundraiserApplicationListItem[]> {
+  const rows = await prisma.fundraiserApplication.findMany({
+    where: status ? { status } : undefined,
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      userId: true,
+      motivation: true,
+      socialMediaUrl: true,
+      status: true,
+      rejectionReason: true,
+      createdAt: true,
+      reviewedAt: true,
+      user: { select: { name: true, email: true, role: true } },
+    },
+  });
+
+  return rows.map((row) => ({
+    id: row.id,
+    userId: row.userId,
+    motivation: row.motivation,
+    socialMediaUrl: row.socialMediaUrl,
+    status: row.status,
+    rejectionReason: row.rejectionReason,
+    createdAt: row.createdAt,
+    reviewedAt: row.reviewedAt,
+    userName: row.user.name,
+    userEmail: row.user.email,
+    userRole: row.user.role,
+  }));
+}
+
+export type ReviewFundraiserResult =
+  | { ok: true }
+  | { ok: false; statusCode: 400 | 403 | 404 | 409; message: string };
+
+export async function approveFundraiserApplication(
+  actor: CurrentUser | null,
+  applicationId: string,
+  context: { ip?: string | null } = {},
+  deps: { repo?: ReviewFundraiserRepository; now?: () => Date } = {},
+): Promise<ReviewFundraiserResult> {
+  if (!actor || actor.role !== Role.ADMIN) {
+    return {
+      ok: false,
+      statusCode: 403,
+      message: "Hanya admin yang dapat menyetujui pengajuan fundraiser.",
+    };
+  }
+
+  const repo = deps.repo ?? prismaRepo;
+  const app = await repo.findApplicationById(applicationId);
+  if (!app) {
+    return { ok: false, statusCode: 404, message: "Pengajuan tidak ditemukan." };
+  }
+
+  if (app.status !== FundraiserApplicationStatus.PENDING) {
+    return {
+      ok: false,
+      statusCode: 409,
+      message: "Hanya pengajuan berstatus Menunggu Review yang dapat disetujui.",
+    };
+  }
+
+  const referralCode = await generateUniqueReferralCode((code) =>
+    repo.referralCodeExists(code),
+  );
+  // Jangan turunkan role ORGANIZER atau ADMIN; hanya USER yang naik menjadi FUNDRAISER.
+  const nextRole =
+    app.userRole === Role.USER ? Role.FUNDRAISER : app.userRole;
+  const displayName =
+    app.userName?.trim() || app.userEmail.split("@")[0] || "Relawan Kebaikan";
+
+  await repo.approveInTx({
+    applicationId: app.id,
+    userId: app.userId,
+    displayName,
+    referralCode,
+    prevRole: app.userRole,
+    nextRole,
+    createProfile: !app.hasProfile,
+    actorId: actor.id,
+    reviewedAt: (deps.now ?? (() => new Date()))(),
+    ip: context.ip,
+  });
+
+  return { ok: true };
+}
+
+export async function rejectFundraiserApplication(
+  actor: CurrentUser | null,
+  applicationId: string,
+  rawReason: unknown,
+  context: { ip?: string | null } = {},
+  deps: { repo?: ReviewFundraiserRepository; now?: () => Date } = {},
+): Promise<ReviewFundraiserResult> {
+  if (!actor || actor.role !== Role.ADMIN) {
+    return {
+      ok: false,
+      statusCode: 403,
+      message: "Hanya admin yang dapat menolak pengajuan fundraiser.",
+    };
+  }
+
+  const parsed = rejectFundraiserSchema.safeParse({ rejectionReason: rawReason });
+  if (!parsed.success) {
+    return {
+      ok: false,
+      statusCode: 400,
+      message:
+        parsed.error.issues[0]?.message ?? "Alasan penolakan minimal 10 karakter.",
+    };
+  }
+
+  const repo = deps.repo ?? prismaRepo;
+  const app = await repo.findApplicationById(applicationId);
+  if (!app) {
+    return { ok: false, statusCode: 404, message: "Pengajuan tidak ditemukan." };
+  }
+
+  if (app.status !== FundraiserApplicationStatus.PENDING) {
+    return {
+      ok: false,
+      statusCode: 409,
+      message: "Pengajuan sudah pernah ditinjau sebelumnya.",
+    };
+  }
+
+  await repo.rejectInTx({
+    applicationId: app.id,
+    userId: app.userId,
+    reason: parsed.data.rejectionReason,
+    actorId: actor.id,
+    reviewedAt: (deps.now ?? (() => new Date()))(),
+    ip: context.ip,
+  });
+
+  return { ok: true };
+}
