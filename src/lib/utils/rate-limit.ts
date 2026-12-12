@@ -1,0 +1,98 @@
+export interface RateLimitResult {
+  allowed: boolean;
+  remaining: number;
+  retryAfterSeconds: number;
+}
+
+export interface RateLimitStore {
+  increment(key: string, windowMs: number, max: number): RateLimitResult;
+  reset(key: string): void;
+}
+
+interface Entry {
+  count: number;
+  expiresAt: number;
+}
+
+export class MemoryRateLimitStore implements RateLimitStore {
+  private readonly entries = new Map<string, Entry>();
+
+  increment(key: string, windowMs: number, max: number): RateLimitResult {
+    const now = Date.now();
+    const existing = this.entries.get(key);
+
+    if (!existing || existing.expiresAt <= now) {
+      this.entries.set(key, { count: 1, expiresAt: now + windowMs });
+      return {
+        allowed: true,
+        remaining: Math.max(0, max - 1),
+        retryAfterSeconds: Math.ceil(windowMs / 1000),
+      };
+    }
+
+    existing.count += 1;
+    const retryAfterSeconds = Math.max(
+      1,
+      Math.ceil((existing.expiresAt - now) / 1000),
+    );
+
+    if (existing.count > max) {
+      return { allowed: false, remaining: 0, retryAfterSeconds };
+    }
+
+    return {
+      allowed: true,
+      remaining: Math.max(0, max - existing.count),
+      retryAfterSeconds,
+    };
+  }
+
+  reset(key: string): void {
+    this.entries.delete(key);
+  }
+}
+
+// shortcut: in-memory store untuk development single-instance; ganti ke Redis di production multi-instance.
+export const defaultRateLimitStore: RateLimitStore = new MemoryRateLimitStore();
+
+function readPositiveInt(value: string | undefined, fallback: number): number {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+export function getLoginRateLimitKey(ip: string, email: string): string {
+  return `login:${ip.trim()}:${email.trim().toLowerCase()}`;
+}
+
+export function checkLoginRateLimit(
+  ip: string,
+  email: string,
+  store: RateLimitStore = defaultRateLimitStore,
+): RateLimitResult {
+  const max = readPositiveInt(process.env.RATE_LIMIT_LOGIN_MAX, 5);
+  const windowMs = readPositiveInt(
+    process.env.RATE_LIMIT_LOGIN_WINDOW_MS,
+    15 * 60 * 1000,
+  );
+  return store.increment(getLoginRateLimitKey(ip, email), windowMs, max);
+}
+
+export function resetLoginRateLimit(
+  ip: string,
+  email: string,
+  store: RateLimitStore = defaultRateLimitStore,
+): void {
+  store.reset(getLoginRateLimitKey(ip, email));
+}
+
+export function checkRegisterRateLimit(
+  ip: string,
+  store: RateLimitStore = defaultRateLimitStore,
+): RateLimitResult {
+  const max = readPositiveInt(process.env.RATE_LIMIT_REGISTER_MAX, 3);
+  const windowMs = readPositiveInt(
+    process.env.RATE_LIMIT_REGISTER_WINDOW_MS,
+    60 * 60 * 1000,
+  );
+  return store.increment(`register:${ip.trim()}`, windowMs, max);
+}

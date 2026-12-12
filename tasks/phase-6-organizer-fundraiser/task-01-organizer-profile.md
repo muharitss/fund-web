@@ -1,0 +1,69 @@
+# Task: Organizer Profile
+
+## Metadata
+- Phase: 6
+- Dependensi: phase-1/task-06, phase-5/task-05
+- Estimasi: L
+- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+
+## Tujuan
+Pengguna dapat mendaftar sebagai organizer, mengisi profil lembaga/individu, dan mengunggah dokumen identitas yang disimpan secara privat.
+
+## Ruang Lingkup
+- Model `OrganizerProfile` dan `VerificationDocument`.
+- Halaman `/organizer/daftar` dan `/organizer/profil`.
+- Unggah dokumen privat.
+
+## Di Luar Ruang Lingkup
+- Review dan persetujuan oleh admin (task-03).
+- Pembuatan program (task-02).
+
+## Detail Spesifikasi
+**Enum**: `OrganizerType { INDIVIDUAL INSTITUTION }`, `VerificationStatus { DRAFT SUBMITTED APPROVED REJECTED }`.
+
+**OrganizerProfile**
+- `id`, `userId` unik, `type`, `name`, `description`, `phone`, `address`, `websiteUrl?`, `logoUrl?`, `logoPublicId?`, `verificationStatus @default(DRAFT)`, `rejectionReason?`, `verifiedAt?`, `verifiedById?`, timestamps.
+- Index: `userId`, `verificationStatus`.
+
+**VerificationDocument**
+- `id`, `organizerId`, `docType` (`ID_CARD | LEGAL_DOC | SUPPORTING`), `storageKey` (public ID/key privat), `mimeType`, `sizeBytes`, `createdAt`.
+- Jangan simpan nomor identitas (NIK, dsb.) dalam teks biasa kecuali ada kebutuhan yang diputuskan pemilik produk; dokumen cukup berupa berkas privat.
+
+**Aturan**
+- Dokumen identitas **tidak boleh publik**: pakai Cloudinary tipe `authenticated`/`private` atau penyimpanan privat lain; akses lewat endpoint server yang mengecek izin (pemilik atau admin) lalu menghasilkan signed URL berumur pendek.
+- Validasi berkas: MIME (pdf, jpeg, png, webp), maks 5 MB per berkas, maks 5 berkas.
+- Jika Cloudinary belum dikonfigurasi, form unggah dinonaktifkan dengan penjelasan jelas (tidak ada tombol palsu), dan pengajuan verifikasi tidak bisa dikirim.
+- Pemilik hanya bisa mengubah profilnya sendiri; setelah `SUBMITTED`, data dikunci sampai ditolak atau disetujui.
+- Role `ORGANIZER` baru diberikan oleh sistem saat admin menyetujui (task-03), bukan saat mendaftar.
+- Pengajuan memicu audit log.
+
+## File yang Akan Dibuat/Diubah
+- `prisma/schema.prisma` + migrasi
+- `src/app/(organizer)/organizer/daftar/page.tsx`, `src/app/(organizer)/organizer/profil/page.tsx`
+- `src/features/organizers/services/*`
+- `src/app/api/organizer/documents/route.ts`, `src/app/api/organizer/documents/[id]/route.ts`
+- `src/lib/validations/organizer.ts`
+- `tests/integration/organizer-profile.test.ts`, `tests/integration/document-access.test.ts`
+
+## Acceptance Criteria
+- [ ] User bisa mengisi profil dan mengunggah dokumen.
+- [ ] Dokumen tidak bisa diakses lewat URL publik.
+- [ ] User lain tidak bisa melihat dokumen milik organizer lain.
+- [ ] Data terkunci setelah diajukan.
+- [ ] Role tidak berubah sebelum persetujuan admin.
+- [ ] Lint, typecheck, test lulus.
+
+## Checklist Pengerjaan
+- [ ] Baca prd.md, agents.md, dan task dependensi
+- [ ] Periksa implementasi yang ada
+- [ ] Buat rencana
+- [ ] Implementasi
+- [ ] Lint
+- [ ] Typecheck
+- [ ] Test terkait
+- [ ] Perbaiki error
+- [ ] Laporkan hasil
+
+## Catatan
+- Butuh kredensial Cloudinary untuk uji unggah nyata.
+- Kebijakan retensi dokumen identitas perlu diputuskan lembaga; catat sebagai pertanyaan terbuka di laporan.

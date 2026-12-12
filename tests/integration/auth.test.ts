@@ -1,0 +1,147 @@
+import { Role } from "@prisma/client";
+import { describe, expect, it, vi } from "vitest";
+import {
+  authenticateCredentials,
+  registerUser,
+  type AuthRepository,
+  type AuthUserRecord,
+} from "@/features/auth/services/auth-service";
+import { hashPassword } from "@/lib/auth/password";
+import { MemoryRateLimitStore } from "@/lib/utils/rate-limit";
+
+vi.mock("@/lib/db/prisma", () => ({
+  prisma: {},
+}));
+
+function createInMemoryRepo(initial: AuthUserRecord[] = []): AuthRepository {
+  const users = [...initial];
+  return {
+    async findUserByEmail(email) {
+      return users.find((u) => u.email === email) ?? null;
+    },
+    async createUser(data) {
+      const created: AuthUserRecord = {
+        id: `user_${users.length + 1}`,
+        name: data.name,
+        email: data.email,
+        passwordHash: data.passwordHash,
+        role: data.role,
+        isActive: true,
+      };
+      users.push(created);
+      return {
+        id: created.id,
+        name: created.name,
+        email: created.email,
+        role: created.role,
+      };
+    },
+  };
+}
+
+describe("auth service integration", () => {
+  it("registers user with hashed password and ignores any client-supplied role", async () => {
+    const repo = createInMemoryRepo();
+    const store = new MemoryRateLimitStore();
+
+    const result = await registerUser(
+      {
+        name: "Budi Santoso",
+        email: "Budi@Example.com",
+        password: "Password1",
+        confirmPassword: "Password1",
+        role: "ADMIN",
+      },
+      "127.0.0.1",
+      { repo, rateLimitStore: store },
+    );
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.user.role).toBe(Role.USER);
+      expect(result.user.email).toBe("budi@example.com");
+      const saved = await repo.findUserByEmail("budi@example.com");
+      expect(saved?.passwordHash).toMatch(/^\$2[aby]\$12\$/);
+      expect(saved?.passwordHash).not.toBe("Password1");
+    }
+
+    const duplicate = await registerUser(
+      {
+        name: "Budi Lain",
+        email: "budi@example.com",
+        password: "Password1",
+        confirmPassword: "Password1",
+      },
+      "127.0.0.1",
+      { repo, rateLimitStore: store },
+    );
+    expect(duplicate.ok).toBe(false);
+    if (!duplicate.ok) {
+      expect(duplicate.message).not.toContain("sudah terdaftar");
+    }
+  });
+
+  it("blocks inactive users and enforces login rate limiting", async () => {
+    const passwordHash = await hashPassword("Password1");
+    const repo = createInMemoryRepo([
+      {
+        id: "u-active",
+        name: "Aktif",
+        email: "aktif@example.com",
+        passwordHash,
+        role: Role.USER,
+        isActive: true,
+      },
+      {
+        id: "u-disabled",
+        name: "Nonaktif",
+        email: "nonaktif@example.com",
+        passwordHash,
+        role: Role.USER,
+        isActive: false,
+      },
+    ]);
+    const store = new MemoryRateLimitStore();
+
+    const inactiveAttempt = await authenticateCredentials(
+      { email: "nonaktif@example.com", password: "Password1" },
+      "10.0.0.1",
+      { repo, rateLimitStore: store },
+    );
+    expect(inactiveAttempt).toEqual({
+      ok: false,
+      reason: "INVALID_CREDENTIALS",
+    });
+
+    for (let i = 0; i < 5; i++) {
+      const fail = await authenticateCredentials(
+        { email: "aktif@example.com", password: "WrongPassword1" },
+        "10.0.0.2",
+        { repo, rateLimitStore: store },
+      );
+      expect(fail).toEqual({ ok: false, reason: "INVALID_CREDENTIALS" });
+    }
+
+    const rateLimited = await authenticateCredentials(
+      { email: "aktif@example.com", password: "Password1" },
+      "10.0.0.2",
+      { repo, rateLimitStore: store },
+    );
+    expect(rateLimited).toEqual({ ok: false, reason: "RATE_LIMITED" });
+
+    const validLogin = await authenticateCredentials(
+      { email: "aktif@example.com", password: "Password1" },
+      "10.0.0.3",
+      { repo, rateLimitStore: store },
+    );
+    expect(validLogin).toEqual({
+      ok: true,
+      user: {
+        id: "u-active",
+        name: "Aktif",
+        email: "aktif@example.com",
+        role: Role.USER,
+      },
+    });
+  });
+});

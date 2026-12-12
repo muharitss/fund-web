@@ -1,0 +1,37 @@
+import type { Metadata, Viewport } from "next";
+import { Plus_Jakarta_Sans } from "next/font/google";
+import type { ReactNode } from "react";
+import { ToastProvider } from "@/components/ui/toast";
+import "./globals.css";
+
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  variable: "--font-plus-jakarta",
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  title: {
+    default: "Fund & Zakat",
+    template: "%s | Fund & Zakat",
+  },
+  description:
+    "Platform web filantropi Islam untuk donasi, sedekah, wakaf, dan zakat yang amanah dan transparan.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#059669",
+};
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html lang="id" className={plusJakarta.variable}>
+      <body className="min-h-dvh bg-slate-100 text-ink-900 antialiased">
+        <ToastProvider>{children}</ToastProvider>
+      </body>
+    </html>
+  );
+}
