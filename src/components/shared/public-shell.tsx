@@ -3,16 +3,22 @@
 import { useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { HeartHandshake, Menu } from "lucide-react";
+import { AiFab } from "@/components/ai/ai-fab";
+import type { SuggestedFaqItem } from "@/lib/validations/ai-chat";
 import { MobileHeader } from "./mobile-header";
 import { MobileShell } from "./mobile-shell";
 import { RightDrawer, type RightDrawerOrgInfo } from "./right-drawer";
 
 export interface PublicShellProps {
   orgInfo: RightDrawerOrgInfo;
+  aiAssistant?: {
+    available: boolean;
+    suggestedFaqs: SuggestedFaqItem[];
+  };
   children: ReactNode;
 }
 
-export function PublicShell({ orgInfo, children }: PublicShellProps) {
+export function PublicShell({ orgInfo, aiAssistant, children }: PublicShellProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -63,6 +69,13 @@ export function PublicShell({ orgInfo, children }: PublicShellProps) {
       }
     >
       {children}
+      {aiAssistant?.available && (
+        <AiFab
+          available={aiAssistant.available}
+          suggestedFaqs={aiAssistant.suggestedFaqs}
+          placement="floating"
+        />
+      )}
     </MobileShell>
   );
 }

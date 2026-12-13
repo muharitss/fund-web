@@ -16,6 +16,7 @@ import {
   getSiteSettings,
   sanitizeWhatsAppUrl,
 } from "@/features/settings/services/get-site-settings";
+import { isAIProviderAvailable } from "@/lib/ai";
 import type { CurrentUser } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db/prisma";
 
@@ -139,7 +140,10 @@ export async function getAccountDashboardData(
   currentUser: CurrentUser | null,
   deps: AccountDashboardDeps = defaultDeps,
 ): Promise<AccountDashboardData> {
-  const availability = deps.availability ?? DEFAULT_FEATURE_AVAILABILITY;
+  const availability = deps.availability ?? {
+    ...DEFAULT_FEATURE_AVAILABILITY,
+    aiAssistant: isAIProviderAvailable(),
+  };
   const whatsappRaw = await deps.getWhatsappNumber();
   const whatsappHref = sanitizeWhatsAppUrl(whatsappRaw);
 

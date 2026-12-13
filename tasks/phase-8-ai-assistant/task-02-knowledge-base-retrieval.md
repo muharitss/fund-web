@@ -4,7 +4,7 @@
 - Phase: 8
 - Dependensi: phase-7/task-09, phase-8/task-01
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Mengambil potongan knowledge base yang relevan untuk setiap pertanyaan sebagai satu-satunya konteks jawaban AI.
@@ -33,22 +33,22 @@ Mengambil potongan knowledge base yang relevan untuk setiap pertanyaan sebagai s
 - `tests/unit/normalize-query.test.ts`, `tests/integration/retrieve-context.test.ts` (draft tidak ikut, batas konteks, NO_CONTEXT)
 
 ## Acceptance Criteria
-- [ ] Hanya entri `PUBLISHED` yang terambil.
-- [ ] Batas jumlah dan panjang konteks dipatuhi.
-- [ ] Pertanyaan tanpa kecocokan menghasilkan `NO_CONTEXT`.
-- [ ] Tidak ada data pribadi dalam konteks.
-- [ ] Lint, typecheck, test lulus.
+- [x] Hanya entri `PUBLISHED` yang terambil.
+- [x] Batas jumlah dan panjang konteks dipatuhi.
+- [x] Pertanyaan tanpa kecocokan menghasilkan `NO_CONTEXT`.
+- [x] Tidak ada data pribadi dalam konteks.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Kualitas retrieval bergantung pada isi knowledge base; seed (phase-9/task-07) menyediakan data awal.

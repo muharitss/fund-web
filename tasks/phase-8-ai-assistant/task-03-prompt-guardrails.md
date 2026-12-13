@@ -4,7 +4,7 @@
 - Phase: 8
 - Dependensi: phase-8/task-01, phase-8/task-02
 - Estimasi: L
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Orkestrasi chat yang membatasi AI pada domain aplikasi, hanya menjawab dari knowledge base, dan tahan terhadap prompt injection.
@@ -53,23 +53,23 @@ Orkestrasi chat yang membatasi AI pada domain aplikasi, hanya menjawab dari know
 - `tests/integration/answer-question.test.ts` (provider tiruan)
 
 ## Acceptance Criteria
-- [ ] Pertanyaan di luar domain ditolak tanpa memanggil provider.
-- [ ] `NO_CONTEXT` menghasilkan jawaban "belum tersedia", bukan tebakan.
-- [ ] Contoh prompt injection tidak mengubah perilaku atau membocorkan prompt.
-- [ ] Provider gagal/tidak dikonfigurasi menghasilkan fallback jelas.
-- [ ] Jawaban menyertakan sumber dari konteks.
-- [ ] Lint, typecheck, test lulus.
+- [x] Pertanyaan di luar domain ditolak tanpa memanggil provider.
+- [x] `NO_CONTEXT` menghasilkan jawaban "belum tersedia", bukan tebakan.
+- [x] Contoh prompt injection tidak mengubah perilaku atau membocorkan prompt.
+- [x] Provider gagal/tidak dikonfigurasi menghasilkan fallback jelas.
+- [x] Jawaban menyertakan sumber dari konteks.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Guardrail berbasis aturan tidak sempurna; dokumentasikan keterbatasannya dan rencanakan review berkala log penolakan.

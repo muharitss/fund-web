@@ -48,6 +48,14 @@ const serverEnvSchema = z.object({
   RATE_LIMIT_LOGIN_WINDOW_MS: positiveIntFromEnv(900_000),
   RATE_LIMIT_REGISTER_MAX: positiveIntFromEnv(3),
   RATE_LIMIT_REGISTER_WINDOW_MS: positiveIntFromEnv(3_600_000),
+  RATE_LIMIT_AI_GUEST_MAX: positiveIntFromEnv(10),
+  RATE_LIMIT_AI_USER_MAX: positiveIntFromEnv(30),
+  RATE_LIMIT_AI_WINDOW_MS: positiveIntFromEnv(600_000),
+  RATE_LIMIT_AI_DAILY_GLOBAL_MAX: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.coerce.number().int().positive().optional(),
+  ),
+  TRUST_PROXY_HEADERS: booleanFromEnv.default(false),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

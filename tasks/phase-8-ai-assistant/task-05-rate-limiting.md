@@ -4,7 +4,7 @@
 - Phase: 8
 - Dependensi: phase-8/task-04, phase-1/task-06
 - Estimasi: S
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Membatasi penggunaan AI untuk mencegah penyalahgunaan dan biaya berlebih.
@@ -33,22 +33,22 @@ Membatasi penggunaan AI untuk mencegah penyalahgunaan dan biaya berlebih.
 - `tests/unit/rate-limit.test.ts`, `tests/integration/ai-rate-limit.test.ts`
 
 ## Acceptance Criteria
-- [ ] Batas guest dan user diterapkan dan teruji.
-- [ ] 429 menyertakan `Retry-After`.
-- [ ] Provider tidak dipanggil saat dibatasi.
-- [ ] Store persisten untuk production terdokumentasi.
-- [ ] Lint, typecheck, test lulus.
+- [x] Batas guest dan user diterapkan dan teruji.
+- [x] 429 menyertakan `Retry-After`.
+- [x] Provider tidak dipanggil saat dibatasi.
+- [x] Store persisten untuk production terdokumentasi.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Rate limit in-memory tidak efektif di lingkungan serverless multi-instance; pastikan ditangani di phase-10.

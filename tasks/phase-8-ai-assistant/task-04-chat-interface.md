@@ -4,7 +4,7 @@
 - Phase: 8
 - Dependensi: phase-8/task-03, phase-5/task-01
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Antarmuka chat mobile untuk AI Assistant, terbuka dari tombol melayang, dengan endpoint server yang aman.
@@ -39,23 +39,23 @@ Antarmuka chat mobile untuk AI Assistant, terbuka dari tombol melayang, dengan e
 - `tests/integration/ai-chat-endpoint.test.ts`
 
 ## Acceptance Criteria
-- [ ] Chat berfungsi end-to-end dengan provider tiruan.
-- [ ] Input melebihi batas ditolak di server.
-- [ ] Error dan ketidaktersediaan tampil ramah.
-- [ ] Jawaban dirender aman (tanpa HTML mentah).
-- [ ] Tombol AI tidak ditampilkan dalam keadaan rusak.
-- [ ] Lint, typecheck, test lulus.
+- [x] Chat berfungsi end-to-end dengan provider tiruan.
+- [x] Input melebihi batas ditolak di server.
+- [x] Error dan ketidaktersediaan tampil ramah.
+- [x] Jawaban dirender aman (tanpa HTML mentah).
+- [x] Tombol AI tidak ditampilkan dalam keadaan rusak.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Rate limit ditambahkan di task-05; endpoint di task ini sudah harus memanggil guard rate limit begitu tersedia.

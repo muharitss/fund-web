@@ -71,12 +71,12 @@ Centang setiap task setelah selesai sesuai Definition of Done.
 - [x] phase-7/task-11 Audit logs
 
 ## Phase 8 — AI Assistant
-- [ ] phase-8/task-01 Provider abstraction
-- [ ] phase-8/task-02 Knowledge base retrieval
-- [ ] phase-8/task-03 Prompt guardrails
-- [ ] phase-8/task-04 Chat interface
-- [ ] phase-8/task-05 Rate limiting
-- [ ] phase-8/task-06 Testing AI
+- [x] phase-8/task-01 Provider abstraction
+- [x] phase-8/task-02 Knowledge base retrieval
+- [x] phase-8/task-03 Prompt guardrails
+- [x] phase-8/task-04 Chat interface
+- [x] phase-8/task-05 Rate limiting
+- [x] phase-8/task-06 Testing AI
 
 ## Phase 9 — Seed & QA
 - [ ] phase-9/task-01 Seed users

@@ -97,13 +97,43 @@ export function checkRegisterRateLimit(
   return store.increment(`register:${ip.trim()}`, windowMs, max);
 }
 
-export function extractClientIp(headers: Pick<Headers, "get">): string {
+export interface ExtractClientIpOptions {
+  trustProxyHeaders?: boolean;
+}
+
+/**
+ * Ambil IP klien dari header proxy. Di production, hanya percaya header forwarding
+ * jika TRUST_PROXY_HEADERS="true" (atau opsi eksplisit) agar spoof X-Forwarded-For ditolak.
+ */
+export function extractClientIp(
+  headers: Pick<Headers, "get">,
+  options: ExtractClientIpOptions = {},
+): string {
+  const trustProxy =
+    options.trustProxyHeaders ??
+    (process.env.TRUST_PROXY_HEADERS === "true" ||
+      process.env.NODE_ENV !== "production");
+
+  if (!trustProxy) {
+    return (
+      headers.get("cf-connecting-ip")?.trim() ||
+      headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+      "unknown"
+    );
+  }
+
+  const trustedSingle =
+    headers.get("cf-connecting-ip")?.trim() ||
+    headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+    headers.get("x-real-ip")?.trim();
+  if (trustedSingle) return trustedSingle;
+
   const forwarded = headers.get("x-forwarded-for");
   if (forwarded) {
     const first = forwarded.split(",")[0]?.trim();
     if (first) return first;
   }
-  return headers.get("x-real-ip")?.trim() || "unknown";
+  return "unknown";
 }
 
 export function checkDonationCreateRateLimit(

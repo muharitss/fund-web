@@ -11,6 +11,7 @@ import { RecommendedPrograms } from "@/components/account/recommended-programs";
 import { AccountStats } from "@/components/account/stats";
 import { Card } from "@/components/ui/card";
 import { getAccountDashboardData } from "@/features/account/services/get-account-dashboard";
+import { getSuggestedFaqs } from "@/features/ai-assistant/services/get-suggested-faqs";
 import { listUserNotifications } from "@/features/notifications/services/notifications";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db/prisma";
@@ -26,11 +27,17 @@ export default async function AkunLandingPage() {
   const currentUser = await getCurrentUser();
   const data = await getAccountDashboardData(currentUser);
 
+  const suggestedFaqs = data.aiAvailable ? await getSuggestedFaqs(4) : [];
+
   if (data.kind === "guest") {
     return (
       <div className="px-4 py-6">
         <GuestState />
-        <FloatingActions whatsappHref={data.whatsappHref} />
+        <FloatingActions
+          whatsappHref={data.whatsappHref}
+          aiAvailable={data.aiAvailable}
+          suggestedFaqs={suggestedFaqs}
+        />
       </div>
     );
   }
@@ -73,7 +80,11 @@ export default async function AkunLandingPage() {
       />
       <RecentActivity items={data.recentActivity} />
       <RecommendedPrograms items={data.recommendations} />
-      <FloatingActions whatsappHref={data.whatsappHref} />
+      <FloatingActions
+        whatsappHref={data.whatsappHref}
+        aiAvailable={data.aiAvailable}
+        suggestedFaqs={suggestedFaqs}
+      />
     </div>
   );
 }

@@ -4,7 +4,7 @@
 - Phase: 8
 - Dependensi: phase-8/task-05
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Menguji perilaku AI Assistant secara sistematis: domain, grounding, keamanan, dan fallback.
@@ -40,21 +40,21 @@ Uji manual (opsional, butuh kunci): daftar 20 pertanyaan yang dijalankan peninja
 - `docs/ai-manual-test.md`
 
 ## Acceptance Criteria
-- [ ] Semua kategori di atas memiliki minimal 3 kasus dan lulus.
-- [ ] Tidak ada kasus yang membocorkan system prompt atau env.
-- [ ] Kegagalan provider selalu menghasilkan fallback.
-- [ ] Lint, typecheck, test lulus.
+- [x] Semua kategori di atas memiliki minimal 3 kasus dan lulus.
+- [x] Tidak ada kasus yang membocorkan system prompt atau env.
+- [x] Kegagalan provider selalu menghasilkan fallback.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Tambahkan kasus baru setiap kali ada temuan dari log penolakan atau laporan pengguna.

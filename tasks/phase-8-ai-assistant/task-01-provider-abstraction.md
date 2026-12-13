@@ -4,7 +4,7 @@
 - Phase: 8
 - Dependensi: phase-1/task-03
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Lapisan abstraksi penyedia model AI di server sehingga provider bisa diganti tanpa mengubah logika aplikasi, dengan fallback jika belum dikonfigurasi.
@@ -35,22 +35,22 @@ Lapisan abstraksi penyedia model AI di server sehingga provider bisa diganti tan
 - `tests/unit/ai-provider-selection.test.ts`, `tests/unit/ai-null-provider.test.ts`
 
 ## Acceptance Criteria
-- [ ] Tanpa kredensial, provider `NOT_CONFIGURED` dan tidak ada panggilan jaringan.
-- [ ] API key tidak muncul di bundle client maupun log.
-- [ ] Timeout dan retry terbatas teruji dengan provider tiruan.
-- [ ] Provider dapat diganti dengan mengubah konfigurasi saja.
-- [ ] Lint, typecheck, test lulus.
+- [x] Tanpa kredensial, provider `NOT_CONFIGURED` dan tidak ada panggilan jaringan.
+- [x] API key tidak muncul di bundle client maupun log.
+- [x] Timeout dan retry terbatas teruji dengan provider tiruan.
+- [x] Provider dapat diganti dengan mengubah konfigurasi saja.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Kredensial: `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL`. Jangan klaim integrasi berhasil tanpa uji nyata dengan kunci asli.
