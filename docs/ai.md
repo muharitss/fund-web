@@ -8,7 +8,7 @@ Dokumentasi arsitektur, konfigurasi, dan batasan AI Assistant pada Phase 8.
 - Pemilihan provider dibaca di server (`import "server-only"`) melalui `getAIProvider()`:
   - `AI_PROVIDER` (`none` default, atau `gemini`)
   - `AI_API_KEY` (rahasia server; **tidak pernah** dikirim ke client atau ditulis ke log)
-  - `AI_MODEL` (opsional; default `gemini-2.5-flash` pada `GeminiAIProvider`)
+  - `AI_MODEL` (opsional; default `gemini-3.5-flash-lite` pada `GeminiAIProvider`)
 - Jika `AI_PROVIDER="none"`, kosong, tidak terdaftar, atau `AI_API_KEY` kosong, `getAIProvider()` mengembalikan `NullAIProvider` yang menolak panggilan dengan `AIProviderError("NOT_CONFIGURED")` tanpa panggilan jaringan.
 - `GeminiAIProvider` memanggil endpoint resmi Google Gemini REST `POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent` dengan header `x-goog-api-key`, timeout `20.000 ms` via `AbortController`, maksimal `1` kali retry untuk error jaringan atau `5xx` (tanpa retry untuk `4xx`/`429`/timeout), serta log terstruktur (`provider`, `model`, `durationMs`, `outcome`, `usage`) tanpa mencatat isi pesan.
 
