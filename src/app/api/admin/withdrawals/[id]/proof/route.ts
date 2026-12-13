@@ -8,7 +8,9 @@ import {
   requireUser,
   UnauthorizedError,
 } from "@/lib/auth/guards";
+import { CLOUDINARY_FOLDERS } from "@/lib/cloudinary/folders";
 import {
+  deleteCloudinaryAsset,
   generateSignedPrivateDocumentUrl,
   isCloudinaryConfigured,
   uploadPrivateDocumentToCloudinary,
@@ -111,7 +113,7 @@ export async function POST(
 
     const withdrawal = await prisma.withdrawal.findUnique({
       where: { id },
-      select: { id: true, proofStorageKey: true },
+      select: { id: true, proofStorageKey: true, proofResourceType: true },
     });
     if (!withdrawal) {
       return NextResponse.json(
@@ -142,8 +144,12 @@ export async function POST(
     const uploaded = await uploadPrivateDocumentToCloudinary({
       bytes,
       mimeType: validation.mimeType,
-      folder: "fund-zakat/withdrawal-proofs",
+      folder: CLOUDINARY_FOLDERS.privateWithdrawalProofs,
     });
+
+    const oldProofKey = withdrawal.proofStorageKey;
+    const oldProofType =
+      withdrawal.proofResourceType === "raw" ? "raw" : "image";
 
     await prisma.$transaction(async (tx) => {
       await tx.withdrawal.update({
@@ -166,6 +172,13 @@ export async function POST(
         ip: extractClientIp(request.headers),
       });
     });
+
+    if (oldProofKey && oldProofKey !== uploaded.publicId) {
+      await deleteCloudinaryAsset(oldProofKey, {
+        resourceType: oldProofType,
+        deliveryType: "authenticated",
+      }).catch(() => undefined);
+    }
 
     return NextResponse.json({
       uploaded: true,

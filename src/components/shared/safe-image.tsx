@@ -2,14 +2,21 @@
 
 import { useState } from "react";
 import Image, { type ImageProps } from "next/image";
+import { isPrivateCloudinaryAsset } from "@/lib/cloudinary/folders";
+import { buildOptimizedCloudinaryUrl } from "@/lib/cloudinary/transform";
 
 const FALLBACK_IMAGE_SRC = "/images/placeholder-cover.svg";
 
 function isAllowedOptimizedSrc(src: string): boolean {
   if (src.startsWith("/")) return true;
+  if (isPrivateCloudinaryAsset(src)) return false;
   try {
     const parsed = new URL(src);
-    return parsed.protocol === "https:" && parsed.hostname === "res.cloudinary.com";
+    return (
+      parsed.protocol === "https:" &&
+      parsed.hostname === "res.cloudinary.com" &&
+      parsed.pathname.includes("/image/upload/")
+    );
   } catch {
     return false;
   }
@@ -25,9 +32,22 @@ export function SafeImage({
   fallbackSrc = FALLBACK_IMAGE_SRC,
   alt,
   unoptimized,
+  width,
   ...props
 }: SafeImageProps) {
-  const initialSrc = src && src.trim().length > 0 ? src.trim() : fallbackSrc;
+  const numericWidth =
+    typeof width === "number"
+      ? width
+      : typeof width === "string"
+        ? Number.parseInt(width, 10)
+        : undefined;
+  const rawSrc = src && src.trim().length > 0 ? src.trim() : fallbackSrc;
+  const initialSrc =
+    rawSrc === fallbackSrc
+      ? fallbackSrc
+      : buildOptimizedCloudinaryUrl(rawSrc, {
+          width: Number.isFinite(numericWidth) ? numericWidth : undefined,
+        });
   const [imgSrc, setImgSrc] = useState(initialSrc);
 
   const shouldDisableOptimization =
@@ -36,6 +56,7 @@ export function SafeImage({
   return (
     <Image
       {...props}
+      width={width}
       src={imgSrc}
       alt={alt}
       unoptimized={shouldDisableOptimization}

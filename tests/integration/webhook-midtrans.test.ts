@@ -146,6 +146,52 @@ describe("Midtrans webhook processing integration", () => {
     expect(state.donation.status).toBe(DonationStatus.PENDING);
   });
 
+  it("returns 200 TEST_NOTIFICATION for validly signed payment_notif_test_ payloads and 401 if invalid", async () => {
+    const serverKey = "SB-Mid-server-test-key";
+    process.env.MIDTRANS_SERVER_KEY = serverKey;
+
+    const validSignature = computeMidtransSignature({
+      orderId: "payment_notif_test_G634147701_123",
+      statusCode: "200",
+      grossAmount: "105000.00",
+      serverKey,
+    });
+
+    const okReq = new Request("http://localhost:3000/api/webhooks/midtrans", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        order_id: "payment_notif_test_G634147701_123",
+        merchant_id: "G634147701",
+        status_code: "200",
+        gross_amount: "105000.00",
+        transaction_status: "settlement",
+        signature_key: validSignature,
+      }),
+    });
+    const okRes = await webhookPost(okReq);
+    expect(okRes.status).toBe(200);
+    expect(await okRes.json()).toEqual({
+      status: "ok",
+      outcome: "TEST_NOTIFICATION",
+    });
+
+    const badReq = new Request("http://localhost:3000/api/webhooks/midtrans", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        order_id: "payment_notif_test_G634147701_123",
+        merchant_id: "G634147701",
+        status_code: "200",
+        gross_amount: "105000.00",
+        transaction_status: "settlement",
+        signature_key: "invalid-signature",
+      }),
+    });
+    const badRes = await webhookPost(badReq);
+    expect(badRes.status).toBe(401);
+  });
+
   it("handles duplicate settlement webhooks without double-counting program or ledger", async () => {
     const state = createInMemoryPaymentState();
     const serverKey = "SB-Mid-server-test";

@@ -8,6 +8,7 @@ import {
 import { PROGRAM_COVER_MAX_BYTES } from "@/config/program";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
+import { CLOUDINARY_FOLDERS } from "@/lib/cloudinary/folders";
 import {
   isCloudinaryConfigured,
   uploadImageToCloudinary,
@@ -215,7 +216,7 @@ export async function createOrganizerProgram(
     const uploaded = await uploadFn({
       bytes: coverFile.bytes,
       mimeType: imgCheck.mimeType,
-      folder: `fund-zakat/programs/${organizer.id}`,
+      folder: `${CLOUDINARY_FOLDERS.programs}/${organizer.id}`,
     });
     coverImageUrl = uploaded.secureUrl;
     coverImagePublicId = uploaded.publicId;

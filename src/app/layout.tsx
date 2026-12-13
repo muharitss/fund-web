@@ -17,6 +17,7 @@ export const metadata: Metadata = {
   },
   description:
     "Platform web filantropi Islam untuk donasi, sedekah, wakaf, dan zakat yang amanah dan transparan.",
+  manifest: "/manifest.webmanifest",
 };
 
 export const viewport: Viewport = {

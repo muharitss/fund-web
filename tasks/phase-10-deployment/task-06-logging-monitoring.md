@@ -4,7 +4,7 @@
 - Phase: 10
 - Dependensi: phase-10/task-02
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Observabilitas production: log terstruktur, pelacakan error, health check, dan alert untuk kejadian yang berisiko pada uang.
@@ -41,22 +41,22 @@ Observabilitas production: log terstruktur, pelacakan error, health check, dan a
 - `tests/unit/logger-redact.test.ts`, `tests/integration/health.test.ts`
 
 ## Acceptance Criteria
-- [ ] Log terstruktur dan tidak memuat data sensitif (teruji).
-- [ ] Health endpoint berfungsi tanpa membocorkan konfigurasi.
-- [ ] Daftar alert terdokumentasi dengan ambang dan penerima.
-- [ ] Runbook tersedia.
-- [ ] Lint, typecheck, test lulus.
+- [x] Log terstruktur dan tidak memuat data sensitif (teruji).
+- [x] Health endpoint berfungsi tanpa membocorkan konfigurasi.
+- [x] Daftar alert terdokumentasi dengan ambang dan penerima.
+- [x] Runbook tersedia.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Pemilihan layanan monitoring dan penerima alert ditetapkan lembaga; jangan menandai alert aktif jika belum dikonfigurasi di layanan sebenarnya.

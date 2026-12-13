@@ -23,52 +23,131 @@ const positiveIntFromEnv = (fallback: number) =>
     return value;
   }, z.coerce.number().int().positive());
 
-const serverEnvSchema = z.object({
-  DATABASE_URL: z.string().trim().min(1, "DATABASE_URL wajib diisi"),
-  AUTH_SECRET: z.string().trim().min(1, "AUTH_SECRET wajib diisi"),
-  AUTH_URL: optionalNonEmpty,
-  APP_URL: z.string().trim().url("APP_URL harus berupa URL valid"),
-  NEXT_PUBLIC_APP_URL: z
-    .string()
-    .trim()
-    .url("NEXT_PUBLIC_APP_URL harus berupa URL valid"),
-  MIDTRANS_SERVER_KEY: optionalNonEmpty,
-  MIDTRANS_IS_PRODUCTION: booleanFromEnv.default(false),
-  NEXT_PUBLIC_MIDTRANS_CLIENT_KEY: optionalNonEmpty,
-  CLOUDINARY_CLOUD_NAME: optionalNonEmpty,
-  CLOUDINARY_API_KEY: optionalNonEmpty,
-  CLOUDINARY_API_SECRET: optionalNonEmpty,
-  AI_PROVIDER: z.preprocess(
-    (value) => (typeof value === "string" && value.trim() === "" ? "none" : value),
-    z.enum(["none", "openai", "gemini", "anthropic"]).default("none"),
-  ),
-  AI_API_KEY: optionalNonEmpty,
-  AI_MODEL: optionalNonEmpty,
-  RATE_LIMIT_LOGIN_MAX: positiveIntFromEnv(5),
-  RATE_LIMIT_LOGIN_WINDOW_MS: positiveIntFromEnv(900_000),
-  RATE_LIMIT_REGISTER_MAX: positiveIntFromEnv(3),
-  RATE_LIMIT_REGISTER_WINDOW_MS: positiveIntFromEnv(3_600_000),
-  RATE_LIMIT_AI_GUEST_MAX: positiveIntFromEnv(10),
-  RATE_LIMIT_AI_USER_MAX: positiveIntFromEnv(30),
-  RATE_LIMIT_AI_WINDOW_MS: positiveIntFromEnv(600_000),
-  RATE_LIMIT_AI_DAILY_GLOBAL_MAX: z.preprocess(
-    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
-    z.coerce.number().int().positive().optional(),
-  ),
-  TRUST_PROXY_HEADERS: booleanFromEnv.default(false),
-});
+const appEnvFromEnv = (rawNodeEnv?: string) =>
+  z.preprocess(
+    (value) => {
+      if (typeof value === "string" && value.trim() !== "") {
+        return value.trim().toLowerCase();
+      }
+      return rawNodeEnv === "production" ? "production" : "development";
+    },
+    z.enum(["development", "staging", "production"]),
+  );
 
-export type ServerEnv = z.infer<typeof serverEnvSchema>;
+const buildServerEnvSchema = (rawNodeEnv?: string) =>
+  z.object({
+    APP_ENV: appEnvFromEnv(rawNodeEnv),
+    DATABASE_URL: z.string().trim().min(1, "DATABASE_URL wajib diisi"),
+    AUTH_SECRET: z.string().trim().min(1, "AUTH_SECRET wajib diisi"),
+    AUTH_URL: optionalNonEmpty,
+    AUTH_TRUST_HOST: booleanFromEnv.default(false),
+    APP_URL: z.string().trim().url("APP_URL harus berupa URL valid"),
+    NEXT_PUBLIC_APP_URL: z
+      .string()
+      .trim()
+      .url("NEXT_PUBLIC_APP_URL harus berupa URL valid"),
+    MIDTRANS_SERVER_KEY: optionalNonEmpty,
+    MIDTRANS_IS_PRODUCTION: booleanFromEnv.default(false),
+    NEXT_PUBLIC_MIDTRANS_CLIENT_KEY: optionalNonEmpty,
+    CLOUDINARY_CLOUD_NAME: optionalNonEmpty,
+    CLOUDINARY_API_KEY: optionalNonEmpty,
+    CLOUDINARY_API_SECRET: optionalNonEmpty,
+    AI_PROVIDER: z.preprocess(
+      (value) => (typeof value === "string" && value.trim() === "" ? "none" : value),
+      z.enum(["none", "openai", "gemini", "anthropic"]).default("none"),
+    ),
+    AI_API_KEY: optionalNonEmpty,
+    AI_MODEL: optionalNonEmpty,
+    RATE_LIMIT_LOGIN_MAX: positiveIntFromEnv(5),
+    RATE_LIMIT_LOGIN_WINDOW_MS: positiveIntFromEnv(900_000),
+    RATE_LIMIT_REGISTER_MAX: positiveIntFromEnv(3),
+    RATE_LIMIT_REGISTER_WINDOW_MS: positiveIntFromEnv(3_600_000),
+    RATE_LIMIT_DONATION_MAX: positiveIntFromEnv(10),
+    RATE_LIMIT_DONATION_WINDOW_MS: positiveIntFromEnv(600_000),
+    RATE_LIMIT_ZAKAT_MAX: positiveIntFromEnv(10),
+    RATE_LIMIT_ZAKAT_WINDOW_MS: positiveIntFromEnv(600_000),
+    RATE_LIMIT_AI_GUEST_MAX: positiveIntFromEnv(10),
+    RATE_LIMIT_AI_USER_MAX: positiveIntFromEnv(30),
+    RATE_LIMIT_AI_WINDOW_MS: positiveIntFromEnv(600_000),
+    RATE_LIMIT_AI_DAILY_GLOBAL_MAX: z.preprocess(
+      (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+      z.coerce.number().int().positive().optional(),
+    ),
+    TRUST_PROXY_HEADERS: booleanFromEnv.default(false),
+    WITHDRAWAL_ENFORCE_DUAL_CONTROL: booleanFromEnv.default(true),
+    CRON_SECRET: optionalNonEmpty,
+    HEALTH_READY_TOKEN: optionalNonEmpty,
+    SENTRY_DSN: optionalNonEmpty,
+    ALLOW_PROD_SEED: booleanFromEnv.default(false),
+  });
+
+export type ServerEnv = z.infer<ReturnType<typeof buildServerEnvSchema>>;
+
+export function validateProductionEnv(
+  parsed: ServerEnv,
+  raw: Record<string, string | undefined>,
+): void {
+  const errors: string[] = [];
+
+  if (parsed.ALLOW_PROD_SEED) {
+    errors.push("ALLOW_PROD_SEED wajib tidak aktif (false/kosong) di production");
+  }
+
+  if (!parsed.MIDTRANS_SERVER_KEY || !parsed.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY) {
+    errors.push(
+      "MIDTRANS_SERVER_KEY dan NEXT_PUBLIC_MIDTRANS_CLIENT_KEY wajib diisi (mode mock dilarang di production)",
+    );
+  }
+
+  if (parsed.AUTH_SECRET.length < 32) {
+    errors.push("AUTH_SECRET minimal 32 karakter di production");
+  }
+
+  if (parsed.APP_ENV !== "development") {
+    if (!parsed.APP_URL.startsWith("https://")) {
+      errors.push("APP_URL wajib menggunakan https:// di staging/production");
+    }
+    if (!parsed.NEXT_PUBLIC_APP_URL.startsWith("https://")) {
+      errors.push(
+        "NEXT_PUBLIC_APP_URL wajib menggunakan https:// di staging/production",
+      );
+    }
+  }
+
+  if (parsed.APP_ENV === "production") {
+    if (!parsed.MIDTRANS_IS_PRODUCTION) {
+      errors.push("MIDTRANS_IS_PRODUCTION wajib true di environment production");
+    }
+    if (!isCloudinaryConfigured(raw)) {
+      errors.push(
+        "CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, dan CLOUDINARY_API_SECRET wajib diisi di production",
+      );
+    }
+    if (!parsed.CRON_SECRET) {
+      errors.push("CRON_SECRET wajib diisi di environment production");
+    }
+  }
+
+  if (errors.length > 0) {
+    throw new Error(
+      `Konfigurasi environment production tidak valid: ${errors.join("; ")}`,
+    );
+  }
+}
 
 export function parseServerEnv(
   raw: Record<string, string | undefined>,
 ): ServerEnv {
-  const result = serverEnvSchema.safeParse(raw);
+  const schema = buildServerEnvSchema(raw.NODE_ENV);
+  const result = schema.safeParse(raw);
   if (!result.success) {
     const details = result.error.issues
       .map((issue) => `${issue.path.join(".") || "env"}: ${issue.message}`)
       .join("; ");
     throw new Error(`Konfigurasi environment server tidak valid: ${details}`);
+  }
+  if (raw.NODE_ENV === "production") {
+    validateProductionEnv(result.data, raw);
   }
   return result.data;
 }

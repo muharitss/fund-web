@@ -7,6 +7,7 @@ import {
 } from "@/config/program";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
+import { CLOUDINARY_FOLDERS } from "@/lib/cloudinary/folders";
 import {
   isCloudinaryConfigured,
   uploadImageToCloudinary,
@@ -197,7 +198,7 @@ export async function createProgramUpdate(
       const uploaded = await uploadFn({
         bytes: item.bytes,
         mimeType: item.mimeType,
-        folder: `fund-zakat/program-updates/${program.id}`,
+        folder: `${CLOUDINARY_FOLDERS.updates}/${program.id}`,
       });
       imageUrls.push(uploaded.secureUrl);
       imagePublicIds.push(uploaded.publicId);

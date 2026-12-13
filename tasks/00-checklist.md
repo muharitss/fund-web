@@ -94,10 +94,10 @@ Centang setiap task setelah selesai sesuai Definition of Done.
 - [x] phase-9/task-13 Security testing
 
 ## Phase 10 — Deployment
-- [ ] phase-10/task-01 Environment docs
-- [ ] phase-10/task-02 Production config
-- [ ] phase-10/task-03 Database migration
-- [ ] phase-10/task-04 Asset config
-- [ ] phase-10/task-05 Payment production
-- [ ] phase-10/task-06 Logging & monitoring
-- [ ] phase-10/task-07 Backup strategy
+- [x] phase-10/task-01 Environment docs
+- [x] phase-10/task-02 Production config
+- [ ] phase-10/task-03 Database migration (skrip, docs, test selesai; uji DB staging/prod manual pending)
+- [x] phase-10/task-04 Asset config
+- [ ] phase-10/task-05 Payment production (job, docs, test selesai; aktivasi merchant production & uji sandbox publik pending)
+- [x] phase-10/task-06 Logging & monitoring
+- [ ] phase-10/task-07 Backup strategy (skrip & docs selesai; restore drill nyata belum dilakukan)

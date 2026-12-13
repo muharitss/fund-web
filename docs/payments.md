@@ -31,3 +31,8 @@ Jika `MIDTRANS_SERVER_KEY` kosong:
 - Signature tidak valid → HTTP `401` dan dicatat di `payment_webhook_events` dengan hasil `REJECTED`.
 - Validasi silang nominal (`gross_amount`) dan mata uang (`IDR`): ketidakcocokan dicatat sebagai `ANOMALY` di `payment_webhook_events` dan `audit_logs` tanpa mengubah status transaksi.
 - Status donasi dan agregasi `collected_amount` / `donor_count` program serta entri `financial_ledgers` (`DONATION_IN`) hanya berubah sekali di dalam satu `prisma.$transaction`.
+
+## 5. Rekonsiliasi Terjadwal & Go-Live
+
+- Job rekonsiliasi batch untuk transaksi `PENDING` tersedia di `src/features/payments/jobs/reconcile-pending.ts` dan dipicu melalui `GET`/`POST /api/cron/reconcile-pending` (dilindungi `Authorization: Bearer <CRON_SECRET>`).
+- Daftar periksa transisi dari Sandbox ke Production serta rencana insiden tercantum di `docs/payments-go-live.md`.

@@ -4,7 +4,10 @@ import {
   recordRejectedWebhookEvent,
 } from "@/features/payments/services/process-payment-event";
 import { verifyMidtransSignature } from "@/features/payments/services/verify-signature";
+import { createLogger } from "@/lib/logger";
 import { extractClientIp } from "@/lib/utils/rate-limit";
+
+const webhookLogger = createLogger("webhook/midtrans");
 
 interface MidtransWebhookPayload {
   order_id?: unknown;
@@ -16,10 +19,13 @@ interface MidtransWebhookPayload {
   payment_type?: unknown;
   transaction_id?: unknown;
   currency?: unknown;
+  merchant_id?: unknown;
 }
 
 function asString(value: unknown): string {
-  return typeof value === "string" ? value : "";
+  if (typeof value === "string") return value;
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return "";
 }
 
 export async function POST(request: Request) {
@@ -80,7 +86,14 @@ export async function POST(request: Request) {
   });
 
   if (!signatureValid) {
-    console.warn("[webhook/midtrans] Signature tidak valid", { orderId });
+    webhookLogger.warn("Signature tidak valid", {
+      orderId,
+      meta: {
+        hasSignatureKey: Boolean(signatureKey),
+        signatureLength: signatureKey.length,
+        merchantId: asString(payload.merchant_id).trim() || undefined,
+      },
+    });
     await recordRejectedWebhookEvent({
       orderId,
       transactionStatus,
@@ -88,11 +101,25 @@ export async function POST(request: Request) {
       statusCode,
       rawPayload: rawRecord,
     }).catch((err) =>
-      console.error("[webhook/midtrans] Gagal mencatat event REJECTED", err),
+      webhookLogger.error("Gagal mencatat event REJECTED", {
+        orderId,
+        meta: { err },
+      }),
     );
     return NextResponse.json(
       { error: "Signature tidak valid." },
       { status: 401 },
+    );
+  }
+
+  if (orderId.startsWith("payment_notif_test_")) {
+    webhookLogger.info("Test notification Midtrans diterima", { orderId });
+    return NextResponse.json(
+      {
+        status: "ok",
+        outcome: "TEST_NOTIFICATION",
+      },
+      { status: 200 },
     );
   }
 
@@ -112,7 +139,7 @@ export async function POST(request: Request) {
     });
 
     if (result.outcome === "NOT_FOUND") {
-      console.warn("[webhook/midtrans] Order tidak ditemukan", { orderId });
+      webhookLogger.warn("Order tidak ditemukan", { orderId });
       return NextResponse.json(
         { error: "Transaksi tidak ditemukan." },
         { status: 404 },
@@ -127,9 +154,9 @@ export async function POST(request: Request) {
       { status: 200 },
     );
   } catch (error) {
-    console.error("[webhook/midtrans] Gagal memproses webhook", {
+    webhookLogger.error("Gagal memproses webhook", {
       orderId,
-      error,
+      meta: { error },
     });
     return NextResponse.json(
       { error: "Terjadi kesalahan saat memproses notifikasi." },

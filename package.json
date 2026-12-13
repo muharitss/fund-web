@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
@@ -15,10 +15,11 @@
     "test:e2e": "playwright test",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
+    "bootstrap:prod": "tsx scripts/bootstrap-production.ts",
     "db:seed": "tsx prisma/seed.ts",
     "db:verify-finance": "tsx scripts/verify-finance.ts",
     "db:studio": "prisma studio",
-    "db:reset": "prisma migrate reset",
+    "db:reset": "tsx scripts/safe-db-reset.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

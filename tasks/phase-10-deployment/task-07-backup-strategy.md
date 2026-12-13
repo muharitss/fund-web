@@ -4,7 +4,7 @@
 - Phase: 10
 - Dependensi: phase-10/task-03
 - Estimasi: S
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [x] Sedang dikerjakan | [ ] Selesai
 
 ## Tujuan
 Strategi backup dan pemulihan data yang terdokumentasi dan teruji, dengan fokus pada data keuangan.
@@ -34,22 +34,22 @@ Strategi backup dan pemulihan data yang terdokumentasi dan teruji, dengan fokus 
 - Catatan hasil restore drill
 
 ## Acceptance Criteria
-- [ ] Kebijakan, retensi, RPO/RTO, dan penanggung jawab terdokumentasi.
-- [ ] Restore drill dijalankan dan hasilnya (nyata) dicatat, termasuk hasil `db:verify-finance`.
-- [ ] Backup terenkripsi dan akses dibatasi.
-- [ ] Prosedur pasca-restore (rekonsiliasi Midtrans) tertulis.
-- [ ] Lint, typecheck lulus (jika ada skrip).
+- [x] Kebijakan, retensi, RPO/RTO, dan skrip backup terdokumentasi (penanggung jawab kontak lembaga menunggu pengisian).
+- [ ] Restore drill dijalankan dan hasilnya (nyata) dicatat, termasuk hasil `db:verify-finance` (belum dilakukan; dijadwalkan sebelum go-live).
+- [x] Backup terenkripsi (`scripts/backup-db.sh` mendukung `AES-256-CBC` via `BACKUP_ENCRYPTION_PASSPHRASE`) dan aturan akses tertulis.
+- [x] Prosedur pasca-restore (rekonsiliasi Midtrans) tertulis.
+- [x] Lint, typecheck, dan `bash -n scripts/backup-db.sh` lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Jangan klaim restore drill berhasil jika belum benar-benar dijalankan; tulis "belum dilakukan" dan jadwalkan.

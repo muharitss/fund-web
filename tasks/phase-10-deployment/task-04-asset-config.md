@@ -4,7 +4,7 @@
 - Phase: 10
 - Dependensi: phase-10/task-01
 - Estimasi: S
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Konfigurasi Cloudinary production untuk gambar publik dan dokumen privat, termasuk transformasi, batas, dan aturan keamanan.
@@ -33,22 +33,22 @@ Konfigurasi Cloudinary production untuk gambar publik dan dokumen privat, termas
 - `tests/integration/private-asset-access.test.ts`
 
 ## Acceptance Criteria
-- [ ] Aset privat tidak bisa diakses tanpa signed URL yang sah.
-- [ ] Aset publik dioptimasi dan dimuat lewat `next/image`.
-- [ ] Hanya host Cloudinary yang diizinkan di `remotePatterns`.
-- [ ] Fallback gambar berfungsi.
-- [ ] Lint, typecheck, test lulus.
+- [x] Aset privat tidak bisa diakses tanpa signed URL yang sah.
+- [x] Aset publik dioptimasi dan dimuat lewat `next/image`.
+- [x] Hanya host Cloudinary yang diizinkan di `remotePatterns`.
+- [x] Fallback gambar berfungsi.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Butuh akun Cloudinary production dan keputusan retensi dokumen identitas dari lembaga.

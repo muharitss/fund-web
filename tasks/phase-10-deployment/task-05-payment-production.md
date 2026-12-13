@@ -4,7 +4,7 @@
 - Phase: 10
 - Dependensi: phase-10/task-02, phase-3/task-05
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [x] Sedang dikerjakan | [ ] Selesai
 
 ## Tujuan
 Peralihan Midtrans dari sandbox ke production dengan pemeriksaan menyeluruh, tanpa risiko kehilangan atau menggandakan transaksi.
@@ -44,22 +44,22 @@ Peralihan Midtrans dari sandbox ke production dengan pemeriksaan menyeluruh, tan
 - `tests/integration/reconcile-pending.test.ts`
 
 ## Acceptance Criteria
-- [ ] Checklist go-live terisi dengan hasil uji staging yang sebenarnya.
-- [ ] Job rekonsiliasi berjalan dan terlindungi dari akses publik.
-- [ ] Mock tidak aktif di production.
-- [ ] Rencana insiden tertulis.
-- [ ] Lint, typecheck, test lulus.
+- [ ] Checklist go-live terisi dengan hasil uji staging yang sebenarnya (uji E2E Sandbox publik & aktivasi merchant Production masih pending; Vercel saat ini diset ke Sandbox sesuai permintaan pemilik).
+- [x] Job rekonsiliasi berjalan dan terlindungi dari akses publik.
+- [x] Mock tidak aktif di production.
+- [x] Rencana insiden tertulis.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 - Butuh kredensial sandbox dan production Midtrans serta URL staging publik.

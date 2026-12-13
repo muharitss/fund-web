@@ -1,14 +1,13 @@
 import type { NextConfig } from "next";
+import { buildCloudinaryRemotePatterns } from "./src/lib/cloudinary/transform";
 import { buildSecurityHeaders } from "./src/lib/security/headers";
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   images: {
-    remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "res.cloudinary.com",
-      },
-    ],
+    remotePatterns: buildCloudinaryRemotePatterns(
+      process.env.CLOUDINARY_CLOUD_NAME,
+    ),
   },
   async headers() {
     return [

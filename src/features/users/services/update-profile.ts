@@ -1,4 +1,5 @@
 import "server-only";
+import { CLOUDINARY_FOLDERS } from "@/lib/cloudinary/folders";
 import { isCloudinaryConfigured } from "@/lib/cloudinary/client";
 import {
   deleteCloudinaryAsset,
@@ -187,7 +188,7 @@ export async function updateUserAvatar(
   const uploaded = await storage.upload({
     bytes: file.bytes,
     mimeType: validation.mimeType,
-    folder: "fund-zakat/avatars",
+    folder: CLOUDINARY_FOLDERS.avatars,
   });
 
   try {

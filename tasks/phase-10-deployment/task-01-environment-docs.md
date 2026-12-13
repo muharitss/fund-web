@@ -4,7 +4,7 @@
 - Phase: 10
 - Dependensi: phase-9/task-13
 - Estimasi: S
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Dokumentasi lengkap seluruh environment variable dan lingkungan (development, staging, production) agar siapa pun dapat men-deploy tanpa menebak.
@@ -35,21 +35,21 @@ Dokumentasi lengkap seluruh environment variable dan lingkungan (development, st
 - `tests/unit/env-production.test.ts`
 
 ## Acceptance Criteria
-- [ ] Tidak ada variabel yang dipakai kode tetapi tidak terdokumentasi (dan sebaliknya).
-- [ ] Production menolak start tanpa variabel wajib atau dengan mock aktif.
-- [ ] Tidak ada nilai rahasia nyata di dokumen.
-- [ ] Lint, typecheck, test lulus.
+- [x] Tidak ada variabel yang dipakai kode tetapi tidak terdokumentasi (dan sebaliknya).
+- [x] Production menolak start tanpa variabel wajib atau dengan mock aktif.
+- [x] Tidak ada nilai rahasia nyata di dokumen.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Rotasi secret dan siapa yang berwenang menyimpannya perlu ditetapkan lembaga.

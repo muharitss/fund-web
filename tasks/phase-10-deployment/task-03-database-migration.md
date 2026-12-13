@@ -4,7 +4,7 @@
 - Phase: 10
 - Dependensi: phase-10/task-02
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [x] Sedang dikerjakan | [ ] Selesai
 
 ## Tujuan
 Prosedur migrasi database production yang aman, dapat diulang, dan tidak destruktif, termasuk pembuatan admin pertama dan data awal non-demo.
@@ -36,22 +36,22 @@ Prosedur migrasi database production yang aman, dapat diulang, dan tidak destruk
 - `tests/integration/bootstrap.test.ts` (idempotensi, tanpa data demo)
 
 ## Acceptance Criteria
-- [ ] Prosedur tertulis dan diuji di staging.
-- [ ] Bootstrap idempotent dan tidak membuat data demo.
-- [ ] Perintah destruktif ditolak di production.
-- [ ] Panduan rollback tersedia.
-- [ ] Lint, typecheck, test lulus.
+- [ ] Prosedur tertulis dan diuji di staging (dokumen & uji otomatis `bootstrap.test.ts` lulus; eksekusi manual pada DB staging terpisah belum dijalankan).
+- [x] Bootstrap idempotent dan tidak membuat data demo.
+- [x] Perintah destruktif ditolak di production.
+- [x] Panduan rollback tersedia.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Jangan menjalankan perintah apa pun terhadap database production dari sesi agent; langkah production dijalankan manual oleh pemilik dengan persetujuan.

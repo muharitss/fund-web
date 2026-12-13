@@ -1,6 +1,7 @@
 import { Role } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { ForbiddenError, requireRole, UnauthorizedError } from "@/lib/auth/guards";
+import { CLOUDINARY_FOLDERS } from "@/lib/cloudinary/folders";
 import {
   isCloudinaryConfigured,
   uploadImageToCloudinary,
@@ -39,7 +40,7 @@ export async function POST(request: Request) {
     const uploaded = await uploadImageToCloudinary({
       bytes,
       mimeType: validation.mimeType,
-      folder: "fund-zakat/site-logo",
+      folder: CLOUDINARY_FOLDERS.branding,
     });
 
     return NextResponse.json({

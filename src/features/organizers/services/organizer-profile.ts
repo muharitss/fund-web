@@ -9,6 +9,7 @@ import {
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import type { CurrentUser } from "@/lib/auth/guards";
+import { CLOUDINARY_FOLDERS } from "@/lib/cloudinary/folders";
 import {
   deleteCloudinaryAsset,
   generateSignedPrivateDocumentUrl,
@@ -447,7 +448,7 @@ export async function uploadOrganizerDocument(
   const uploaded = await uploadFn({
     bytes: file.bytes,
     mimeType: fileCheck.mimeType,
-    folder: `fund-zakat/organizer-docs/${profile.id}`,
+    folder: `${CLOUDINARY_FOLDERS.privateVerification}/${profile.id}`,
   });
 
   const document = await repo.addDocument(
