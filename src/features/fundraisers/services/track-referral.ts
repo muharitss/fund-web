@@ -197,29 +197,3 @@ export async function trackReferralClick(
 
   return { valid: true, code: referral.code, counted: !alreadyTracked };
 }
-
-export async function resolveReferralForDonation(
-  input: {
-    referralCode?: string | null;
-    programId: string;
-    donorUserId?: string | null;
-  },
-  deps: { repo?: ReferralTrackingRepository } = {},
-): Promise<string | null> {
-  const code = input.referralCode?.trim().toUpperCase();
-  if (!code) return null;
-
-  const repo = deps.repo ?? prismaRepo;
-  const referral = await repo.findByCode(code);
-  if (!referral || !referral.fundraiserActive) {
-    return null;
-  }
-  if (referral.programId !== input.programId) {
-    return null;
-  }
-  if (input.donorUserId && referral.fundraiserUserId === input.donorUserId) {
-    return null;
-  }
-
-  return referral.id;
-}

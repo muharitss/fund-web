@@ -4,21 +4,12 @@ import { AuthError, CredentialsSignin } from "next-auth";
 import { headers } from "next/headers";
 import { registerUser } from "@/features/auth/services/auth-service";
 import { signIn, signOut } from "@/lib/auth";
+import { extractClientIp } from "@/lib/utils/rate-limit";
 import { sanitizeCallbackUrl } from "@/lib/validations/auth";
 
 export interface AuthActionState {
   error?: string;
   fieldErrors?: Record<string, string>;
-}
-
-async function getClientIpFromHeaders(): Promise<string> {
-  const headerStore = await headers();
-  const forwarded = headerStore.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
-  }
-  return headerStore.get("x-real-ip")?.trim() || "unknown";
 }
 
 export async function loginAction(
@@ -61,7 +52,7 @@ export async function registerAction(
   _prevState: AuthActionState,
   formData: FormData,
 ): Promise<AuthActionState> {
-  const ip = await getClientIpFromHeaders();
+  const ip = extractClientIp(await headers());
   const rawInput = {
     name: formData.get("name"),
     email: formData.get("email"),

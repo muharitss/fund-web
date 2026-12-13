@@ -32,6 +32,7 @@ function createInMemoryRepo(config: ActiveZakatConfig | null = ACTIVE_CONFIG) {
     orderId: string;
     idempotencyKey?: string;
     userId: string | null;
+    zakatType: "INCOME" | "MAAL" | "FITRAH";
     amount: string;
     calculationSnapshot: unknown;
   }> = [];
@@ -46,6 +47,8 @@ function createInMemoryRepo(config: ActiveZakatConfig | null = ACTIVE_CONFIG) {
       return {
         id: hit.id,
         orderId: hit.orderId,
+        userId: hit.userId,
+        zakatType: hit.zakatType,
         amount: { toString: () => hit.amount },
         calculationSnapshot: hit.calculationSnapshot,
       };
@@ -56,6 +59,7 @@ function createInMemoryRepo(config: ActiveZakatConfig | null = ACTIVE_CONFIG) {
         orderId: input.orderId,
         idempotencyKey: input.idempotencyKey,
         userId: input.userId,
+        zakatType: input.zakatType,
         amount: String(input.amount),
         calculationSnapshot: input.calculationSnapshot,
       };
@@ -127,6 +131,22 @@ describe("createZakatTransaction integration", () => {
     expect(dupRes.ok).toBe(true);
     if (dupRes.ok) expect(dupRes.deduplicated).toBe(true);
     expect(rows).toHaveLength(1);
+
+    const mismatchRes = await createZakatTransaction(
+      {
+        calculation: {
+          zakatType: "FITRAH",
+          personCount: 2,
+          paymentMode: "MONEY",
+        },
+        muzakkiName: "Ahmad Muzakki",
+        muzakkiEmail: "ahmad@example.com",
+        isAnonymous: false,
+      },
+      { clientIp: "10.0.0.1", sessionUserId: null, idempotencyKey: "zkt-idem-1" },
+      { repo, rateLimitStore: store },
+    );
+    expect(mismatchRes).toMatchObject({ ok: false, statusCode: 409 });
 
     const userRes = await createZakatTransaction(
       {

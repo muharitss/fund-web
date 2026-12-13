@@ -16,9 +16,34 @@ interface Entry {
 
 export class MemoryRateLimitStore implements RateLimitStore {
   private readonly entries = new Map<string, Entry>();
+  private writeCount = 0;
+
+  constructor(private readonly maxEntries = 10_000) {}
+
+  get size(): number {
+    return this.entries.size;
+  }
+
+  private prune(now: number): void {
+    for (const [k, entry] of this.entries) {
+      if (entry.expiresAt <= now) {
+        this.entries.delete(k);
+      }
+    }
+    while (this.entries.size >= this.maxEntries) {
+      const oldestKey = this.entries.keys().next().value;
+      if (oldestKey === undefined) break;
+      this.entries.delete(oldestKey);
+    }
+  }
 
   increment(key: string, windowMs: number, max: number): RateLimitResult {
     const now = Date.now();
+    this.writeCount += 1;
+    if (this.entries.size >= this.maxEntries || this.writeCount % 256 === 0) {
+      this.prune(now);
+    }
+
     const existing = this.entries.get(key);
 
     if (!existing || existing.expiresAt <= now) {
@@ -116,15 +141,14 @@ export function extractClientIp(
 
   if (!trustProxy) {
     return (
-      headers.get("cf-connecting-ip")?.trim() ||
       headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
       "unknown"
     );
   }
 
   const trustedSingle =
-    headers.get("cf-connecting-ip")?.trim() ||
     headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+    headers.get("cf-connecting-ip")?.trim() ||
     headers.get("x-real-ip")?.trim();
   if (trustedSingle) return trustedSingle;
 
@@ -182,4 +206,11 @@ export function checkChangePasswordRateLimit(
     15 * 60 * 1000,
     5,
   );
+}
+
+export function checkSnapCreateRateLimit(
+  ip: string,
+  store: RateLimitStore = defaultRateLimitStore,
+): RateLimitResult {
+  return store.increment(`snap:${ip.trim()}`, 10 * 60 * 1000, 20);
 }

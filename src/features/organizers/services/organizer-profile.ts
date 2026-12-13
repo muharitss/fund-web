@@ -26,6 +26,16 @@ import {
   organizerProfileSchema,
 } from "@/lib/validations/organizer";
 
+export function isVerifiedOrganizerUser(
+  role: Role | null | undefined,
+  verificationStatus: VerificationStatus | null | undefined,
+): boolean {
+  return (
+    (role === Role.ORGANIZER || role === Role.ADMIN) &&
+    verificationStatus === VerificationStatus.APPROVED
+  );
+}
+
 export interface VerificationDocumentRecord {
   id: string;
   organizerId: string;

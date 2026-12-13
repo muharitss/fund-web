@@ -154,10 +154,18 @@ const prismaRepo: RequestWithdrawalRepository = {
         };
       }
 
-      await tx.withdrawal.update({
-        where: { id: withdrawal.id },
+      const updated = await tx.withdrawal.updateMany({
+        where: { id: withdrawal.id, status: WithdrawalStatus.PENDING },
         data: { status: WithdrawalStatus.CANCELLED },
       });
+
+      if (updated.count !== 1) {
+        return {
+          ok: false as const,
+          statusCode: 409 as const,
+          message: "Pengajuan pencairan sudah diproses oleh permintaan lain.",
+        };
+      }
 
       await writeAuditLog(tx, {
         actorId: input.actorId,

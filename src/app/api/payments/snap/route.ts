@@ -1,7 +1,32 @@
 import { NextResponse } from "next/server";
 import { createSnapForOrder } from "@/features/payments/services/create-snap";
+import { isAllowedRequestOrigin } from "@/lib/security/origin";
+import {
+  checkSnapCreateRateLimit,
+  extractClientIp,
+} from "@/lib/utils/rate-limit";
 
 export async function POST(request: Request) {
+  if (!isAllowedRequestOrigin(request)) {
+    return NextResponse.json(
+      { error: "Origin permintaan tidak diizinkan." },
+      { status: 403 },
+    );
+  }
+
+  const limit = checkSnapCreateRateLimit(extractClientIp(request.headers));
+  if (!limit.allowed) {
+    return NextResponse.json(
+      {
+        error: `Terlalu banyak permintaan pembayaran. Coba lagi dalam ${limit.retryAfterSeconds} detik.`,
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(limit.retryAfterSeconds) },
+      },
+    );
+  }
+
   let body: unknown;
   try {
     body = await request.json();

@@ -13,6 +13,11 @@ import {
   requestWithdrawal,
   type RequestWithdrawalRepository,
 } from "@/features/withdrawals/services/request-withdrawal";
+import {
+  approveWithdrawal,
+  rejectWithdrawal,
+  type ReviewWithdrawalRepository,
+} from "@/features/withdrawals/services/review-withdrawal";
 
 const ORG_USER = { id: "org-user-1", role: Role.ORGANIZER, name: "Org", email: "org@test.com" };
 const ADMIN_1 = { id: "admin-1", role: Role.ADMIN, name: "Admin 1", email: "a1@test.com" };
@@ -167,5 +172,47 @@ describe("Withdrawal balance, concurrency, IDOR & ledger", () => {
       { repo },
     );
     expect(replayRes).toMatchObject({ ok: false, statusCode: 409 });
+  });
+
+  it("prevents concurrent approve and reject from overwriting each other", async () => {
+    let status: WithdrawalStatus = WithdrawalStatus.PENDING;
+
+    const repo: ReviewWithdrawalRepository = {
+      findById: async () => ({
+        id: "wd-race",
+        status,
+        amount: "100000",
+        programTitle: "Program Peduli",
+        organizerUserId: "org-user-1",
+      }),
+      approveInTx: async () => {
+        if (status !== WithdrawalStatus.PENDING) return { applied: false };
+        status = WithdrawalStatus.APPROVED;
+        return { applied: true };
+      },
+      rejectInTx: async () => {
+        if (status !== WithdrawalStatus.PENDING) return { applied: false };
+        status = WithdrawalStatus.REJECTED;
+        return { applied: true };
+      },
+    };
+
+    const [approveRes, rejectRes] = await Promise.all([
+      approveWithdrawal(ADMIN_1, "wd-race", {}, { repo }),
+      rejectWithdrawal(
+        ADMIN_2,
+        "wd-race",
+        "Dokumen pendukung belum lengkap untuk pencairan.",
+        {},
+        { repo },
+      ),
+    ]);
+
+    const winners = [approveRes, rejectRes].filter((r) => r.ok);
+    const losers = [approveRes, rejectRes].filter((r) => !r.ok);
+    expect(winners).toHaveLength(1);
+    expect(losers).toHaveLength(1);
+    expect(losers[0]).toMatchObject({ ok: false, statusCode: 409 });
+    expect(status).toBe(WithdrawalStatus.APPROVED);
   });
 });

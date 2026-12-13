@@ -289,4 +289,30 @@ describe("Midtrans webhook processing integration", () => {
     expect(lateExpire.outcome).toBe("IGNORED");
     expect(state.donation.status).toBe(DonationStatus.PAID);
   });
+
+  it("processes refund webhook from PAID to REFUNDED with REFUND_OUT ledger", async () => {
+    const state = createInMemoryPaymentState(DonationStatus.PAID);
+    const refundRes = await processPaymentEvent(
+      {
+        source: "WEBHOOK",
+        orderId: state.donation.orderId,
+        transactionStatus: "refund",
+        statusCode: "200",
+        grossAmount: "50000.00",
+        currency: "IDR",
+        transactionId: "tx-refund-1",
+        rawPayload: { order_id: state.donation.orderId },
+      },
+      { repo: state.repo },
+    );
+
+    expect(refundRes.outcome).toBe("PROCESSED");
+    expect(refundRes.status).toBe(DonationStatus.REFUNDED);
+    expect(state.donation.status).toBe(DonationStatus.REFUNDED);
+    expect(state.program.collectedAmount).toBe(50_000);
+    expect(state.program.donorCount).toBe(1);
+    expect(state.ledgerEntries).toEqual([
+      { entryType: "REFUND_OUT", amount: "-50000.00" },
+    ]);
+  });
 });

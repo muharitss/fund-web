@@ -8,6 +8,7 @@ import {
   WithdrawalStatus,
   type PrismaClient,
 } from "@prisma/client";
+import { toMoneyCents } from "@/lib/utils/money";
 
 export interface InvariantCheckResult {
   id: number;
@@ -32,18 +33,6 @@ export interface FinanceVerifyClient {
   fundraiserAttribution: Pick<PrismaClient["fundraiserAttribution"], "findMany">;
   donationPrayer: Pick<PrismaClient["donationPrayer"], "findMany">;
   paymentWebhookEvent: Pick<PrismaClient["paymentWebhookEvent"], "findMany">;
-}
-
-function toCents(raw: { toString(): string } | string | number | null | undefined): bigint {
-  if (raw === null || raw === undefined) return 0n;
-  const trimmed = String(raw).trim();
-  if (!trimmed) return 0n;
-  const negative = trimmed.startsWith("-");
-  const unsigned = trimmed.replace(/^[+-]/, "");
-  const [intPart = "0", decPart = ""] = unsigned.split(".");
-  const normalizedDec = decPart.padEnd(2, "0").slice(0, 2);
-  const val = BigInt(`${intPart.replace(/\D/g, "") || "0"}${normalizedDec}`);
-  return negative ? -val : val;
 }
 
 const REAL_DONATION_ORDER_REGEX = /^DON-\d{8}-[0-9A-HJKMNP-TV-Z]{10}$/;
@@ -184,7 +173,7 @@ export async function verifyFinancialInvariants(
       (d) => d.programId === program.id && d.status === DonationStatus.PAID,
     );
     const expectedDonorCount = paidDonations.length;
-    const paidCents = paidDonations.reduce((acc, d) => acc + toCents(d.amount), 0n);
+    const paidCents = paidDonations.reduce((acc, d) => acc + toMoneyCents(d.amount), 0n);
 
     const expectedFundType =
       program.category.type === ProgramCategoryType.ZAKAT
@@ -197,10 +186,10 @@ export async function verifyFinancialInvariants(
           l.fundType === expectedFundType &&
           l.entryType === LedgerEntryType.ADJUSTMENT,
       )
-      .reduce((acc, l) => acc + toCents(l.amount), 0n);
+      .reduce((acc, l) => acc + toMoneyCents(l.amount), 0n);
 
     const expectedCollectedCents = paidCents + adjCents > 0n ? paidCents + adjCents : 0n;
-    const actualCollectedCents = toCents(program.collectedAmount);
+    const actualCollectedCents = toMoneyCents(program.collectedAmount);
     if (actualCollectedCents !== expectedCollectedCents) {
       inv1Violations.push(
         `Program ${program.slug} (${program.id}): collectedAmount=${actualCollectedCents} != expected=${expectedCollectedCents}`,
@@ -248,7 +237,7 @@ export async function verifyFinancialInvariants(
       inv2Violations.push(
         `Donasi PAID ${d.orderId} (${d.id}): jumlah ledger ${expectedEntryType}=${refs.length} (harus 1)`,
       );
-    } else if (toCents(refs[0]!.amount) !== toCents(d.amount)) {
+    } else if (toMoneyCents(refs[0]!.amount) !== toMoneyCents(d.amount)) {
       inv2Violations.push(
         `Donasi PAID ${d.orderId} (${d.id}): nominal ledger tidak sama dengan donasi`,
       );
@@ -275,7 +264,7 @@ export async function verifyFinancialInvariants(
           `Zakat PAID ${z.orderId} (${z.id}): ledger memiliki programId=${refs[0]!.programId}`,
         );
       }
-      if (toCents(refs[0]!.amount) !== toCents(z.amount)) {
+      if (toMoneyCents(refs[0]!.amount) !== toMoneyCents(z.amount)) {
         inv3Violations.push(
           `Zakat PAID ${z.orderId} (${z.id}): nominal ledger tidak sama dengan transaksi`,
         );
@@ -329,11 +318,11 @@ export async function verifyFinancialInvariants(
             l.entryType === LedgerEntryType.REFUND_OUT ||
             l.entryType === LedgerEntryType.ADJUSTMENT),
       )
-      .reduce((acc, l) => acc + toCents(l.amount), 0n);
+      .reduce((acc, l) => acc + toMoneyCents(l.amount), 0n);
 
     const paidWdCents = withdrawals
       .filter((w) => w.programId === program.id && w.status === WithdrawalStatus.PAID)
-      .reduce((acc, w) => acc + toCents(w.amount), 0n);
+      .reduce((acc, w) => acc + toMoneyCents(w.amount), 0n);
 
     const reservedWdCents = withdrawals
       .filter(
@@ -343,7 +332,7 @@ export async function verifyFinancialInvariants(
             w.status === WithdrawalStatus.APPROVED ||
             w.status === WithdrawalStatus.PAID),
       )
-      .reduce((acc, w) => acc + toCents(w.amount), 0n);
+      .reduce((acc, w) => acc + toMoneyCents(w.amount), 0n);
 
     if (paidWdCents > netInCents) {
       inv5Violations.push(
@@ -373,10 +362,10 @@ export async function verifyFinancialInvariants(
   for (const program of programs) {
     const paidWdCents = withdrawals
       .filter((w) => w.programId === program.id && w.status === WithdrawalStatus.PAID)
-      .reduce((acc, w) => acc + toCents(w.amount), 0n);
+      .reduce((acc, w) => acc + toMoneyCents(w.amount), 0n);
     const distCents = distributions
       .filter((d) => d.programId === program.id)
-      .reduce((acc, d) => acc + toCents(d.amount), 0n);
+      .reduce((acc, d) => acc + toMoneyCents(d.amount), 0n);
     if (distCents > paidWdCents) {
       inv6Violations.push(
         `Program ${program.slug}: penyaluran (${distCents}) > pencairan PAID (${paidWdCents})`,
@@ -386,9 +375,9 @@ export async function verifyFinancialInvariants(
   for (const report of reports) {
     const sumItems = report.items.reduce((acc, item) => {
       const dist = distributionMap.get(item.distributionId);
-      return acc + toCents(dist?.amount);
+      return acc + toMoneyCents(dist?.amount);
     }, 0n);
-    const reportTotal = toCents(report.totalDistributed);
+    const reportTotal = toMoneyCents(report.totalDistributed);
     if (sumItems !== reportTotal) {
       inv6Violations.push(
         `DistributionReport ${report.id}: totalDistributed=${reportTotal} != jumlah item=${sumItems}`,

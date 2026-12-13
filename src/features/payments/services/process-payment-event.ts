@@ -5,6 +5,7 @@ import {
   FundType,
   LedgerEntryType,
   PaymentProvider,
+  PrayerStatus,
   Prisma,
   ProgramCategoryType,
   WebhookEventResult,
@@ -12,6 +13,7 @@ import {
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { confirmDonationAttribution } from "@/features/fundraisers/services/attribute-donation";
+import { recalculateProgramCollectedAmount } from "@/features/ledger/services/recalculate-program-total";
 import { recordLedgerEntry } from "@/features/ledger/services/record-ledger-entry";
 import { prisma } from "@/lib/db/prisma";
 import {
@@ -392,13 +394,6 @@ const prismaRepo: PaymentEventRepository = {
             });
           }
         } else if (isRefund) {
-          await tx.program.update({
-            where: { id: input.programId },
-            data: {
-              collectedAmount: { decrement: input.amount },
-              donorCount: { decrement: 1 },
-            },
-          });
           await recordLedgerEntry(tx, {
             entryType: LedgerEntryType.REFUND_OUT,
             fundType,
@@ -407,6 +402,20 @@ const prismaRepo: PaymentEventRepository = {
             referenceType: "Donation",
             referenceId: input.entityId,
             description: `Refund ${isZakatProgram ? "zakat program" : "donasi"} ${input.orderId}`,
+          });
+          await recalculateProgramCollectedAmount(tx, input.programId);
+          await tx.fundraiserAttribution.deleteMany({
+            where: { donationId: input.entityId },
+          });
+          await tx.donationPrayer.updateMany({
+            where: {
+              donationId: input.entityId,
+              status: PrayerStatus.APPROVED,
+            },
+            data: {
+              status: PrayerStatus.REJECTED,
+              rejectionReason: "Donasi dikembalikan (refund).",
+            },
           });
         }
       } else if (input.entityType === "ZAKAT") {

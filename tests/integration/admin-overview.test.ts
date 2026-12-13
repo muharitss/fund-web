@@ -2,6 +2,7 @@ import { DonationStatus, ZakatType } from "@prisma/client";
 import { describe, expect, it } from "vitest";
 import {
   buildDailyDonationTrend,
+  buildDailyDonationTrendFromBuckets,
   getAdminOverview,
   type AdminOverviewRepository,
 } from "@/features/admin/services/get-overview";
@@ -115,5 +116,53 @@ describe("Admin overview aggregation & consistency", () => {
     expect(trend).toHaveLength(30);
     expect(trend[29]?.amount).toBe("250000");
     expect(trend[29]?.count).toBe(2);
+  });
+
+  it("supports DB-aggregated daily buckets and allows valid ADJUSTMENT entries in consistency check", async () => {
+    const now = new Date("2026-12-12T10:00:00.000Z");
+    const repo: AdminOverviewRepository = {
+      getDonationPaidSummary: async () => ({ totalAmount: "100000", count: 1 }),
+      getZakatPaidSummary: async () => ({ totalAmount: "0", count: 0 }),
+      getOperationalCounts: async () => ({
+        activePrograms: 1,
+        pendingPrograms: 0,
+        pendingOrganizers: 0,
+        pendingWithdrawals: 0,
+        pendingPrayers: 0,
+      }),
+      getDailyPaidDonationBuckets: async () => [
+        { dateKey: "2026-12-12", totalAmount: "100000.00", count: 1 },
+      ],
+      findPaidDonationsSince: async () => {
+        throw new Error("should not scan raw donations when buckets query exists");
+      },
+      findRecentDonations: async () => [],
+      findRecentZakat: async () => [],
+      findOldestPendingPrograms: async () => [],
+      findOldestPendingOrganizers: async () => [],
+      findOldestPendingWithdrawals: async () => [],
+      getProgramPaidComparisons: async () => [
+        {
+          programId: "p-adj",
+          title: "Program Dengan Adjustment",
+          collectedAmount: "110000",
+          paidDonationsSum: "100000",
+          adjustmentsSum: "10000",
+        },
+      ],
+    };
+
+    const result = await getAdminOverview({ repo, now });
+    expect(result.consistencyIssues).toEqual([]);
+    expect(result.dailyTrend).toHaveLength(30);
+    expect(result.dailyTrend[29]?.amount).toBe("100000");
+    expect(result.dailyTrend[29]?.count).toBe(1);
+
+    const directTrend = buildDailyDonationTrendFromBuckets(
+      [{ dateKey: "2026-12-12", totalAmount: "50000.50", count: 2 }],
+      now,
+      30,
+    );
+    expect(directTrend[29]?.amount).toBe("50000.50");
   });
 });

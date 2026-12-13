@@ -25,7 +25,7 @@ export interface ReviewWithdrawalRepository {
     programTitle: string;
     amount: string;
     ip?: string | null;
-  }): Promise<void>;
+  }): Promise<{ applied: boolean }>;
   rejectInTx(input: {
     withdrawalId: string;
     fromStatus: WithdrawalStatus;
@@ -35,7 +35,7 @@ export interface ReviewWithdrawalRepository {
     organizerUserId: string;
     programTitle: string;
     ip?: string | null;
-  }): Promise<void>;
+  }): Promise<{ applied: boolean }>;
 }
 
 const prismaRepo: ReviewWithdrawalRepository = {
@@ -61,8 +61,11 @@ const prismaRepo: ReviewWithdrawalRepository = {
   },
   approveInTx: (input) =>
     prisma.$transaction(async (tx) => {
-      await tx.withdrawal.update({
-        where: { id: input.withdrawalId },
+      const updated = await tx.withdrawal.updateMany({
+        where: {
+          id: input.withdrawalId,
+          status: WithdrawalStatus.PENDING,
+        },
         data: {
           status: WithdrawalStatus.APPROVED,
           reviewedById: input.actorId,
@@ -70,6 +73,9 @@ const prismaRepo: ReviewWithdrawalRepository = {
           rejectionReason: null,
         },
       });
+      if (updated.count !== 1) {
+        return { applied: false };
+      }
 
       await writeAuditLog(tx, {
         actorId: input.actorId,
@@ -88,11 +94,16 @@ const prismaRepo: ReviewWithdrawalRepository = {
         title: "Pengajuan Pencairan Disetujui",
         body: `Pengajuan pencairan Rp ${input.amount} untuk "${input.programTitle}" telah disetujui dan menunggu transfer oleh tim keuangan.`,
       });
+
+      return { applied: true };
     }),
   rejectInTx: (input) =>
     prisma.$transaction(async (tx) => {
-      await tx.withdrawal.update({
-        where: { id: input.withdrawalId },
+      const updated = await tx.withdrawal.updateMany({
+        where: {
+          id: input.withdrawalId,
+          status: WithdrawalStatus.PENDING,
+        },
         data: {
           status: WithdrawalStatus.REJECTED,
           rejectionReason: input.reason,
@@ -100,6 +111,9 @@ const prismaRepo: ReviewWithdrawalRepository = {
           reviewedAt: input.reviewedAt,
         },
       });
+      if (updated.count !== 1) {
+        return { applied: false };
+      }
 
       await writeAuditLog(tx, {
         actorId: input.actorId,
@@ -118,6 +132,8 @@ const prismaRepo: ReviewWithdrawalRepository = {
         title: "Pengajuan Pencairan Ditolak",
         body: `Pengajuan pencairan untuk "${input.programTitle}" ditolak: ${input.reason}`,
       });
+
+      return { applied: true };
     }),
 };
 
@@ -149,7 +165,7 @@ export async function approveWithdrawal(
     };
   }
 
-  await repo.approveInTx({
+  const result = await repo.approveInTx({
     withdrawalId: target.id,
     fromStatus: target.status,
     actorId: actor.id,
@@ -159,6 +175,14 @@ export async function approveWithdrawal(
     amount: target.amount,
     ip: options.ip,
   });
+
+  if (!result.applied) {
+    return {
+      ok: false,
+      statusCode: 409,
+      message: "Pengajuan pencairan sudah diproses oleh permintaan lain.",
+    };
+  }
 
   return { ok: true };
 }
@@ -200,7 +224,7 @@ export async function rejectWithdrawal(
     };
   }
 
-  await repo.rejectInTx({
+  const result = await repo.rejectInTx({
     withdrawalId: target.id,
     fromStatus: target.status,
     reason: parsed.data.reason,
@@ -210,6 +234,14 @@ export async function rejectWithdrawal(
     programTitle: target.programTitle,
     ip: options.ip,
   });
+
+  if (!result.applied) {
+    return {
+      ok: false,
+      statusCode: 409,
+      message: "Pengajuan pencairan sudah diproses oleh permintaan lain.",
+    };
+  }
 
   return { ok: true };
 }

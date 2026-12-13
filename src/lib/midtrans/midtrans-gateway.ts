@@ -9,6 +9,7 @@ import {
 
 const SNAP_ITEM_NAME_MAX_LENGTH = 50;
 const DEFAULT_SNAP_EXPIRY_HOURS = 24;
+const DEFAULT_MIDTRANS_TIMEOUT_MS = 10_000;
 
 function truncateItemName(name: string): string {
   const cleaned = name.trim();
@@ -21,10 +22,12 @@ export class MidtransGateway implements PaymentGateway {
   private readonly authHeader: string;
   private readonly snapBaseUrl: string;
   private readonly apiBaseUrl: string;
+  private readonly timeoutMs: number;
 
   constructor(
     private readonly serverKey: string,
     isProduction: boolean,
+    timeoutMs: number = DEFAULT_MIDTRANS_TIMEOUT_MS,
   ) {
     this.authHeader = `Basic ${Buffer.from(`${serverKey}:`).toString("base64")}`;
     this.snapBaseUrl = isProduction
@@ -33,38 +36,59 @@ export class MidtransGateway implements PaymentGateway {
     this.apiBaseUrl = isProduction
       ? "https://api.midtrans.com"
       : "https://api.sandbox.midtrans.com";
+    this.timeoutMs = timeoutMs;
+  }
+
+  private async fetchWithTimeout(
+    url: string,
+    init: RequestInit,
+  ): Promise<Response> {
+    try {
+      return await fetch(url, {
+        ...init,
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+    } catch {
+      throw new PaymentGatewayError(
+        "Gagal terhubung ke Midtrans atau waktu tunggu habis",
+        502,
+      );
+    }
   }
 
   async createSnapTransaction(
     params: SnapTransactionParams,
   ): Promise<SnapTransactionResult> {
-    const response = await fetch(`${this.snapBaseUrl}/snap/v1/transactions`, {
-      method: "POST",
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-        Authorization: this.authHeader,
-      },
-      body: JSON.stringify({
-        transaction_details: {
-          order_id: params.orderId,
-          gross_amount: params.grossAmount,
+    const response = await this.fetchWithTimeout(
+      `${this.snapBaseUrl}/snap/v1/transactions`,
+      {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          Authorization: this.authHeader,
         },
-        item_details: [
-          {
-            id: "donation",
-            price: params.grossAmount,
-            quantity: 1,
-            name: truncateItemName(params.itemName),
+        body: JSON.stringify({
+          transaction_details: {
+            order_id: params.orderId,
+            gross_amount: params.grossAmount,
           },
-        ],
-        customer_details: {
-          first_name: params.customer.firstName.slice(0, 100),
-          email: params.customer.email ?? undefined,
-          phone: params.customer.phone ?? undefined,
-        },
-      }),
-    });
+          item_details: [
+            {
+              id: "donation",
+              price: params.grossAmount,
+              quantity: 1,
+              name: truncateItemName(params.itemName),
+            },
+          ],
+          customer_details: {
+            first_name: params.customer.firstName.slice(0, 100),
+            email: params.customer.email ?? undefined,
+            phone: params.customer.phone ?? undefined,
+          },
+        }),
+      },
+    );
 
     const body = (await response.json().catch(() => null)) as {
       token?: string;
@@ -89,7 +113,7 @@ export class MidtransGateway implements PaymentGateway {
   }
 
   async getTransactionStatus(orderId: string): Promise<MidtransStatusResponse> {
-    const response = await fetch(
+    const response = await this.fetchWithTimeout(
       `${this.apiBaseUrl}/v2/${encodeURIComponent(orderId)}/status`,
       {
         method: "GET",
@@ -107,9 +131,13 @@ export class MidtransGateway implements PaymentGateway {
     > | null;
 
     if (!response.ok || !raw || typeof raw.transaction_status !== "string") {
+      const isNotFound =
+        response.status === 404 ||
+        raw?.status_code === "404" ||
+        raw?.status_code === 404;
       throw new PaymentGatewayError(
         "Gagal memeriksa status transaksi di Midtrans",
-        response.status === 404 ? 404 : 502,
+        isNotFound ? 404 : 502,
       );
     }
 

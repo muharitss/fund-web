@@ -215,4 +215,37 @@ describe("create, edit, submit organizer program & ZAKAT ledger separation", () 
     expect(FundType.ZAKAT).toBe("ZAKAT");
     expect(LedgerEntryType.ZAKAT_IN).toBe("ZAKAT_IN");
   });
+
+  it("allows verified ADMIN organizer to create draft program and blocks unverified ADMIN", async () => {
+    const makeRepo = (
+      verificationStatus: VerificationStatus,
+    ): CreateProgramRepository => ({
+      findVerifiedOrganizerByUserId: async () => ({
+        id: "org_admin_1",
+        userRole: Role.ADMIN,
+        verificationStatus,
+      }),
+      categoryExists: async () => true,
+      slugExists: async () => false,
+      createDraftProgram: async (input) => ({ id: "prog_admin", slug: input.slug }),
+    });
+
+    const unverifiedAdmin = await createOrganizerProgram(
+      "admin_1",
+      validBody,
+      null,
+      {},
+      { repo: makeRepo(VerificationStatus.SUBMITTED) },
+    );
+    expect(unverifiedAdmin).toMatchObject({ ok: false, statusCode: 403 });
+
+    const verifiedAdmin = await createOrganizerProgram(
+      "admin_1",
+      validBody,
+      null,
+      {},
+      { repo: makeRepo(VerificationStatus.APPROVED) },
+    );
+    expect(verifiedAdmin.ok).toBe(true);
+  });
 });

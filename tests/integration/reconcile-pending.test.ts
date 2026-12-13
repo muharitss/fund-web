@@ -1,6 +1,9 @@
 import { DonationStatus } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
 import { reconcilePendingTransactions } from "@/features/payments/jobs/reconcile-pending";
+import type { PaymentEventRepository } from "@/features/payments/services/process-payment-event";
+import { reconcileTransaction } from "@/features/payments/services/reconcile";
+import { PaymentGatewayError, type PaymentGateway } from "@/lib/midtrans";
 
 vi.mock("@/lib/db/prisma", () => ({
   prisma: {},
@@ -114,5 +117,114 @@ describe("scheduled pending payment reconciliation", () => {
         orderIds: ["DON-1", "ZAK-2"],
       },
     });
+  });
+
+  it("expires stale abandoned 404 orders (>24h or past expiresAt) while keeping fresh 404 orders PENDING", async () => {
+    const fixedNow = new Date("2026-12-14T12:00:00.000Z");
+    const orders = new Map<
+      string,
+      {
+        orderId: string;
+        status: DonationStatus;
+        amount: string;
+        createdAt: Date;
+        expiresAt: Date | null;
+      }
+    >([
+      [
+        "DON-STALE",
+        {
+          orderId: "DON-STALE",
+          status: DonationStatus.PENDING,
+          amount: "50000.00",
+          createdAt: new Date("2026-12-13T10:00:00.000Z"),
+          expiresAt: null,
+        },
+      ],
+      [
+        "DON-FRESH",
+        {
+          orderId: "DON-FRESH",
+          status: DonationStatus.PENDING,
+          amount: "50000.00",
+          createdAt: new Date("2026-12-14T11:30:00.000Z"),
+          expiresAt: new Date("2026-12-15T11:30:00.000Z"),
+        },
+      ],
+    ]);
+
+    const eventRepo: PaymentEventRepository = {
+      findEventByDedupeKey: async () => null,
+      recordWebhookEvent: async () => {},
+      findOrder: async (orderId) => {
+        const o = orders.get(orderId);
+        if (!o) return null;
+        return {
+          entityType: "DONATION",
+          entityId: orderId,
+          orderId: o.orderId,
+          programId: "prog_1",
+          amount: { toString: () => o.amount },
+          status: o.status,
+          paidAt: null,
+          payment: null,
+        };
+      },
+      recordAnomalyAudit: async () => {},
+      applyTransition: async (input) => {
+        const o = orders.get(input.orderId);
+        if (!o || o.status !== input.fromStatus) return { applied: false };
+        o.status = input.toStatus;
+        return { applied: true };
+      },
+    };
+
+    const gateway: PaymentGateway = {
+      mode: "midtrans",
+      createSnapTransaction: vi.fn(),
+      getTransactionStatus: vi.fn(async () => {
+        throw new PaymentGatewayError("Not found", 404);
+      }),
+      verifySignature: vi.fn(),
+    };
+
+    const summary = await reconcilePendingTransactions(
+      { olderThanMinutes: 15, limit: 20 },
+      {
+        now: () => fixedNow,
+        gateway,
+        eventRepo,
+        pendingRepo: {
+          findStalePendingOrderIds: async () => ["DON-STALE", "DON-FRESH"],
+        },
+        reconcileRepo: {
+          findOrderSummary: async (orderId) => {
+            const o = orders.get(orderId);
+            return o
+              ? {
+                  orderId: o.orderId,
+                  status: o.status,
+                  paidAt: null,
+                  paymentType: null,
+                  amount: o.amount,
+                  createdAt: o.createdAt,
+                  expiresAt: o.expiresAt,
+                }
+              : null;
+          },
+        },
+        reconcileFn: reconcileTransaction,
+      },
+    );
+
+    expect(summary).toEqual({
+      checked: 2,
+      updated: 1,
+      unchanged: 1,
+      errors: 0,
+      orderIds: ["DON-STALE", "DON-FRESH"],
+    });
+    expect(orders.get("DON-STALE")?.status).toBe(DonationStatus.EXPIRED);
+    expect(orders.get("DON-FRESH")?.status).toBe(DonationStatus.PENDING);
   });
 });

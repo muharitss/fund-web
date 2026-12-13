@@ -1,8 +1,8 @@
 "use server";
 
-import { Role, VerificationStatus } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
+import { isVerifiedOrganizerUser } from "@/features/organizers/services/organizer-profile";
 import { createOrganizerProgram } from "@/features/programs/services/create-program";
 import { createProgramUpdate } from "@/features/programs/services/create-update";
 import { deleteProgramUpdate } from "@/features/programs/services/delete-update";
@@ -35,8 +35,7 @@ async function resolveVerifiedOrganizer(userId: string) {
   });
   if (
     !user?.organizerProfile ||
-    user.role !== Role.ORGANIZER ||
-    user.organizerProfile.verificationStatus !== VerificationStatus.APPROVED
+    !isVerifiedOrganizerUser(user.role, user.organizerProfile.verificationStatus)
   ) {
     return null;
   }

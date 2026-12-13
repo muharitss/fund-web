@@ -7,6 +7,7 @@ import {
   type ActiveZakatConfig,
 } from "@/features/zakat/services/get-active-config";
 import { prisma } from "@/lib/db/prisma";
+import { toMoneyCents } from "@/lib/utils/money";
 import { generateZakatOrderId } from "@/lib/utils/order-id";
 import {
   checkZakatCreateRateLimit,
@@ -23,14 +24,18 @@ export interface CreatedZakatRef {
   calculatedAmount: number;
 }
 
+export interface ExistingZakatIdempotencyRef {
+  id: string;
+  orderId: string;
+  userId?: string | null;
+  zakatType?: ZakatType;
+  amount: { toString(): string };
+  calculationSnapshot: unknown;
+}
+
 export interface CreateZakatRepository {
   getActiveConfig(): Promise<ActiveZakatConfig | null>;
-  findByIdempotencyKey(key: string): Promise<{
-    id: string;
-    orderId: string;
-    amount: { toString(): string };
-    calculationSnapshot: unknown;
-  } | null>;
+  findByIdempotencyKey(key: string): Promise<ExistingZakatIdempotencyRef | null>;
   createPendingZakat(input: {
     orderId: string;
     idempotencyKey?: string;
@@ -70,6 +75,8 @@ const prismaRepo: CreateZakatRepository = {
       select: {
         id: true,
         orderId: true,
+        userId: true,
+        zakatType: true,
         amount: true,
         calculationSnapshot: true,
       },
@@ -130,11 +137,27 @@ export type CreateZakatResult =
     }
   | {
       ok: false;
-      statusCode: 400 | 422 | 429;
+      statusCode: 400 | 409 | 422 | 429;
       message: string;
       fieldErrors?: Record<string, string>;
       retryAfterSeconds?: number;
     };
+
+function matchesZakatIdempotency(
+  existing: ExistingZakatIdempotencyRef,
+  expected: { userId: string | null; zakatType: ZakatType; amount: number },
+): boolean {
+  if (existing.userId !== undefined && existing.userId !== expected.userId) {
+    return false;
+  }
+  if (
+    existing.zakatType !== undefined &&
+    existing.zakatType !== expected.zakatType
+  ) {
+    return false;
+  }
+  return toMoneyCents(existing.amount) === toMoneyCents(expected.amount);
+}
 
 export async function createZakatTransaction(
   rawInput: unknown,
@@ -185,23 +208,6 @@ export async function createZakatTransaction(
     validatedIdempotencyKey = keyResult.data;
   }
 
-  if (validatedIdempotencyKey) {
-    const existing = await repo.findByIdempotencyKey(validatedIdempotencyKey);
-    if (existing) {
-      return {
-        ok: true,
-        zakatTransactionId: existing.id,
-        orderId: existing.orderId,
-        amount: existing.amount.toString(),
-        calculatedAmount: extractCalculatedAmount(
-          existing.calculationSnapshot,
-          Math.round(Number(existing.amount.toString())),
-        ),
-        deduplicated: true,
-      };
-    }
-  }
-
   const config = await repo.getActiveConfig();
   if (!config) {
     return {
@@ -243,6 +249,36 @@ export async function createZakatTransaction(
         customAmount: "Nominal melebihi batas maksimal transaksi",
       },
     };
+  }
+
+  const expectedIdem = {
+    userId: context.sessionUserId ?? null,
+    zakatType: parsed.data.calculation.zakatType as ZakatType,
+    amount: finalAmount,
+  };
+
+  if (validatedIdempotencyKey) {
+    const existing = await repo.findByIdempotencyKey(validatedIdempotencyKey);
+    if (existing) {
+      if (!matchesZakatIdempotency(existing, expectedIdem)) {
+        return {
+          ok: false,
+          statusCode: 409,
+          message: "Idempotency-Key sudah digunakan untuk transaksi berbeda.",
+        };
+      }
+      return {
+        ok: true,
+        zakatTransactionId: existing.id,
+        orderId: existing.orderId,
+        amount: existing.amount.toString(),
+        calculatedAmount: extractCalculatedAmount(
+          existing.calculationSnapshot,
+          Math.round(Number(existing.amount.toString())),
+        ),
+        deduplicated: true,
+      };
+    }
   }
 
   const snapshot: Prisma.InputJsonValue = {
@@ -301,6 +337,13 @@ export async function createZakatTransaction(
           validatedIdempotencyKey,
         );
         if (existing) {
+          if (!matchesZakatIdempotency(existing, expectedIdem)) {
+            return {
+              ok: false,
+              statusCode: 409,
+              message: "Idempotency-Key sudah digunakan untuk transaksi berbeda.",
+            };
+          }
           return {
             ok: true,
             zakatTransactionId: existing.id,

@@ -99,23 +99,42 @@ describe("rate-limit & AI rate limit", () => {
     expect(globalBlocked.scope).toBe("global_daily");
   });
 
-  it("ignores raw x-forwarded-for in production unless TRUST_PROXY_HEADERS is enabled", () => {
+  it("ignores spoofable proxy headers in production unless TRUST_PROXY_HEADERS is enabled", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("TRUST_PROXY_HEADERS", "false");
 
     const spoofHeaders = new Headers({
+      "cf-connecting-ip": "203.0.113.5",
       "x-forwarded-for": "198.51.100.77",
       "x-real-ip": "198.51.100.77",
     });
     expect(extractClientIp(spoofHeaders)).toBe("unknown");
 
-    const trustedHeaders = new Headers({
+    const vercelHeaders = new Headers({
       "cf-connecting-ip": "203.0.113.5",
+      "x-vercel-forwarded-for": "198.51.100.10",
       "x-forwarded-for": "198.51.100.77",
     });
-    expect(extractClientIp(trustedHeaders)).toBe("203.0.113.5");
+    expect(extractClientIp(vercelHeaders)).toBe("198.51.100.10");
     expect(extractClientIp(spoofHeaders, { trustProxyHeaders: true })).toBe(
-      "198.51.100.77",
+      "203.0.113.5",
     );
+  });
+
+  it("prunes expired entries and bounds MemoryRateLimitStore capacity", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-13T00:00:00Z"));
+    const store = new MemoryRateLimitStore(3);
+
+    store.increment("a", 5_000, 5);
+    store.increment("b", 5_000, 5);
+    vi.advanceTimersByTime(6_000);
+    store.increment("c", 60_000, 5);
+    store.increment("d", 60_000, 5);
+    expect(store.size).toBe(2);
+
+    store.increment("e", 60_000, 5);
+    store.increment("f", 60_000, 5);
+    expect(store.size).toBeLessThanOrEqual(3);
   });
 });

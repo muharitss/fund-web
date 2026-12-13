@@ -6,6 +6,9 @@ import {
   WithdrawalStatus,
 } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { formatMoneyCents, toMoneyCents } from "@/lib/utils/money";
+
+export { formatMoneyCents, toMoneyCents };
 
 export interface BalanceQueryClient {
   financialLedger: {
@@ -20,29 +23,6 @@ export interface BalanceQueryClient {
       _sum: { amount: true };
     }) => Promise<{ _sum: { amount: { toString(): string } | null } }>;
   };
-}
-
-export function toMoneyCents(raw: string): bigint {
-  const trimmed = raw.trim();
-  if (!trimmed) return 0n;
-  const negative = trimmed.startsWith("-");
-  const unsigned = trimmed.replace(/^[+-]/, "");
-  const [intPart = "0", decPart = ""] = unsigned.split(".");
-  const normalizedDec = decPart.padEnd(2, "0").slice(0, 2);
-  const value = BigInt(`${intPart.replace(/\D/g, "") || "0"}${normalizedDec}`);
-  return negative ? -value : value;
-}
-
-export function formatMoneyCents(cents: bigint): string {
-  const negative = cents < 0n;
-  const abs = negative ? -cents : cents;
-  const intPart = abs / 100n;
-  const decPart = abs % 100n;
-  const str =
-    decPart === 0n
-      ? intPart.toString()
-      : `${intPart}.${decPart.toString().padStart(2, "0")}`;
-  return negative ? `-${str}` : str;
 }
 
 export interface ProgramAvailableBalance {

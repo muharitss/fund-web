@@ -1,8 +1,11 @@
 import "server-only";
 import {
   AuditActorType,
+  DonationStatus,
   FundType,
   LedgerEntryType,
+  PrayerStatus,
+  ProgramCategoryType,
   Role,
 } from "@prisma/client";
 import { z } from "zod";
@@ -12,10 +15,11 @@ import { recordLedgerEntry } from "@/features/ledger/services/record-ledger-entr
 import { recalculateProgramCollectedAmount } from "@/features/ledger/services/recalculate-program-total";
 import type { CurrentUser } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db/prisma";
+import { formatMoneyCents, toMoneyCents } from "@/lib/utils/money";
 
 export const ledgerAdjustmentSchema = z.object({
   entryType: z.enum([LedgerEntryType.ADJUSTMENT, LedgerEntryType.REFUND_OUT]),
-  fundType: z.enum([FundType.DONATION, FundType.ZAKAT]),
+  fundType: z.enum([FundType.DONATION, FundType.ZAKAT]).optional(),
   amount: z
     .string()
     .trim()
@@ -33,21 +37,19 @@ export const ledgerAdjustmentSchema = z.object({
 
 export type LedgerAdjustmentInput = z.infer<typeof ledgerAdjustmentSchema>;
 
-function toCents(raw: string): bigint {
-  const trimmed = raw.trim();
-  const negative = trimmed.startsWith("-");
-  const unsigned = trimmed.replace(/^[+-]/, "");
-  const [intPart = "0", decPart = ""] = unsigned.split(".");
-  const normalizedDec = decPart.padEnd(2, "0").slice(0, 2);
-  const value = BigInt(`${intPart}${normalizedDec}`);
-  return negative ? -value : value;
+export interface AdjustmentReferenceRecord {
+  id: string;
+  orderId: string;
+  programId: string | null;
+  programCategoryType?: ProgramCategoryType | null;
+  status?: DonationStatus;
 }
 
 export interface AdjustmentRepository {
   findReference(
     referenceType: "DONATION" | "ZAKAT",
     referenceId: string,
-  ): Promise<{ id: string; orderId: string; programId: string | null } | null>;
+  ): Promise<AdjustmentReferenceRecord | null>;
   executeAdjustmentInTx(input: {
     entryType: "ADJUSTMENT" | "REFUND_OUT";
     fundType: FundType;
@@ -66,34 +68,89 @@ export interface AdjustmentRepository {
   >;
 }
 
-function formatCents(cents: bigint): string {
-  const neg = cents < 0n;
-  const abs = neg ? -cents : cents;
-  const i = abs / 100n;
-  const d = abs % 100n;
-  const str = d === 0n ? i.toString() : `${i}.${d.toString().padStart(2, "0")}`;
-  return neg ? `-${str}` : str;
-}
-
 const prismaRepo: AdjustmentRepository = {
   async findReference(referenceType, referenceId) {
     if (referenceType === "DONATION") {
       const d = await prisma.donation.findUnique({
         where: { id: referenceId },
-        select: { id: true, orderId: true, programId: true },
+        select: {
+          id: true,
+          orderId: true,
+          programId: true,
+          status: true,
+          program: { select: { category: { select: { type: true } } } },
+        },
       });
-      return d ? { id: d.id, orderId: d.orderId, programId: d.programId } : null;
+      return d
+        ? {
+            id: d.id,
+            orderId: d.orderId,
+            programId: d.programId,
+            programCategoryType: d.program.category.type,
+            status: d.status,
+          }
+        : null;
     }
     const ztx = await prisma.zakatTransaction.findUnique({
       where: { id: referenceId },
-      select: { id: true, orderId: true },
+      select: { id: true, orderId: true, status: true },
     });
-    return ztx ? { id: ztx.id, orderId: ztx.orderId, programId: null } : null;
+    return ztx
+      ? {
+          id: ztx.id,
+          orderId: ztx.orderId,
+          programId: null,
+          programCategoryType: null,
+          status: ztx.status,
+        }
+      : null;
   },
   executeAdjustmentInTx: (input) =>
     prisma.$transaction(async (tx) => {
       if (input.programId) {
         await tx.$queryRaw`SELECT id FROM "programs" WHERE id = ${input.programId} FOR UPDATE`;
+      }
+
+      if (input.entryType === LedgerEntryType.REFUND_OUT) {
+        const updated =
+          input.referenceType === "DONATION"
+            ? await tx.donation.updateMany({
+                where: { id: input.referenceId, status: DonationStatus.PAID },
+                data: { status: DonationStatus.REFUNDED },
+              })
+            : await tx.zakatTransaction.updateMany({
+                where: { id: input.referenceId, status: DonationStatus.PAID },
+                data: { status: DonationStatus.REFUNDED },
+              });
+
+        if (updated.count !== 1) {
+          return {
+            ok: false as const,
+            statusCode: 409 as const,
+            message: "Pencatatan refund hanya dapat dilakukan untuk transaksi berstatus PAID.",
+          };
+        }
+
+        await tx.paymentTransaction.updateMany({
+          where: { orderId: input.orderId },
+          data: { status: DonationStatus.REFUNDED },
+        });
+
+        if (input.referenceType === "DONATION") {
+          await tx.fundraiserAttribution.deleteMany({
+            where: { donationId: input.referenceId },
+          });
+          await tx.donationPrayer.updateMany({
+            where: {
+              donationId: input.referenceId,
+              status: PrayerStatus.APPROVED,
+            },
+            data: {
+              status: PrayerStatus.REJECTED,
+              rejectionReason: "Donasi dikembalikan (refund).",
+            },
+          });
+        }
       }
 
       const currentAgg = await tx.financialLedger.aggregate({
@@ -103,8 +160,8 @@ const prismaRepo: AdjustmentRepository = {
         _sum: { amount: true },
       });
 
-      const currentCents = toCents(currentAgg._sum.amount?.toString() ?? "0");
-      const deltaCents = toCents(input.signedAmount);
+      const currentCents = toMoneyCents(currentAgg._sum.amount?.toString() ?? "0");
+      const deltaCents = toMoneyCents(input.signedAmount);
       const nextCents = currentCents + deltaCents;
 
       if (nextCents < 0n && !input.confirmNegativeBalance) {
@@ -127,7 +184,7 @@ const prismaRepo: AdjustmentRepository = {
       });
 
       let collectedAmount: string | undefined;
-      if (input.fundType === FundType.DONATION && input.programId) {
+      if (input.programId) {
         const recalc = await recalculateProgramCollectedAmount(tx, input.programId);
         collectedAmount = recalc.collectedAmount;
       }
@@ -141,12 +198,12 @@ const prismaRepo: AdjustmentRepository = {
             : AUDIT_ACTIONS.LEDGER_ADJUSTMENT_CREATED,
         entityType: input.referenceType === "DONATION" ? "Donation" : "ZakatTransaction",
         entityId: input.referenceId,
-        before: { balance: formatCents(currentCents) },
+        before: { balance: formatMoneyCents(currentCents) },
         after: {
           entryType: input.entryType,
           fundType: input.fundType,
           amount: input.signedAmount,
-          resultingBalance: formatCents(nextCents),
+          resultingBalance: formatMoneyCents(nextCents),
           reason: input.reason,
           confirmNegativeBalance: input.confirmNegativeBalance,
         },
@@ -155,7 +212,7 @@ const prismaRepo: AdjustmentRepository = {
 
       return {
         ok: true as const,
-        resultingBalance: formatCents(nextCents),
+        resultingBalance: formatMoneyCents(nextCents),
         collectedAmount,
       };
     }),
@@ -189,21 +246,37 @@ export async function createLedgerAdjustment(
   }
 
   const data = parsed.data;
-  if (
-    (data.referenceType === "DONATION" && data.fundType !== FundType.DONATION) ||
-    (data.referenceType === "ZAKAT" && data.fundType !== FundType.ZAKAT)
-  ) {
-    return {
-      ok: false,
-      statusCode: 400,
-      message: "Tipe dana harus sesuai dengan jenis transaksi referensi.",
-    };
-  }
-
   const repo = deps.repo ?? prismaRepo;
   const reference = await repo.findReference(data.referenceType, data.referenceId);
   if (!reference) {
     return { ok: false, statusCode: 404, message: "Transaksi referensi tidak ditemukan." };
+  }
+
+  const expectedFundType =
+    data.referenceType === "ZAKAT"
+      ? FundType.ZAKAT
+      : reference.programCategoryType === ProgramCategoryType.ZAKAT
+        ? FundType.ZAKAT
+        : FundType.DONATION;
+
+  if (data.fundType && data.fundType !== expectedFundType) {
+    return {
+      ok: false,
+      statusCode: 400,
+      message: "Tipe dana harus sesuai dengan jenis transaksi dan kategori program referensi.",
+    };
+  }
+
+  if (
+    data.entryType === LedgerEntryType.REFUND_OUT &&
+    reference.status !== undefined &&
+    reference.status !== DonationStatus.PAID
+  ) {
+    return {
+      ok: false,
+      statusCode: 409,
+      message: "Pencatatan refund hanya dapat dilakukan untuk transaksi berstatus PAID.",
+    };
   }
 
   const cleanedUnsigned = data.amount.replace(/^[+-]/, "");
@@ -216,7 +289,7 @@ export async function createLedgerAdjustment(
 
   return repo.executeAdjustmentInTx({
     entryType: data.entryType,
-    fundType: data.fundType,
+    fundType: expectedFundType,
     signedAmount,
     programId: reference.programId,
     referenceType: data.referenceType,

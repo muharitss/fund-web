@@ -25,6 +25,9 @@ export interface ReconcileOrderRecord {
   status: DonationStatus;
   paidAt: Date | null;
   paymentType: string | null;
+  amount?: string;
+  createdAt?: Date;
+  expiresAt?: Date | null;
 }
 
 export interface ReconcileRepository {
@@ -37,9 +40,12 @@ const prismaReconcileRepo: ReconcileRepository = {
       where: { orderId },
       select: {
         paymentType: true,
-        donation: { select: { orderId: true, status: true, paidAt: true } },
+        expiresAt: true,
+        donation: {
+          select: { orderId: true, status: true, paidAt: true, amount: true, createdAt: true },
+        },
         zakatTransaction: {
-          select: { orderId: true, status: true, paidAt: true },
+          select: { orderId: true, status: true, paidAt: true, amount: true, createdAt: true },
         },
       },
     });
@@ -49,6 +55,9 @@ const prismaReconcileRepo: ReconcileRepository = {
         status: payment.donation.status,
         paidAt: payment.donation.paidAt,
         paymentType: payment.paymentType,
+        amount: payment.donation.amount.toString(),
+        createdAt: payment.donation.createdAt,
+        expiresAt: payment.expiresAt,
       };
     }
     if (payment?.zakatTransaction) {
@@ -57,12 +66,15 @@ const prismaReconcileRepo: ReconcileRepository = {
         status: payment.zakatTransaction.status,
         paidAt: payment.zakatTransaction.paidAt,
         paymentType: payment.paymentType,
+        amount: payment.zakatTransaction.amount.toString(),
+        createdAt: payment.zakatTransaction.createdAt,
+        expiresAt: payment.expiresAt,
       };
     }
 
     const donation = await prisma.donation.findUnique({
       where: { orderId },
-      select: { orderId: true, status: true, paidAt: true },
+      select: { orderId: true, status: true, paidAt: true, amount: true, createdAt: true },
     });
     if (donation) {
       return {
@@ -70,12 +82,15 @@ const prismaReconcileRepo: ReconcileRepository = {
         status: donation.status,
         paidAt: donation.paidAt,
         paymentType: null,
+        amount: donation.amount.toString(),
+        createdAt: donation.createdAt,
+        expiresAt: null,
       };
     }
 
     const zakat = await prisma.zakatTransaction.findUnique({
       where: { orderId },
-      select: { orderId: true, status: true, paidAt: true },
+      select: { orderId: true, status: true, paidAt: true, amount: true, createdAt: true },
     });
     if (!zakat) return null;
     return {
@@ -83,6 +98,9 @@ const prismaReconcileRepo: ReconcileRepository = {
       status: zakat.status,
       paidAt: zakat.paidAt,
       paymentType: null,
+      amount: zakat.amount.toString(),
+      createdAt: zakat.createdAt,
+      expiresAt: null,
     };
   },
 };
@@ -92,6 +110,7 @@ export interface ReconcileDeps {
   eventRepo?: PaymentEventRepository;
   gateway?: PaymentGateway;
   now?: () => Date;
+  expireAbandonedAfterMs?: number;
 }
 
 export type ReconcileResult =
@@ -190,6 +209,45 @@ export async function reconcileTransaction(
   } catch (error) {
     if (error instanceof PaymentGatewayError) {
       if (error.statusCode === 404) {
+        const now = (deps.now ?? (() => new Date()))();
+        const isPastSnapExpiry = Boolean(
+          existing.expiresAt && existing.expiresAt <= now,
+        );
+        const isPastAbandonedAge = Boolean(
+          deps.expireAbandonedAfterMs &&
+            existing.createdAt &&
+            now.getTime() - existing.createdAt.getTime() >=
+              deps.expireAbandonedAfterMs,
+        );
+
+        if (
+          existing.status === DonationStatus.PENDING &&
+          existing.amount &&
+          (isPastSnapExpiry || isPastAbandonedAge)
+        ) {
+          const expired = await processPaymentEvent(
+            {
+              source: "RECONCILE",
+              orderId: existing.orderId,
+              transactionStatus: "expire",
+              statusCode: "404",
+              grossAmount: existing.amount,
+              currency: "IDR",
+              rawPayload: { reason: "abandoned_404_expired" },
+              ip,
+            },
+            { repo: deps.eventRepo, now: deps.now },
+          );
+          const latest = await repo.findOrderSummary(orderId);
+          return {
+            ok: true,
+            orderId: existing.orderId,
+            status: latest?.status ?? expired.status ?? DonationStatus.EXPIRED,
+            paymentType: latest?.paymentType ?? existing.paymentType,
+            paidAt: latest?.paidAt ?? existing.paidAt,
+          };
+        }
+
         return {
           ok: true,
           orderId: existing.orderId,

@@ -54,7 +54,7 @@ const buildServerEnvSchema = (rawNodeEnv?: string) =>
     CLOUDINARY_API_SECRET: optionalNonEmpty,
     AI_PROVIDER: z.preprocess(
       (value) => (typeof value === "string" && value.trim() === "" ? "none" : value),
-      z.enum(["none", "openai", "gemini", "anthropic"]).default("none"),
+      z.enum(["none", "gemini"]).default("none"),
     ),
     AI_API_KEY: optionalNonEmpty,
     AI_MODEL: optionalNonEmpty,
@@ -178,11 +178,4 @@ export function isCloudinaryConfigured(
       raw.CLOUDINARY_API_KEY?.trim() &&
       raw.CLOUDINARY_API_SECRET?.trim(),
   );
-}
-
-export function isAiConfigured(
-  raw: Record<string, string | undefined> = process.env,
-): boolean {
-  const provider = raw.AI_PROVIDER?.trim().toLowerCase();
-  return Boolean(provider && provider !== "none" && raw.AI_API_KEY?.trim());
 }

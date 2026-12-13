@@ -133,7 +133,10 @@ export async function getAdminWithdrawalDetail(withdrawalId: string) {
   const [balance, ledgerEntries, auditLogs] = await Promise.all([
     getProgramAvailableBalance(prisma, row.programId),
     prisma.financialLedger.findMany({
-      where: { referenceType: "WITHDRAWAL", referenceId: row.id },
+      where: {
+        referenceType: { in: ["WITHDRAWAL", "Withdrawal"] },
+        referenceId: row.id,
+      },
       orderBy: { createdAt: "desc" },
     }),
     prisma.auditLog.findMany({

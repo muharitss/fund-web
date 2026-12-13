@@ -269,11 +269,15 @@ export async function createSnapForOrder(
     };
   }
 
-  if (
-    target.payment?.snapToken &&
-    (!target.payment.expiresAt || target.payment.expiresAt > now)
-  ) {
-    return { ok: true, snapToken: target.payment.snapToken };
+  if (target.payment?.snapToken) {
+    if (!target.payment.expiresAt || target.payment.expiresAt > now) {
+      return { ok: true, snapToken: target.payment.snapToken };
+    }
+    return {
+      ok: false,
+      statusCode: 409,
+      message: "Sesi pembayaran telah kedaluwarsa. Silakan buat transaksi baru.",
+    };
   }
 
   let gateway: PaymentGateway;

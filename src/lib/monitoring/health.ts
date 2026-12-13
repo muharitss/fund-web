@@ -1,16 +1,9 @@
-import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { createLogger } from "@/lib/logger";
+import { constantTimeEquals } from "@/lib/security/timing";
 
 const healthLogger = createLogger("health/ready");
-
-function constantTimeEquals(a: string, b: string): boolean {
-  const bufA = Buffer.from(a);
-  const bufB = Buffer.from(b);
-  if (bufA.length !== bufB.length) return false;
-  return timingSafeEqual(bufA, bufB);
-}
 
 function extractHealthToken(request: Request): string {
   const auth = request.headers.get("authorization");

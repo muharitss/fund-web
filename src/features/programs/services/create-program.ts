@@ -8,6 +8,7 @@ import {
 import { PROGRAM_COVER_MAX_BYTES } from "@/config/program";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
+import { isVerifiedOrganizerUser } from "@/features/organizers/services/organizer-profile";
 import { CLOUDINARY_FOLDERS } from "@/lib/cloudinary/folders";
 import {
   isCloudinaryConfigured,
@@ -152,8 +153,7 @@ export async function createOrganizerProgram(
   const organizer = await repo.findVerifiedOrganizerByUserId(userId);
   if (
     !organizer ||
-    organizer.userRole !== Role.ORGANIZER ||
-    organizer.verificationStatus !== VerificationStatus.APPROVED
+    !isVerifiedOrganizerUser(organizer.userRole, organizer.verificationStatus)
   ) {
     return {
       ok: false,

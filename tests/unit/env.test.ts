@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  isAiConfigured,
   isCloudinaryConfigured,
   isMidtransConfigured,
   parseServerEnv,
@@ -60,15 +59,5 @@ describe("env validation", () => {
         CLOUDINARY_API_SECRET: "abc",
       }),
     ).toBe(true);
-
-    expect(isAiConfigured({ AI_PROVIDER: "none", AI_API_KEY: "key" })).toBe(
-      false,
-    );
-    expect(isAiConfigured({ AI_PROVIDER: "gemini", AI_API_KEY: "" })).toBe(
-      false,
-    );
-    expect(isAiConfigured({ AI_PROVIDER: "gemini", AI_API_KEY: "key" })).toBe(
-      true,
-    );
   });
 });

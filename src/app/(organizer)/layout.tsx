@@ -1,9 +1,9 @@
-import { Role, VerificationStatus } from "@prisma/client";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import { MobileHeader } from "@/components/shared/mobile-header";
 import { MobileShell } from "@/components/shared/mobile-shell";
+import { isVerifiedOrganizerUser } from "@/features/organizers/services/organizer-profile";
 import { requirePageUser } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db/prisma";
 
@@ -21,9 +21,10 @@ export default async function OrganizerLayout({
     },
   });
 
-  const isVerifiedOrganizer =
-    dbUser?.role === Role.ORGANIZER &&
-    dbUser.organizerProfile?.verificationStatus === VerificationStatus.APPROVED;
+  const isVerifiedOrganizer = isVerifiedOrganizerUser(
+    dbUser?.role,
+    dbUser?.organizerProfile?.verificationStatus,
+  );
 
   return (
     <MobileShell

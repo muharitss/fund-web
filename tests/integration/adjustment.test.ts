@@ -1,4 +1,10 @@
-import { FundType, LedgerEntryType, Role } from "@prisma/client";
+import {
+  DonationStatus,
+  FundType,
+  LedgerEntryType,
+  ProgramCategoryType,
+  Role,
+} from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
 import {
   createLedgerAdjustment,
@@ -11,7 +17,13 @@ const USER = { id: "user-1", role: Role.USER, name: "User", email: "u@test.com" 
 describe("Ledger adjustment & refund recording", () => {
   it("rejects non-admin and mismatched fund/reference types", async () => {
     const repo: AdjustmentRepository = {
-      findReference: vi.fn(),
+      findReference: async () => ({
+        id: "don-1",
+        orderId: "DON-1",
+        programId: "prog-1",
+        programCategoryType: ProgramCategoryType.SEDEKAH,
+        status: DonationStatus.PAID,
+      }),
       executeAdjustmentInTx: vi.fn(),
     };
 
@@ -46,6 +58,74 @@ describe("Ledger adjustment & refund recording", () => {
     expect(mismatch).toMatchObject({ ok: false, statusCode: 400 });
   });
 
+  it("derives ZAKAT fundType for ZAKAT-category programs and rejects REFUND_OUT on non-PAID transactions", async () => {
+    const executeAdjustmentInTx = vi.fn().mockResolvedValue({
+      ok: true,
+      resultingBalance: "100000",
+      collectedAmount: "100000",
+    });
+
+    const zakatProgramRepo: AdjustmentRepository = {
+      findReference: async () => ({
+        id: "don-zakat",
+        orderId: "DON-Z1",
+        programId: "prog-zakat",
+        programCategoryType: ProgramCategoryType.ZAKAT,
+        status: DonationStatus.PENDING,
+      }),
+      executeAdjustmentInTx,
+    };
+
+    const wrongFundForZakatProg = await createLedgerAdjustment(
+      ADMIN,
+      {
+        entryType: LedgerEntryType.ADJUSTMENT,
+        fundType: FundType.DONATION,
+        amount: "25000",
+        referenceType: "DONATION",
+        referenceId: "don-zakat",
+        reason: "Koreksi donasi program zakat.",
+      },
+      {},
+      { repo: zakatProgramRepo },
+    );
+    expect(wrongFundForZakatProg).toMatchObject({ ok: false, statusCode: 400 });
+
+    const unpaidRefund = await createLedgerAdjustment(
+      ADMIN,
+      {
+        entryType: LedgerEntryType.REFUND_OUT,
+        amount: "25000",
+        referenceType: "DONATION",
+        referenceId: "don-zakat",
+        reason: "Percobaan refund pada transaksi pending.",
+      },
+      {},
+      { repo: zakatProgramRepo },
+    );
+    expect(unpaidRefund).toMatchObject({ ok: false, statusCode: 409 });
+
+    const autoDerived = await createLedgerAdjustment(
+      ADMIN,
+      {
+        entryType: LedgerEntryType.ADJUSTMENT,
+        amount: "25000",
+        referenceType: "DONATION",
+        referenceId: "don-zakat",
+        reason: "Koreksi nominal program zakat yang sah.",
+      },
+      {},
+      { repo: zakatProgramRepo },
+    );
+    expect(autoDerived.ok).toBe(true);
+    expect(executeAdjustmentInTx).toHaveBeenCalledWith(
+      expect.objectContaining({
+        fundType: FundType.ZAKAT,
+        programId: "prog-zakat",
+      }),
+    );
+  });
+
   it("forces negative sign on REFUND_OUT and passes confirmNegativeBalance to tx", async () => {
     const executeAdjustmentInTx = vi.fn().mockResolvedValue({
       ok: true,
@@ -57,6 +137,8 @@ describe("Ledger adjustment & refund recording", () => {
         id: "don-1",
         orderId: "DON-1",
         programId: "prog-1",
+        programCategoryType: ProgramCategoryType.SEDEKAH,
+        status: DonationStatus.PAID,
       }),
       executeAdjustmentInTx,
     };

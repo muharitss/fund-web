@@ -52,7 +52,15 @@ function createInMemoryDonationRepo() {
     },
     async findByIdempotencyKey(key) {
       const hit = donations.find((d) => d.idempotencyKey === key);
-      return hit ? { id: hit.id, orderId: hit.orderId } : null;
+      return hit
+        ? {
+            id: hit.id,
+            orderId: hit.orderId,
+            userId: hit.userId,
+            programId: hit.programId,
+            amount: hit.amount,
+          }
+        : null;
     },
     async createPendingDonation(input) {
       const id = `don_${donations.length + 1}`;
@@ -127,6 +135,32 @@ describe("createDonation guest flow integration", () => {
       expect(duplicate.orderId).toBe(first.orderId);
     }
     expect(donations).toHaveLength(1);
+
+    const mismatchAmount = await createDonation(
+      {
+        programId: "prog_active",
+        amount: 75_000,
+        donorName: "Siti Aminah",
+        donorEmail: "siti@example.com",
+        isAnonymous: false,
+      },
+      { clientIp: "127.0.0.1", idempotencyKey: "key-12345678" },
+      { repo, rateLimitStore: store },
+    );
+    expect(mismatchAmount).toMatchObject({ ok: false, statusCode: 409 });
+
+    const mismatchUser = await createDonation(
+      {
+        programId: "prog_active",
+        amount: 50_000,
+        donorName: "Siti Aminah",
+        donorEmail: "siti@example.com",
+        isAnonymous: false,
+      },
+      { clientIp: "127.0.0.1", sessionUserId: "user_other", idempotencyKey: "key-12345678" },
+      { repo, rateLimitStore: store },
+    );
+    expect(mismatchUser).toMatchObject({ ok: false, statusCode: 409 });
   });
 
   it("rejects inactive or expired programs and client-supplied status fields", async () => {

@@ -129,7 +129,10 @@ export async function getAdminDonationDetail(id: string) {
       orderBy: { createdAt: "desc" },
     }),
     prisma.financialLedger.findMany({
-      where: { referenceType: "DONATION", referenceId: donation.id },
+      where: {
+        referenceType: { in: ["DONATION", "Donation"] },
+        referenceId: donation.id,
+      },
       orderBy: { createdAt: "desc" },
     }),
     prisma.auditLog.findMany({
@@ -233,7 +236,10 @@ export async function getAdminZakatDetail(id: string) {
       orderBy: { createdAt: "desc" },
     }),
     prisma.financialLedger.findMany({
-      where: { referenceType: "ZAKAT", referenceId: zakat.id },
+      where: {
+        referenceType: { in: ["ZAKAT", "ZakatTransaction"] },
+        referenceId: zakat.id,
+      },
       orderBy: { createdAt: "desc" },
     }),
     prisma.auditLog.findMany({

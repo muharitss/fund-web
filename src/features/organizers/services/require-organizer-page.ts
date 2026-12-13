@@ -3,6 +3,9 @@ import { Role, VerificationStatus } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { requirePageUser, type CurrentUser } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db/prisma";
+import { isVerifiedOrganizerUser } from "./organizer-profile";
+
+export { isVerifiedOrganizerUser };
 
 export interface VerifiedOrganizerContext {
   user: CurrentUser;
@@ -15,7 +18,7 @@ export interface VerifiedOrganizerContext {
 
 /**
  * Guard halaman dashboard/program organizer berbasis status DB terbaru.
- * Admin diarahkan ke `/admin/organizer` sesuai spesifikasi task-04.
+ * Admin tanpa profil organizer terverifikasi diarahkan ke `/admin/organizer` sesuai spesifikasi task-04.
  */
 export async function requireVerifiedOrganizerPage(
   callbackUrl: string,
@@ -43,7 +46,12 @@ export async function requireVerifiedOrganizerPage(
     redirect(`/masuk?callbackUrl=${encodeURIComponent(callbackUrl)}`);
   }
 
-  if (dbUser.role === Role.ADMIN) {
+  const verified = isVerifiedOrganizerUser(
+    dbUser.role,
+    dbUser.organizerProfile?.verificationStatus,
+  );
+
+  if (dbUser.role === Role.ADMIN && !verified) {
     redirect("/admin/organizer");
   }
 
@@ -51,10 +59,7 @@ export async function requireVerifiedOrganizerPage(
     redirect("/organizer/daftar");
   }
 
-  if (
-    dbUser.role !== Role.ORGANIZER ||
-    dbUser.organizerProfile.verificationStatus !== VerificationStatus.APPROVED
-  ) {
+  if (!verified) {
     redirect("/organizer/profil");
   }
 

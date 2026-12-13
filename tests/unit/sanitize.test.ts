@@ -48,4 +48,21 @@ describe("sanitizeHtml", () => {
     expect(clean).not.toContain("javascript:");
     expect(clean).toContain("<a>Bypass</a>");
   });
+
+  it("ignores out-of-range numeric entities without crashing and blocks protocol-relative URLs", () => {
+    const malformed =
+      '<a href="&#x110000;x">BadHex</a><a href="&#999999999;x">BadDec</a>' +
+      '<a href="//evil.test/phish">ProtoLink</a>' +
+      '<a href="&#47;/evil.test/phish">EntityProtoLink</a>' +
+      '<img src="//evil.test/pixel.png" alt="tracker" />' +
+      '<img src="/images/safe.png" alt="safe" />';
+    const clean = sanitizeHtml(malformed);
+
+    expect(clean).toContain("<a>BadHex</a>");
+    expect(clean).toContain("<a>BadDec</a>");
+    expect(clean).toContain("<a>ProtoLink</a>");
+    expect(clean).toContain("<a>EntityProtoLink</a>");
+    expect(clean).not.toContain("evil.test");
+    expect(clean).toContain('<img src="/images/safe.png" alt="safe">');
+  });
 });

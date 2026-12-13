@@ -95,4 +95,43 @@ describe("createSnapForDonation integration", () => {
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.statusCode).toBe(409);
   });
+
+  it("returns 409 when existing Snap token is expired without calling Midtrans again", async () => {
+    const createSnapMock = vi.fn();
+    const repo: CreateSnapRepository = {
+      async findDonation() {
+        return {
+          id: "don_exp",
+          orderId: "DON-20261212-EXP1234567",
+          amount: { toString: () => "50000.00" },
+          status: DonationStatus.PENDING,
+          donorName: "Rina",
+          donorEmail: "rina@example.com",
+          donorPhone: null,
+          program: { title: "Program" },
+          payment: {
+            id: "pay_exp",
+            snapToken: "old-expired-token",
+            expiresAt: new Date("2026-12-11T10:00:00Z"),
+          },
+        };
+      },
+      async savePaymentSnap() {},
+    };
+
+    const gateway: PaymentGateway = {
+      mode: "midtrans",
+      createSnapTransaction: createSnapMock,
+      getTransactionStatus: vi.fn(),
+      verifySignature: vi.fn(),
+    };
+
+    const res = await createSnapForDonation(
+      { donationId: "don_exp" },
+      { repo, gateway, now: () => new Date("2026-12-12T10:00:00Z") },
+    );
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.statusCode).toBe(409);
+    expect(createSnapMock).not.toHaveBeenCalled();
+  });
 });

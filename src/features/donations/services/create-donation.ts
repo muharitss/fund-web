@@ -2,6 +2,7 @@ import "server-only";
 import { DonationStatus, PrayerStatus, ProgramStatus } from "@prisma/client";
 import { canDonateToProgram } from "@/features/programs/utils/program-metrics";
 import { prisma } from "@/lib/db/prisma";
+import { toMoneyCents } from "@/lib/utils/money";
 import { generateDonationOrderId } from "@/lib/utils/order-id";
 import {
   checkDonationCreateRateLimit,
@@ -22,6 +23,9 @@ export interface DonationProgramRecord {
 export interface CreatedDonationRef {
   id: string;
   orderId: string;
+  userId?: string | null;
+  programId?: string;
+  amount?: { toString(): string } | number;
 }
 
 export interface CreateDonationRepository {
@@ -74,7 +78,7 @@ const prismaRepo: CreateDonationRepository = {
   findByIdempotencyKey: (key) =>
     prisma.donation.findUnique({
       where: { idempotencyKey: key },
-      select: { id: true, orderId: true },
+      select: { id: true, orderId: true, userId: true, programId: true, amount: true },
     }),
   createPendingDonation: (input) =>
     prisma.$transaction(async (tx) => {
@@ -148,11 +152,30 @@ export type CreateDonationResult =
   | { ok: true; donationId: string; orderId: string; deduplicated: boolean }
   | {
       ok: false;
-      statusCode: 400 | 422 | 429;
+      statusCode: 400 | 409 | 422 | 429;
       message: string;
       fieldErrors?: Record<string, string>;
       retryAfterSeconds?: number;
     };
+
+function matchesDonationIdempotency(
+  existing: CreatedDonationRef,
+  expected: { userId: string | null; programId: string; amount: number },
+): boolean {
+  if (existing.userId !== undefined && existing.userId !== expected.userId) {
+    return false;
+  }
+  if (existing.programId !== undefined && existing.programId !== expected.programId) {
+    return false;
+  }
+  if (
+    existing.amount !== undefined &&
+    toMoneyCents(existing.amount) !== toMoneyCents(expected.amount)
+  ) {
+    return false;
+  }
+  return true;
+}
 
 export async function createDonation(
   rawInput: unknown,
@@ -203,9 +226,22 @@ export async function createDonation(
     validatedIdempotencyKey = keyResult.data;
   }
 
+  const expectedIdem = {
+    userId: context.sessionUserId ?? null,
+    programId: parsed.data.programId,
+    amount: parsed.data.amount,
+  };
+
   if (validatedIdempotencyKey) {
     const existing = await repo.findByIdempotencyKey(validatedIdempotencyKey);
     if (existing) {
+      if (!matchesDonationIdempotency(existing, expectedIdem)) {
+        return {
+          ok: false,
+          statusCode: 409,
+          message: "Idempotency-Key sudah digunakan untuk transaksi berbeda.",
+        };
+      }
       return {
         ok: true,
         donationId: existing.id,
@@ -274,6 +310,13 @@ export async function createDonation(
           validatedIdempotencyKey,
         );
         if (existing) {
+          if (!matchesDonationIdempotency(existing, expectedIdem)) {
+            return {
+              ok: false,
+              statusCode: 409,
+              message: "Idempotency-Key sudah digunakan untuk transaksi berbeda.",
+            };
+          }
           return {
             ok: true,
             donationId: existing.id,

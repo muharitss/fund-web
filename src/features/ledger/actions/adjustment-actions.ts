@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import { FundType, LedgerEntryType } from "@prisma/client";
+import { LedgerEntryType } from "@prisma/client";
 import { createLedgerAdjustment } from "@/features/ledger/services/create-adjustment";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { extractClientIp } from "@/lib/utils/rate-limit";
@@ -24,8 +24,6 @@ export async function createLedgerAdjustmentAction(
     formData.get("entryType") === LedgerEntryType.REFUND_OUT
       ? LedgerEntryType.REFUND_OUT
       : LedgerEntryType.ADJUSTMENT;
-  const fundType =
-    referenceType === "ZAKAT" ? FundType.ZAKAT : FundType.DONATION;
   const amount = String(formData.get("amount") ?? "").trim();
   const reason = String(formData.get("reason") ?? "").trim();
   const confirmNegativeBalance =
@@ -36,7 +34,6 @@ export async function createLedgerAdjustmentAction(
     actor,
     {
       entryType,
-      fundType,
       amount,
       referenceType,
       referenceId,

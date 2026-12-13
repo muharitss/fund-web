@@ -1,9 +1,9 @@
 import "server-only";
-import { timingSafeEqual } from "node:crypto";
 import { DonationStatus } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { createLogger } from "@/lib/logger";
+import { constantTimeEquals } from "@/lib/security/timing";
 import {
   reconcileTransaction,
   type ReconcileDeps,
@@ -89,9 +89,14 @@ export async function reconcilePendingTransactions(
     orderIds,
   };
 
+  const abandonedExpiryDeps: ReconcileDeps = {
+    ...deps,
+    expireAbandonedAfterMs: deps.expireAbandonedAfterMs ?? 24 * 60 * 60 * 1000,
+  };
+
   for (const orderId of orderIds) {
     try {
-      const result = await runReconcile(orderId, "cron-reconcile", deps);
+      const result = await runReconcile(orderId, "cron-reconcile", abandonedExpiryDeps);
       if (!result.ok) {
         summary.errors += 1;
         jobLogger.warn("Rekonsiliasi order gagal", {
@@ -125,13 +130,6 @@ export async function reconcilePendingTransactions(
   });
 
   return summary;
-}
-
-function constantTimeEquals(a: string, b: string): boolean {
-  const bufA = Buffer.from(a);
-  const bufB = Buffer.from(b);
-  if (bufA.length !== bufB.length) return false;
-  return timingSafeEqual(bufA, bufB);
 }
 
 function extractBearerToken(request: Request): string {

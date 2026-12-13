@@ -1,18 +1,28 @@
 import "server-only";
 import {
   DonationStatus,
+  FundType,
+  LedgerEntryType,
   PrayerStatus,
+  ProgramCategoryType,
   ProgramStatus,
   VerificationStatus,
   WithdrawalStatus,
   ZakatType,
 } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { formatMoneyCents, toMoneyCents } from "@/lib/utils/money";
 
 export interface DailyTrendPoint {
   dateKey: string;
   label: string;
   amount: string;
+  count: number;
+}
+
+export interface DailyPaidDonationBucket {
+  dateKey: string;
+  totalAmount: string;
   count: number;
 }
 
@@ -41,6 +51,7 @@ export interface OverviewConsistencyIssue {
   title: string;
   collectedAmount: string;
   paidDonationsSum: string;
+  adjustmentsSum?: string;
 }
 
 export interface AdminOverviewData {
@@ -63,6 +74,9 @@ export interface AdminOverviewRepository {
   getDonationPaidSummary: () => Promise<{ totalAmount: string; count: number }>;
   getZakatPaidSummary: () => Promise<{ totalAmount: string; count: number }>;
   getOperationalCounts: () => Promise<AdminOverviewData["counts"]>;
+  getDailyPaidDonationBuckets?: (
+    since: Date,
+  ) => Promise<DailyPaidDonationBucket[]>;
   findPaidDonationsSince: (
     since: Date,
   ) => Promise<Array<{ amount: { toString(): string }; paidAt: Date | null; createdAt: Date }>>;
@@ -112,6 +126,7 @@ export interface AdminOverviewRepository {
       title: string;
       collectedAmount: string;
       paidDonationsSum: string;
+      adjustmentsSum?: string;
     }>
   >;
 }
@@ -133,12 +148,7 @@ function toJakartaDateKey(date: Date): string {
   return JAKARTA_DATE_FORMATTER.format(date);
 }
 
-/** Bangun deret 30 hari donasi PAID per hari kalender Asia/Jakarta tanpa pembulatan float. */
-export function buildDailyDonationTrend(
-  rows: Array<{ amount: { toString(): string }; paidAt: Date | null; createdAt: Date }>,
-  now: Date = new Date(),
-  days = 30,
-): DailyTrendPoint[] {
+function createEmptyTrendBuckets(now: Date, days: number) {
   const buckets = new Map<string, { cents: bigint; count: number; label: string }>();
 
   for (let offset = days - 1; offset >= 0; offset -= 1) {
@@ -151,41 +161,55 @@ export function buildDailyDonationTrend(
     });
   }
 
+  return buckets;
+}
+
+/** Bangun deret 30 hari donasi PAID dari hasil agregasi per hari kalender Asia/Jakarta. */
+export function buildDailyDonationTrendFromBuckets(
+  rows: DailyPaidDonationBucket[],
+  now: Date = new Date(),
+  days = 30,
+): DailyTrendPoint[] {
+  const buckets = createEmptyTrendBuckets(now, days);
+
+  for (const row of rows) {
+    const bucket = buckets.get(row.dateKey);
+    if (!bucket) continue;
+    bucket.cents += toMoneyCents(row.totalAmount);
+    bucket.count += row.count;
+  }
+
+  return Array.from(buckets.entries()).map(([dateKey, bucket]) => ({
+    dateKey,
+    label: bucket.label,
+    amount: formatMoneyCents(bucket.cents),
+    count: bucket.count,
+  }));
+}
+
+/** Bangun deret 30 hari donasi PAID per hari kalender Asia/Jakarta tanpa pembulatan float. */
+export function buildDailyDonationTrend(
+  rows: Array<{ amount: { toString(): string }; paidAt: Date | null; createdAt: Date }>,
+  now: Date = new Date(),
+  days = 30,
+): DailyTrendPoint[] {
+  const buckets = createEmptyTrendBuckets(now, days);
+
   for (const row of rows) {
     const refDate = row.paidAt ?? row.createdAt;
     const key = toJakartaDateKey(refDate);
     const bucket = buckets.get(key);
     if (!bucket) continue;
-    bucket.cents += toCents(row.amount.toString());
+    bucket.cents += toMoneyCents(row.amount.toString());
     bucket.count += 1;
   }
 
   return Array.from(buckets.entries()).map(([dateKey, bucket]) => ({
     dateKey,
     label: bucket.label,
-    amount: fromCents(bucket.cents),
+    amount: formatMoneyCents(bucket.cents),
     count: bucket.count,
   }));
-}
-
-function toCents(raw: string): bigint {
-  const trimmed = raw.trim();
-  if (!trimmed) return 0n;
-  const negative = trimmed.startsWith("-");
-  const unsigned = negative ? trimmed.slice(1) : trimmed;
-  const [intPart = "0", decPart = ""] = unsigned.split(".");
-  const normalizedDec = decPart.padEnd(2, "0").slice(0, 2);
-  const value = BigInt(`${intPart.replace(/\D/g, "") || "0"}${normalizedDec}`);
-  return negative ? -value : value;
-}
-
-function fromCents(cents: bigint): string {
-  const negative = cents < 0n;
-  const abs = negative ? -cents : cents;
-  const intPart = abs / 100n;
-  const decPart = abs % 100n;
-  const base = decPart === 0n ? intPart.toString() : `${intPart}.${decPart.toString().padStart(2, "0")}`;
-  return negative ? `-${base}` : base;
 }
 
 const defaultRepo: AdminOverviewRepository = {
@@ -239,6 +263,21 @@ const defaultRepo: AdminOverviewRepository = {
       pendingWithdrawals,
       pendingPrayers,
     };
+  },
+  async getDailyPaidDonationBuckets(since) {
+    const rows = await prisma.$queryRaw<
+      Array<{ dateKey: string; totalAmount: string; count: number }>
+    >`
+      SELECT
+        TO_CHAR((COALESCE(paid_at, created_at) AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD') AS "dateKey",
+        COALESCE(SUM(amount), 0)::text AS "totalAmount",
+        COUNT(*)::int AS "count"
+      FROM "donations"
+      WHERE status::text = 'PAID'
+        AND COALESCE(paid_at, created_at) >= ${since}
+      GROUP BY 1
+    `;
+    return rows;
   },
   findPaidDonationsSince: (since) =>
     prisma.donation.findMany({
@@ -305,13 +344,26 @@ const defaultRepo: AdminOverviewRepository = {
       },
     }),
   async getProgramPaidComparisons() {
-    const [programs, paidGrouped] = await Promise.all([
+    const [programs, paidGrouped, adjustmentGrouped] = await Promise.all([
       prisma.program.findMany({
-        select: { id: true, title: true, collectedAmount: true },
+        select: {
+          id: true,
+          title: true,
+          collectedAmount: true,
+          category: { select: { type: true } },
+        },
       }),
       prisma.donation.groupBy({
         by: ["programId"],
         where: { status: DonationStatus.PAID },
+        _sum: { amount: true },
+      }),
+      prisma.financialLedger.groupBy({
+        by: ["programId", "fundType"],
+        where: {
+          entryType: LedgerEntryType.ADJUSTMENT,
+          programId: { not: null },
+        },
         _sum: { amount: true },
       }),
     ]);
@@ -323,12 +375,28 @@ const defaultRepo: AdminOverviewRepository = {
       ]),
     );
 
-    return programs.map((program) => ({
-      programId: program.id,
-      title: program.title,
-      collectedAmount: program.collectedAmount.toString(),
-      paidDonationsSum: paidMap.get(program.id) ?? "0",
-    }));
+    const adjMap = new Map<string, string>();
+    for (const row of adjustmentGrouped) {
+      if (!row.programId) continue;
+      adjMap.set(
+        `${row.programId}:${row.fundType}`,
+        row._sum.amount?.toString() ?? "0",
+      );
+    }
+
+    return programs.map((program) => {
+      const expectedFundType =
+        program.category.type === ProgramCategoryType.ZAKAT
+          ? FundType.ZAKAT
+          : FundType.DONATION;
+      return {
+        programId: program.id,
+        title: program.title,
+        collectedAmount: program.collectedAmount.toString(),
+        paidDonationsSum: paidMap.get(program.id) ?? "0",
+        adjustmentsSum: adjMap.get(`${program.id}:${expectedFundType}`) ?? "0",
+      };
+    });
   },
 };
 
@@ -349,6 +417,7 @@ export async function getAdminOverview(
     donationsPaid,
     zakatPaid,
     counts,
+    dailyBuckets,
     paidRows,
     recentDonations,
     recentZakat,
@@ -360,7 +429,12 @@ export async function getAdminOverview(
     repo.getDonationPaidSummary(),
     repo.getZakatPaidSummary(),
     repo.getOperationalCounts(),
-    repo.findPaidDonationsSince(since),
+    repo.getDailyPaidDonationBuckets
+      ? repo.getDailyPaidDonationBuckets(since)
+      : Promise.resolve(null),
+    repo.getDailyPaidDonationBuckets
+      ? Promise.resolve([])
+      : repo.findPaidDonationsSince(since),
     repo.findRecentDonations(5),
     repo.findRecentZakat(5),
     repo.findOldestPendingPrograms(5),
@@ -423,15 +497,22 @@ export async function getAdminOverview(
     .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
     .slice(0, 5);
 
-  const consistencyIssues = comparisons.filter(
-    (item) => toCents(item.collectedAmount) !== toCents(item.paidDonationsSum),
-  );
+  const consistencyIssues = comparisons.filter((item) => {
+    const paidCents = toMoneyCents(item.paidDonationsSum);
+    const adjCents = toMoneyCents(item.adjustmentsSum ?? "0");
+    const expectedCents = paidCents + adjCents > 0n ? paidCents + adjCents : 0n;
+    return toMoneyCents(item.collectedAmount) !== expectedCents;
+  });
+
+  const dailyTrend = dailyBuckets
+    ? buildDailyDonationTrendFromBuckets(dailyBuckets, now, 30)
+    : buildDailyDonationTrend(paidRows, now, 30);
 
   return {
     donationsPaid,
     zakatPaid,
     counts,
-    dailyTrend: buildDailyDonationTrend(paidRows, now, 30),
+    dailyTrend,
     recentTransactions,
     oldestReviewQueue,
     consistencyIssues,

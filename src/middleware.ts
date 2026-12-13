@@ -20,13 +20,26 @@ function isAdminApiPath(pathname: string): boolean {
   return pathname === "/api/admin" || pathname.startsWith("/api/admin/");
 }
 
-export default auth((req) => {
+function isSharedWithdrawalProofGet(pathname: string, method: string): boolean {
+  return (
+    method.toUpperCase() === "GET" &&
+    /^\/api\/admin\/withdrawals\/[^/]+\/proof$/.test(pathname)
+  );
+}
+
+export interface MiddlewareRequestLike {
+  method: string;
+  nextUrl: { pathname: string; search: string; origin: string };
+  auth?: { user?: { id?: string; role?: string } } | null;
+}
+
+export function evaluateMiddleware(
+  req: MiddlewareRequestLike,
+  isProd: boolean = process.env.NODE_ENV === "production",
+): NextResponse {
   const { pathname, search } = req.nextUrl;
 
-  if (
-    process.env.NODE_ENV === "production" &&
-    (pathname === "/dev" || pathname.startsWith("/dev/"))
-  ) {
+  if (isProd && (pathname === "/dev" || pathname.startsWith("/dev/"))) {
     return new NextResponse("Not Found", { status: 404 });
   }
 
@@ -38,6 +51,9 @@ export default auth((req) => {
         { error: "Autentikasi diperlukan" },
         { status: 401 },
       );
+    }
+    if (isSharedWithdrawalProofGet(pathname, req.method)) {
+      return NextResponse.next();
     }
     if (user.role !== "ADMIN") {
       return NextResponse.json(
@@ -68,7 +84,9 @@ export default auth((req) => {
   }
 
   return NextResponse.next();
-});
+}
+
+export default auth((req) => evaluateMiddleware(req));
 
 export const config = {
   matcher: [
