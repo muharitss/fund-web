@@ -88,10 +88,10 @@ Centang setiap task setelah selesai sesuai Definition of Done.
 - [ ] phase-9/task-07 Seed AI knowledge
 - [ ] phase-9/task-08 Seed site settings
 - [ ] phase-9/task-09 Seed financial consistency
-- [ ] phase-9/task-10 Unit tests
-- [ ] phase-9/task-11 Integration tests
+- [x] phase-9/task-10 Unit tests
+- [x] phase-9/task-11 Integration tests
 - [ ] phase-9/task-12 E2E tests
-- [ ] phase-9/task-13 Security testing
+- [x] phase-9/task-13 Security testing
 
 ## Phase 10 — Deployment
 - [ ] phase-10/task-01 Environment docs

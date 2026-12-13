@@ -4,7 +4,7 @@
 - Phase: 9
 - Dependensi: phase-9/task-01
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [x] Sedang dikerjakan | [ ] Selesai
 
 ## Tujuan
 Seed kategori dan minimal 16 program demo yang bervariasi dan konsisten dengan aturan visibilitas publik.
@@ -32,23 +32,23 @@ Seed kategori dan minimal 16 program demo yang bervariasi dan konsisten dengan a
 - `tests/integration/seed-programs.test.ts`
 
 ## Acceptance Criteria
-- [ ] Minimal 16 program, 4 per kategori, semua status variasi terwakili.
-- [ ] Seed idempotent.
-- [ ] Program non-publik tidak tampil di halaman publik.
-- [ ] Tidak ada URL gambar palsu dan seed tidak bergantung pada Cloudinary.
-- [ ] Data ditandai demo.
-- [ ] Lint, typecheck, test lulus.
+- [x] Minimal 16 program, 4 per kategori, semua status variasi terwakili.
+- [x] Seed idempotent.
+- [x] Program non-publik tidak tampil di halaman publik.
+- [x] Tidak ada URL gambar palsu dan seed tidak bergantung pada Cloudinary.
+- [x] Data ditandai demo.
+- [x] Lint, typecheck, test lulus (eksekusi `db:seed` langsung menunggu PostgreSQL lokal).
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Program kategori `ZAKAT` mengikuti keputusan pemisahan dana zakat yang diangkat di phase-6/task-02; jika belum diputuskan, tandai di laporan.

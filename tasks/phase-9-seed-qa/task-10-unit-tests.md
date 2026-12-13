@@ -4,7 +4,7 @@
 - Phase: 9
 - Dependensi: phase-9/task-09
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Menutup celah cakupan unit test pada logika bisnis inti dan menetapkan ambang cakupan.
@@ -38,22 +38,22 @@ Aturan: test deterministik (tanpa jaringan, tanpa jam nyata; gunakan fake timers
 - `docs/testing.md`
 
 ## Acceptance Criteria
-- [ ] Semua modul di daftar memiliki test.
-- [ ] `npm run test` dan `npm run test:coverage` lulus.
-- [ ] Ambang cakupan terpasang.
-- [ ] Tidak ada test yang bergantung jaringan atau waktu nyata.
-- [ ] Lint, typecheck lulus.
+- [x] Semua modul di daftar memiliki test.
+- [x] `npm run test` dan `npm run test:coverage` lulus.
+- [x] Ambang cakupan terpasang.
+- [x] Tidak ada test yang bergantung jaringan atau waktu nyata.
+- [x] Lint, typecheck lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Laporkan angka cakupan hasil eksekusi sebenarnya.

@@ -1,6 +1,6 @@
 import { AIKnowledgeCategory } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
-import { handleAiChatRequest } from "@/app/api/ai/chat/route";
+import { handleAiChatRequest } from "@/features/ai-assistant/services/handle-chat-request";
 import { answerQuestion } from "@/features/ai-assistant/services/answer-question";
 import { checkAiChatRateLimit } from "@/features/ai-assistant/services/ai-rate-limit";
 import { AIProviderError, type AIProvider } from "@/lib/ai";

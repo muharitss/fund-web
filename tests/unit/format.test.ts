@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   formatDate,
   formatRelativeTime,
@@ -6,6 +6,14 @@ import {
 } from "@/lib/utils/format";
 
 describe("format utilities", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-06-15T12:00:00.000Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   it("formats numbers, strings, and Decimal-like objects to Rupiah", () => {
     expect(formatRupiah(1250000)).toBe("Rp 1.250.000");
     expect(formatRupiah("50000.00")).toBe("Rp 50.000");

@@ -4,7 +4,7 @@
 - Phase: 9
 - Dependensi: phase-9/task-11
 - Estimasi: L
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Meninjau dan menguji kontrol keamanan aplikasi, lalu memperbaiki temuan sebelum deployment.
@@ -45,22 +45,22 @@ Meninjau dan menguji kontrol keamanan aplikasi, lalu memperbaiki temuan sebelum 
 - `docs/security-review.md`
 
 ## Acceptance Criteria
-- [ ] Semua kategori di atas teruji atau ditinjau dan terdokumentasi.
-- [ ] Tidak ada temuan kritis/tinggi yang terbuka.
-- [ ] Tidak ada secret di repository maupun bundle client.
-- [ ] Header keamanan terpasang tanpa merusak Midtrans Snap dan Cloudinary.
-- [ ] Lint, typecheck, test lulus.
+- [x] Semua kategori di atas teruji atau ditinjau dan terdokumentasi.
+- [x] Tidak ada temuan kritis/tinggi yang terbuka.
+- [x] Tidak ada secret di repository maupun bundle client.
+- [x] Header keamanan terpasang tanpa merusak Midtrans Snap dan Cloudinary.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Aplikasi ini menangani uang dan data pribadi; sangat disarankan audit keamanan independen dan tinjauan kepatuhan hukum (termasuk perlindungan data pribadi dan ketentuan pengumpulan dana di Indonesia) oleh pihak berwenang sebelum beroperasi.

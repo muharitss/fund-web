@@ -4,7 +4,7 @@
 - Phase: 9
 - Dependensi: phase-9/task-03, phase-9/task-04, phase-9/task-06
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [x] Sedang dikerjakan | [ ] Selesai
 
 ## Tujuan
 Skrip verifikasi yang membuktikan seluruh data keuangan seed (dan data nyata) konsisten, dapat dijalankan kapan saja.
@@ -39,22 +39,22 @@ Invarian yang diperiksa:
 - `tests/integration/verify-finance.test.ts` (termasuk kasus pelanggaran yang disengaja pada data uji)
 
 ## Acceptance Criteria
-- [ ] Seluruh 10 invarian diperiksa dan lulus pada data seed.
-- [ ] Data yang sengaja dirusak terdeteksi (uji negatif).
-- [ ] Skrip tidak mengubah data.
-- [ ] Exit code mencerminkan hasil.
-- [ ] Lint, typecheck, test lulus.
+- [ ] Seluruh 10 invarian diperiksa dan lulus pada data seed (teruji via `tests/integration/verify-finance.test.ts`; eksekusi `npm run db:verify-finance` menunggu PostgreSQL lokal).
+- [x] Data yang sengaja dirusak terdeteksi (uji negatif).
+- [x] Skrip tidak mengubah data.
+- [x] Exit code mencerminkan hasil.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Skrip ini juga dipakai sebagai pemeriksaan berkala di production (phase-10/task-06).

@@ -4,7 +4,7 @@
 - Phase: 9
 - Dependensi: phase-9/task-11
 - Estimasi: L
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [x] Sedang dikerjakan | [ ] Selesai
 
 ## Tujuan
 Uji end-to-end di browser untuk alur pengguna utama, termasuk pemeriksaan responsif.
@@ -39,22 +39,22 @@ Uji end-to-end di browser untuk alur pengguna utama, termasuk pemeriksaan respon
 - `package.json` (script `test:e2e`)
 
 ## Acceptance Criteria
-- [ ] Delapan skenario berjalan dan lulus.
-- [ ] Tidak ada overflow horizontal pada lebar yang diuji.
-- [ ] Tidak ada panggilan ke layanan pembayaran/AI nyata.
-- [ ] Temuan aksesibilitas serius tercatat atau diperbaiki.
-- [ ] Lint, typecheck lulus.
+- [ ] Delapan skenario berjalan dan lulus (spec `tests/e2e/*.spec.ts` tersedia; belum dijalankan karena browser Playwright & PostgreSQL lokal tidak terpasang/aktif di lingkungan agent).
+- [ ] Tidak ada overflow horizontal pada lebar yang diuji (cek di `tests/e2e/navigation-layout-a11y.spec.ts`, menunggu run browser).
+- [x] Tidak ada panggilan ke layanan pembayaran/AI nyata.
+- [ ] Temuan aksesibilitas serius tercatat atau diperbaiki (cek `@axe-core/playwright` terpasang di spec, menunggu run browser).
+- [x] Lint, typecheck lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
 - [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Jika browser Playwright tidak dapat dipasang di lingkungan agent, laporkan; jangan klaim lulus.

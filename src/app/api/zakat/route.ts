@@ -1,9 +1,17 @@
 import { NextResponse } from "next/server";
 import { createZakatTransaction } from "@/features/zakat/services/create-zakat-transaction";
 import { getCurrentUser } from "@/lib/auth/guards";
+import { isAllowedRequestOrigin } from "@/lib/security/origin";
 import { extractClientIp } from "@/lib/utils/rate-limit";
 
 export async function POST(request: Request) {
+  if (!isAllowedRequestOrigin(request)) {
+    return NextResponse.json(
+      { error: "Origin permintaan tidak diizinkan." },
+      { status: 403 },
+    );
+  }
+
   let body: unknown;
   try {
     body = await request.json();

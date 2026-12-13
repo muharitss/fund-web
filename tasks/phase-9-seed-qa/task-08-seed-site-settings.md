@@ -4,7 +4,7 @@
 - Phase: 9
 - Dependensi: phase-2/task-06
 - Estimasi: S
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [x] Sedang dikerjakan | [ ] Selesai
 
 ## Tujuan
 Seed pengaturan lembaga demo yang jelas fiktif untuk footer, drawer, dan halaman Tentang.
@@ -30,21 +30,21 @@ Seed pengaturan lembaga demo yang jelas fiktif untuk footer, drawer, dan halaman
 - `tests/integration/seed-site-settings.test.ts`
 
 ## Acceptance Criteria
-- [ ] Semua kunci terisi atau sengaja kosong agar tombol tidak tampil.
-- [ ] Legalitas berlabel placeholder/demo.
-- [ ] Tidak ada data kontak atau legalitas yang tampak nyata.
-- [ ] Lint, typecheck, test lulus.
+- [x] Semua kunci terisi atau sengaja kosong agar tombol tidak tampil.
+- [x] Legalitas berlabel placeholder/demo.
+- [x] Tidak ada data kontak atau legalitas yang tampak nyata.
+- [x] Lint, typecheck, test lulus (eksekusi DB langsung menunggu PostgreSQL lokal).
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Tidak ada.

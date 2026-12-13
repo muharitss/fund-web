@@ -4,7 +4,7 @@
 - Phase: 9
 - Dependensi: phase-9/task-03, phase-7/task-05, phase-7/task-06
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [x] Sedang dikerjakan | [ ] Selesai
 
 ## Tujuan
 Seed aplikasi fundraiser, pencairan, penyaluran, dan minimal 5 laporan penyaluran yang konsisten dengan ledger.
@@ -30,22 +30,22 @@ Seed aplikasi fundraiser, pencairan, penyaluran, dan minimal 5 laporan penyalura
 - `tests/integration/seed-finance-flow.test.ts` (batas saldo, batas penyaluran, atribusi)
 
 ## Acceptance Criteria
-- [ ] Minimal 5 laporan penyaluran, 4 status pencairan terwakili.
-- [ ] Pencairan tidak melebihi saldo tersedia; penyaluran tidak melebihi pencairan `PAID`.
-- [ ] Atribusi tidak melebihi donasi `PAID`.
-- [ ] Semua data berlabel demo, rekening fiktif.
-- [ ] Lint, typecheck, test lulus.
+- [x] Minimal 5 laporan penyaluran, 4 status pencairan terwakili.
+- [x] Pencairan tidak melebihi saldo tersedia; penyaluran tidak melebihi pencairan `PAID`.
+- [x] Atribusi tidak melebihi donasi `PAID`.
+- [x] Semua data berlabel demo, rekening fiktif.
+- [x] Lint, typecheck, test lulus (eksekusi DB langsung menunggu PostgreSQL lokal).
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Urutan seed penting: donasi → pencairan → penyaluran → laporan.

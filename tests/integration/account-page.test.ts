@@ -1,6 +1,7 @@
 import { Role } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
 import {
+  DEFAULT_FEATURE_AVAILABILITY,
   getAccountDashboardData,
   getRoleShortcuts,
   type AccountDashboardDeps,
@@ -29,6 +30,7 @@ function makeDeps(overrides: Partial<AccountDashboardDeps> = {}): AccountDashboa
     getRecentActivity: vi.fn(async () => []),
     getRecommendations: vi.fn(async () => []),
     getWhatsappNumber: vi.fn(async () => "081234567890"),
+    availability: DEFAULT_FEATURE_AVAILABILITY,
     ...overrides,
   };
 }

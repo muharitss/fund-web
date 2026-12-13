@@ -1,5 +1,6 @@
-import { AuditActorType, Role } from "@prisma/client";
 import { NextResponse } from "next/server";
+import { AuditActorType, Role } from "@prisma/client";
+import { isAllowedRequestOrigin } from "@/lib/security/origin";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { reconcileTransaction } from "@/features/payments/services/reconcile";
@@ -13,6 +14,13 @@ import {
 import { reconcileRequestSchema } from "@/lib/validations/donation";
 
 export async function POST(request: Request) {
+  if (!isAllowedRequestOrigin(request)) {
+    return NextResponse.json(
+      { error: "Origin permintaan tidak diizinkan." },
+      { status: 403 },
+    );
+  }
+
   let adminId: string;
   try {
     const admin = await requireRole(Role.ADMIN);

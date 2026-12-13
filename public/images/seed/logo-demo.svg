@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <rect width="120" height="120" rx="24" fill="#059669" />
+  <path d="M60 28C43.431 28 30 41.431 30 58c0 17.5 19.5 32.5 27.6 37.8a4.4 4.4 0 0 0 4.8 0C70.5 90.5 90 75.5 90 58c0-16.569-13.431-30-30-30Z" fill="#ECFDF5" />
+  <circle cx="60" cy="57" r="10" fill="#059669" />
+  <text x="60" y="110" text-anchor="middle" fill="#D1FAE5" font-family="sans-serif" font-size="11" font-weight="700">DEMO</text>
+</svg>

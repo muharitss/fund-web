@@ -4,7 +4,7 @@
 - Phase: 9
 - Dependensi: phase-1/task-06, phase-6/task-05
 - Estimasi: S
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [x] Sedang dikerjakan | [ ] Selesai
 
 ## Tujuan
 Menyediakan akun demo (admin, donatur, organizer, fundraiser) secara idempotent dan aman.
@@ -31,22 +31,22 @@ Menyediakan akun demo (admin, donatur, organizer, fundraiser) secara idempotent 
 - `tests/integration/seed-users.test.ts` (idempotensi, hash)
 
 ## Acceptance Criteria
-- [ ] `npm run db:seed` membuat jumlah user sesuai.
-- [ ] Menjalankan dua kali tidak menggandakan data.
-- [ ] Password tersimpan sebagai hash.
-- [ ] Seed menolak production tanpa flag.
-- [ ] Lint, typecheck, test lulus.
+- [ ] `npm run db:seed` membuat jumlah user sesuai (kode & unit/integration mock siap; menunggu PostgreSQL lokal untuk eksekusi `db:seed`).
+- [x] Menjalankan dua kali tidak menggandakan data (teruji via `tests/integration/seed-users.test.ts`).
+- [x] Password tersimpan sebagai hash.
+- [x] Seed menolak production tanpa flag.
+- [x] Lint, typecheck, test lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Seed lama `prisma/seed.dev-minimal.ts` digantikan; hapus hanya setelah seed baru memenuhi cakupannya dan catat di laporan.

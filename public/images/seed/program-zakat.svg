@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <rect width="800" height="450" fill="#ECFDF5" />
+  <rect x="40" y="40" width="720" height="370" rx="20" fill="#A7F3D0" />
+  <circle cx="400" cy="185" r="64" fill="#065F46" />
+  <path d="M370 185h60M400 155v60" stroke="#ECFDF5" stroke-width="10" stroke-linecap="round" />
+  <text x="400" y="305" text-anchor="middle" fill="#064E3B" font-family="sans-serif" font-size="24" font-weight="700">[DEMO] Program Zakat</text>
+  <text x="400" y="338" text-anchor="middle" fill="#047857" font-family="sans-serif" font-size="16">Ilustrasi Seed Lokal</text>
+</svg>

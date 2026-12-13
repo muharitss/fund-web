@@ -4,7 +4,7 @@
 - Phase: 9
 - Dependensi: phase-9/task-02
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [x] Sedang dikerjakan | [ ] Selesai
 
 ## Tujuan
 Seed minimal 8 artikel (5 kategori) dan minimal 12 update program.
@@ -32,22 +32,22 @@ Seed minimal 8 artikel (5 kategori) dan minimal 12 update program.
 - `tests/integration/seed-articles.test.ts` (draft/terjadwal tidak tampil publik)
 
 ## Acceptance Criteria
-- [ ] Minimal 8 artikel di 5 kategori dan 12 update.
-- [ ] Draft dan terjadwal tidak tampil publik.
-- [ ] Update hanya pada program publik dengan tanggal valid.
-- [ ] Tidak ada klaim keagamaan tanpa sumber.
-- [ ] Lint, typecheck, test lulus.
+- [x] Minimal 8 artikel di 5 kategori dan 12 update.
+- [x] Draft dan terjadwal tidak tampil publik.
+- [x] Update hanya pada program publik dengan tanggal valid.
+- [x] Tidak ada klaim keagamaan tanpa sumber.
+- [x] Lint, typecheck, test lulus (eksekusi DB langsung menunggu PostgreSQL lokal).
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Konten demo wajib diganti lembaga sebelum production.

@@ -4,7 +4,7 @@
 - Phase: 9
 - Dependensi: phase-9/task-01, phase-4/task-04
 - Estimasi: S
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [x] Sedang dikerjakan | [ ] Selesai
 
 ## Tujuan
 Seed konfigurasi zakat contoh dan minimal 12 transaksi zakat demo yang terpisah dari donasi.
@@ -28,22 +28,22 @@ Seed konfigurasi zakat contoh dan minimal 12 transaksi zakat demo yang terpisah 
 - `tests/integration/seed-zakat.test.ts` (nominal sama dengan hasil kalkulator, zakat tidak masuk total program)
 
 ## Acceptance Criteria
-- [ ] Minimal 12 transaksi dengan 3 jenis dan beberapa status.
-- [ ] Nominal konsisten dengan snapshot dan kalkulator.
-- [ ] Zakat terpisah dari donasi di ledger dan agregasi.
-- [ ] Konfigurasi ditandai jelas sebagai contoh.
-- [ ] Lint, typecheck, test lulus.
+- [x] Minimal 12 transaksi dengan 3 jenis dan beberapa status.
+- [x] Nominal konsisten dengan snapshot dan kalkulator.
+- [x] Zakat terpisah dari donasi di ledger dan agregasi.
+- [x] Konfigurasi ditandai jelas sebagai contoh.
+- [x] Lint, typecheck, test lulus (eksekusi DB langsung menunggu PostgreSQL lokal).
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Tidak ada.

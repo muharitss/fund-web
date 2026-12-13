@@ -1,6 +1,6 @@
 import { Role } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
-import { handleAiChatRequest } from "@/app/api/ai/chat/route";
+import { handleAiChatRequest } from "@/features/ai-assistant/services/handle-chat-request";
 import { checkAiChatRateLimit } from "@/features/ai-assistant/services/ai-rate-limit";
 import { MemoryRateLimitStore } from "@/lib/utils/rate-limit";
 

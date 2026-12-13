@@ -30,7 +30,22 @@ DATABASE_URL="postgresql://postgres:postgres@localhost:5432/fund_zakat?schema=pu
 - `docker compose up -d` — Menjalankan container PostgreSQL lokal (`fund-zakat-pg`).
 - `npm run db:migrate` — Membuat dan menerapkan migrasi schema (`prisma migrate dev`).
 - `npm run db:deploy` — Menerapkan migrasi di environment non-interaktif (`prisma migrate deploy`).
-- `npm run db:seed` — Menjalankan `prisma/seed.ts`. Seed **otomatis menolak berjalan** pada `NODE_ENV=production` kecuali `ALLOW_PROD_SEED=true`.
+- `npm run db:seed` — Menjalankan `prisma/seed.ts` (seed modular `prisma/seed/*`). Seed **otomatis menolak berjalan** pada `NODE_ENV=production` kecuali `ALLOW_PROD_SEED=true`.
+- `npm run db:verify-finance` — Menjalankan pemeriksaan baca-saja atas 10 invarian konsistensi keuangan (`scripts/verify-finance.ts`).
+
+### Akun Demo Seed (`@demo.fundzakat.test`)
+> **Peringatan keamanan**: Password demo diatur lewat environment variable `SEED_DEMO_PASSWORD` (default dev: `DemoFundZakat2026!`). **Jangan pernah** memakai password demo atau menjalankan akun demo ini di environment production.
+
+| Email | Role | Status Profil / Kegunaan |
+|---|---|---|
+| `admin@demo.fundzakat.test` | `ADMIN` | Pengelola penuh dashboard `/admin`, verifikasi, moderasi, keuangan |
+| `donatur1@demo.fundzakat.test` .. `donatur3@demo.fundzakat.test` | `USER` | Donatur & muzakki demo (punya riwayat donasi & zakat) |
+| `donatur4@demo.fundzakat.test` | `USER` | Donatur dengan pengajuan fundraiser berstatus `PENDING` |
+| `donatur5@demo.fundzakat.test` | `USER` | Donatur dengan pengajuan fundraiser berstatus `REJECTED` |
+| `organizer1@demo.fundzakat.test` | `ORGANIZER` | `OrganizerProfile` terverifikasi (`APPROVED`) |
+| `organizer2@demo.fundzakat.test` | `ORGANIZER` | `OrganizerProfile` terverifikasi (`APPROVED`) |
+| `organizer3@demo.fundzakat.test` | `ORGANIZER` | `OrganizerProfile` berstatus `SUBMITTED` (untuk uji review admin) |
+| `fundraiser1@demo.fundzakat.test` .. `fundraiser3@demo.fundzakat.test` | `FUNDRAISER` | Fundraiser disetujui (`DEMOFR01` .. `DEMOFR03`) |
 - `npm run db:studio` — Membuka Prisma Studio.
 - `npm run db:reset` — Menghapus & mengulang database (`prisma migrate reset`) — **DEV ONLY, dilarang di production**.
 
