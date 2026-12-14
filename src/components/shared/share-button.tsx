@@ -63,7 +63,6 @@ export function ShareButton({
       aria-label={`Bagikan ${title}`}
     >
       <Share2 className="h-4 w-4" aria-hidden="true" />
-      <span>Bagikan</span>
     </Button>
   );
 }

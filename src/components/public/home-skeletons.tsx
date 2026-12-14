@@ -16,17 +16,17 @@ export function HeroCarouselSkeleton() {
 
 export function ProgramListSkeleton({ count = 3 }: { count?: number }) {
   return (
-    <div className="space-y-3">
+    <div className="divide-y divide-border-subtle">
       {Array.from({ length: count }).map((_, index) => (
-        <Card key={index} className="flex gap-3 p-3">
-          <Skeleton className="h-24 w-28 shrink-0 rounded-lg" />
+        <div key={index} className="flex gap-3 bg-transparent py-3">
+          <Skeleton className="aspect-[16/9] w-40 shrink-0 self-start rounded-lg" />
           <div className="flex-1 space-y-2">
             <Skeleton className="h-4 w-16" />
             <Skeleton className="h-4 w-full" />
             <Skeleton className="h-2 w-full" />
             <Skeleton className="h-3 w-2/3" />
           </div>
-        </Card>
+        </div>
       ))}
     </div>
   );

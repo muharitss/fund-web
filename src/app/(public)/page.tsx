@@ -39,7 +39,7 @@ async function DonationProgramSection() {
     );
   }
   return (
-    <div className="space-y-3">
+    <div className="divide-y divide-border-subtle">
       {programs.map((program) => (
         <ProgramCard key={program.id} program={program} />
       ))}

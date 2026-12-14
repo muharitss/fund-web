@@ -50,7 +50,7 @@ async function ProgramResults({
       <p className="text-xs text-ink-500">
         Menampilkan {result.items.length} dari {result.total} program
       </p>
-      <div className="space-y-3">
+      <div className="divide-y divide-border-subtle">
         {result.items.map((program) => (
           <ProgramCard key={program.id} program={program} />
         ))}
