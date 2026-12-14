@@ -21,9 +21,12 @@ export function PrayerList({ prayers }: PrayerListProps) {
   }
 
   return (
-    <div className="space-y-2.5">
+    <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {prayers.map((prayer) => (
-        <Card key={prayer.id} className="space-y-2 p-3.5">
+        <Card
+          key={prayer.id}
+          className="flex w-[280px] shrink-0 snap-start flex-col gap-2 p-3.5"
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="truncate text-sm font-semibold text-ink-900">
               {prayer.authorName}
@@ -32,12 +35,12 @@ export function PrayerList({ prayers }: PrayerListProps) {
               {formatRelativeTime(prayer.createdAt)}
             </span>
           </div>
-          <p className="text-sm leading-relaxed text-ink-700">
+          <p className="line-clamp-4 text-sm leading-relaxed text-ink-700">
             &ldquo;{prayer.message}&rdquo;
           </p>
           <Link
             href={`/program/${prayer.program.slug}`}
-            className="inline-block max-w-full truncate text-xs font-medium text-primary hover:text-primary-hover"
+            className="mt-auto inline-block max-w-full truncate text-xs font-medium text-primary hover:text-primary-hover"
           >
             {prayer.program.title}
           </Link>

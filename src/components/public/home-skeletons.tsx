@@ -34,9 +34,9 @@ export function ProgramListSkeleton({ count = 3 }: { count?: number }) {
 
 export function PrayerListSkeleton() {
   return (
-    <div className="space-y-2.5">
+    <div className="-mx-4 flex gap-3 overflow-hidden px-4 pb-1">
       {Array.from({ length: 2 }).map((_, index) => (
-        <Card key={index} className="space-y-2 p-3.5">
+        <Card key={index} className="w-[280px] shrink-0 space-y-2 p-3.5">
           <div className="flex justify-between">
             <Skeleton className="h-4 w-28" />
             <Skeleton className="h-3 w-16" />
