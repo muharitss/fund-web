@@ -50,8 +50,8 @@ export function ArticleCard({ article, featured = false }: ArticleCardProps) {
 
   return (
     <Link href={`/kabar/${article.slug}`} className="block">
-      <div className="flex gap-3 bg-transparent py-3">
-        <div className="relative aspect-[16/9] w-40 shrink-0 self-start overflow-hidden rounded-lg bg-slate-100">
+      <div className="flex gap-3 bg-transparent py-4">
+        <div className="relative h-28 w-40 shrink-0 self-start overflow-hidden rounded-lg bg-slate-100">
           <SafeImage
             src={article.coverImageUrl}
             alt={article.title}
@@ -70,7 +70,9 @@ export function ArticleCard({ article, featured = false }: ArticleCardProps) {
           <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-ink-900">
             {article.title}
           </h3>
-          <p className="line-clamp-1 text-xs text-ink-500">{article.excerpt}</p>
+          <p className="line-clamp-2 text-xs leading-relaxed text-ink-500">
+            {article.excerpt}
+          </p>
         </div>
       </div>
     </Link>

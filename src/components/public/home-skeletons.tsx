@@ -53,8 +53,8 @@ export function ArticleListSkeleton({ count = 3 }: { count?: number }) {
   return (
     <div className="divide-y divide-border-subtle">
       {Array.from({ length: count }).map((_, index) => (
-        <div key={index} className="flex gap-3 bg-transparent py-3">
-          <Skeleton className="aspect-[16/9] w-40 shrink-0 self-start rounded-lg" />
+        <div key={index} className="flex gap-3 bg-transparent py-4">
+          <Skeleton className="h-28 w-40 shrink-0 self-start rounded-lg" />
           <div className="flex-1 space-y-2">
             <Skeleton className="h-3 w-24" />
             <Skeleton className="h-4 w-full" />
