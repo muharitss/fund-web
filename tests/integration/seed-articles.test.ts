@@ -29,6 +29,20 @@ describe("seed articles & program updates integration", () => {
       expect(sanitizeHtml(article.content).length).toBeGreaterThan(0);
       expect(article.content).not.toMatch(/<script/i);
 
+      const isLocalSeedAsset = article.coverImageUrl.startsWith("/images/seed/");
+      const isCloudinaryAsset = article.coverImageUrl.startsWith(
+        "https://res.cloudinary.com/",
+      );
+      expect(isLocalSeedAsset || isCloudinaryAsset).toBe(true);
+      if (isLocalSeedAsset) {
+        const localFile = path.resolve(
+          process.cwd(),
+          "public",
+          article.coverImageUrl.slice(1),
+        );
+        expect(existsSync(localFile)).toBe(true);
+      }
+
       const publishedAt =
         article.publishedOffsetDays === null
           ? null

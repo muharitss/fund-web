@@ -15,6 +15,7 @@ export interface DemoArticleSpec {
   title: string;
   excerpt: string;
   content: string;
+  coverImageUrl: string;
   categorySlug: string;
   status: ArticleStatus;
   isFeatured: boolean;
@@ -31,7 +32,7 @@ export const DEMO_ARTICLES: DemoArticleSpec[] = [
       "Langkah singkat memilih program, mengisi nominal donasi tanpa wajib masuk akun, hingga memantau status transaksi.",
     content: `<h2>Langkah Mudah Berpartisipasi</h2>
 <p>Artikel contoh ini merangkum alur praktis penggunaan platform bagi donatur maupun muzakki. Untuk ketentuan fikih secara rinci, silakan konsultasikan dengan amil atau rujukan resmi lembaga.</p>
-<img src="/images/seed/article-cover.svg" alt="Ilustrasi Panduan Aplikasi Demo" />
+<img src="https://res.cloudinary.com/muharits-cloud/image/upload/v1797259340/fund-zakat/articles/seed/donate.jpg" alt="Ilustrasi Panduan Aplikasi Demo" />
 <h3>Ringkasan Alur Utama</h3>
 <table>
   <thead>
@@ -44,6 +45,8 @@ export const DEMO_ARTICLES: DemoArticleSpec[] = [
   </tbody>
 </table>
 <blockquote>Simpan nomor order transaksi untuk memeriksa pembaruan status pembayaran kapan saja.</blockquote>`,
+    coverImageUrl:
+      "https://res.cloudinary.com/muharits-cloud/image/upload/v1797259340/fund-zakat/articles/seed/donate.jpg",
     categorySlug: "panduan-aplikasi",
     status: ArticleStatus.PUBLISHED,
     isFeatured: true,
@@ -58,6 +61,8 @@ export const DEMO_ARTICLES: DemoArticleSpec[] = [
       "Penjelasan sistem pencatatan terpisah antara dana zakat dan infak/sedekah umum demi transparansi penyaluran.",
     content:
       "<p>Pada aplikasi ini, setiap transaksi zakat dicatat pada buku besar khusus kategori zakat dan tidak digabungkan ke total donasi program umum. Pengaturan parameter kalkulator diisi oleh pengelola lembaga, dan untuk pertanyaan fikih khusus pengguna dianjurkan berkonsultasi dengan amil.</p>",
+    coverImageUrl:
+      "https://res.cloudinary.com/muharits-cloud/image/upload/v1797259335/fund-zakat/articles/seed/catat-uang.jpg",
     categorySlug: "edukasi-zakat",
     status: ArticleStatus.PUBLISHED,
     isFeatured: false,
@@ -72,6 +77,8 @@ export const DEMO_ARTICLES: DemoArticleSpec[] = [
       "Mengenal informasi periode penyaluran, total dana tersalurkan, dan ringkasan penerima manfaat pada tiap program.",
     content:
       "<p>Setiap program yang telah mengalami pencairan dan penyaluran akan menampilkan laporan penyaluran resmi dari admin pada tab Laporan di halaman detail program.</p><ul><li>Periksa rentang periode laporan</li><li>Cocokkan total tersalurkan dengan keterangan kegiatan</li></ul>",
+    coverImageUrl:
+      "https://res.cloudinary.com/muharits-cloud/image/upload/v1797259343/fund-zakat/articles/seed/laporan-keuangan.jpg",
     categorySlug: "laporan-program",
     status: ArticleStatus.PUBLISHED,
     isFeatured: false,
@@ -86,6 +93,8 @@ export const DEMO_ARTICLES: DemoArticleSpec[] = [
       "Kisah inspiratif contoh tentang kerja sama warga dan relawan dalam menyediakan ruang belajar sore untuk anak-anak.",
     content:
       "<p><strong>Catatan:</strong> Ini adalah kisah inspiratif fiktif untuk demonstrasi tampilan halaman Kabar. Kerja sama sederhana antarwarga dapat membantu menghadirkan ruang baca yang nyaman bagi anak-anak sekitar.</p>",
+    coverImageUrl:
+      "https://res.cloudinary.com/muharits-cloud/image/upload/v1797259344/fund-zakat/articles/seed/rak-buku.jpg",
     categorySlug: "kisah-inspiratif",
     status: ArticleStatus.PUBLISHED,
     isFeatured: false,
@@ -100,6 +109,8 @@ export const DEMO_ARTICLES: DemoArticleSpec[] = [
       "Bagaimana pengelola program melewati pemeriksaan dokumen dan tinjauan admin sebelum program tampil ke publik.",
     content:
       "<p>Calon pengelola program melengkapi profil dan mengunggah dokumen pendukung secara privat. Setelah diverifikasi admin, barulah pengelola dapat mengajukan program untuk ditinjau sebelum diterbitkan.</p>",
+    coverImageUrl:
+      "https://res.cloudinary.com/muharits-cloud/image/upload/v1797259338/fund-zakat/articles/seed/charity.jpg",
     categorySlug: "info-lembaga",
     status: ArticleStatus.PUBLISHED,
     isFeatured: false,
@@ -114,6 +125,8 @@ export const DEMO_ARTICLES: DemoArticleSpec[] = [
       "Panduan menyiapkan catatan penghasilan bulanan, aset simpanan, dan kewajiban jatuh tempo sebelum menghitung.",
     content:
       "<p>Sebelum mengisi kalkulator zakat, siapkan rincian penghasilan bersih atau daftar aset serta utang jatuh tempo. Parameter acuan pada kalkulator mengikuti konfigurasi aktif yang ditetapkan pengelola lembaga; untuk kepastian kondisi pribadi, konsultasikan dengan amil.</p>",
+    coverImageUrl:
+      "https://res.cloudinary.com/muharits-cloud/image/upload/v1797259342/fund-zakat/articles/seed/kalkulator.jpg",
     categorySlug: "edukasi-zakat",
     status: ArticleStatus.PUBLISHED,
     isFeatured: false,
@@ -128,6 +141,8 @@ export const DEMO_ARTICLES: DemoArticleSpec[] = [
       "Bagaimana pesan kebaikan dari donatur dikelola agar halaman program tetap aman, sopan, dan menjaga privasi.",
     content:
       "<p>Donatur dapat mencentang opsi tampil sebagai Hamba Allah agar nama aslinya tidak muncul di daftar publik. Doa yang dikirim juga melewati moderasi admin setelah pembayaran terkonfirmasi.</p>",
+    coverImageUrl:
+      "https://res.cloudinary.com/muharits-cloud/image/upload/v1797259339/fund-zakat/articles/seed/doa.jpg",
     categorySlug: "panduan-aplikasi",
     status: ArticleStatus.PUBLISHED,
     isFeatured: false,
@@ -141,6 +156,8 @@ export const DEMO_ARTICLES: DemoArticleSpec[] = [
     excerpt:
       "Artikel contoh berstatus DRAFT yang tidak boleh tampil di daftar publik.",
     content: "<p>Konten rancangan internal tim redaksi demo.</p>",
+    coverImageUrl:
+      "https://res.cloudinary.com/muharits-cloud/image/upload/v1797259343/fund-zakat/articles/seed/laporan-keuangan.jpg",
     categorySlug: "info-lembaga",
     status: ArticleStatus.DRAFT,
     isFeatured: false,
@@ -153,6 +170,8 @@ export const DEMO_ARTICLES: DemoArticleSpec[] = [
     title: "[DEMO DRAFT] Catatan Evaluasi Program Relawan Fundraiser",
     excerpt: "Artikel draft kedua untuk pengujian panel admin.",
     content: "<p>Draft evaluasi internal program relawan contoh.</p>",
+    coverImageUrl:
+      "https://res.cloudinary.com/muharits-cloud/image/upload/v1797259338/fund-zakat/articles/seed/charity.jpg",
     categorySlug: "kisah-inspiratif",
     status: ArticleStatus.DRAFT,
     isFeatured: false,
@@ -167,6 +186,8 @@ export const DEMO_ARTICLES: DemoArticleSpec[] = [
       "Artikel berstatus PUBLISHED dengan tanggal terbit di masa depan (tidak boleh tampil publik sebelum waktunya).",
     content:
       "<p>Artikel contoh terjadwal masa depan untuk memverifikasi filter jadwal publikasi di halaman Kabar.</p>",
+    coverImageUrl:
+      "https://res.cloudinary.com/muharits-cloud/image/upload/v1797259345/fund-zakat/articles/seed/zakat.webp",
     categorySlug: "laporan-program",
     status: ArticleStatus.PUBLISHED,
     isFeatured: false,
@@ -212,7 +233,7 @@ export async function seedArticles(
         title: spec.title,
         excerpt: spec.excerpt,
         content: sanitizedContent,
-        coverImageUrl: "/images/seed/article-cover.svg",
+        coverImageUrl: spec.coverImageUrl,
         status: spec.status,
         isFeatured: spec.isFeatured,
         isArchived: false,
@@ -226,7 +247,7 @@ export async function seedArticles(
         title: spec.title,
         excerpt: spec.excerpt,
         content: sanitizedContent,
-        coverImageUrl: "/images/seed/article-cover.svg",
+        coverImageUrl: spec.coverImageUrl,
         status: spec.status,
         isFeatured: spec.isFeatured,
         isArchived: false,
