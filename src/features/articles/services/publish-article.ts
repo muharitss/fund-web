@@ -56,14 +56,18 @@ export async function unpublishArticle(
 
   const existing = await prisma.article.findUnique({
     where: { id: articleId },
-    select: { id: true, status: true },
+    select: { id: true, status: true, isFeatured: true, publishedAt: true },
   });
   if (!existing) return { ok: false, statusCode: 404, message: "Artikel tidak ditemukan." };
 
   await prisma.$transaction(async (tx) => {
     await tx.article.update({
       where: { id: articleId },
-      data: { status: ArticleStatus.DRAFT },
+      data: {
+        status: ArticleStatus.DRAFT,
+        isFeatured: false,
+        publishedAt: null,
+      },
     });
     await writeAuditLog(tx, {
       actorId: actor.id,
@@ -71,8 +75,16 @@ export async function unpublishArticle(
       action: AUDIT_ACTIONS.ARTICLE_UNPUBLISHED,
       entityType: "Article",
       entityId: articleId,
-      before: { status: existing.status },
-      after: { status: ArticleStatus.DRAFT },
+      before: {
+        status: existing.status,
+        isFeatured: existing.isFeatured,
+        publishedAt: existing.publishedAt?.toISOString() ?? null,
+      },
+      after: {
+        status: ArticleStatus.DRAFT,
+        isFeatured: false,
+        publishedAt: null,
+      },
       ip: options.ip ?? null,
     });
   });

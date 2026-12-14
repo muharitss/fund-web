@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArticleStatus } from "@prisma/client";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import {
   toggleArticleArchiveAction,
   toggleArticlePublishAction,
@@ -20,6 +21,7 @@ export function ArticleRowActions({
   isArchived: boolean;
 }) {
   const router = useRouter();
+  const { showToast } = useToast();
   const [isPending, startTransition] = useTransition();
 
   return (
@@ -42,6 +44,10 @@ export function ArticleRowActions({
                 articleId,
                 status !== ArticleStatus.PUBLISHED,
               );
+              showToast({
+                message: res.message,
+                variant: res.ok ? "success" : "error",
+              });
               if (res.ok) router.refresh();
             })
           }
@@ -57,6 +63,10 @@ export function ArticleRowActions({
         onClick={() =>
           startTransition(async () => {
             const res = await toggleArticleArchiveAction(articleId, !isArchived);
+            showToast({
+              message: res.message,
+              variant: res.ok ? "success" : "error",
+            });
             if (res.ok) router.refresh();
           })
         }

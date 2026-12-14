@@ -10,13 +10,17 @@ export async function listAdminArticles(params: {
   page?: number;
   pageSize?: number;
 }) {
-  const page = Math.max(1, params.page ?? 1);
-  const pageSize = Math.min(50, Math.max(1, params.pageSize ?? 20));
-  const where: Prisma.ArticleWhereInput = {};
-
-  if (params.archived === "yes") where.isArchived = true;
-  else if (params.archived !== "no") where.isArchived = false;
-  else where.isArchived = false;
+  const rawPage = params.page ?? 1;
+  const page = Number.isFinite(rawPage)
+    ? Math.min(1000, Math.max(1, Math.floor(rawPage)))
+    : 1;
+  const rawPageSize = params.pageSize ?? 20;
+  const pageSize = Number.isFinite(rawPageSize)
+    ? Math.min(50, Math.max(1, Math.floor(rawPageSize)))
+    : 20;
+  const where: Prisma.ArticleWhereInput = {
+    isArchived: params.archived === "yes",
+  };
 
   if (params.status) where.status = params.status;
   if (params.categoryId) where.categoryId = params.categoryId;

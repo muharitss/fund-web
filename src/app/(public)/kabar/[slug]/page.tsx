@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Calendar, User } from "lucide-react";
+import { ArrowLeft, BookOpen, Calendar, User } from "lucide-react";
 import { ArticleCard } from "@/components/article/article-card";
 import { ArticleContent } from "@/components/article/article-content";
 import { SafeImage } from "@/components/shared/safe-image";
@@ -97,6 +97,19 @@ export default async function ArticleDetailPage({
       <Card>
         <ArticleContent html={article.contentHtml} />
       </Card>
+
+      {article.sourceNote && (
+        <aside
+          aria-label="Catatan sumber dan rujukan"
+          className="rounded-xl border border-border-subtle bg-slate-50 p-3.5 text-xs text-ink-700"
+        >
+          <div className="mb-1 flex items-center gap-1.5 font-semibold text-ink-900">
+            <BookOpen className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+            <span>Catatan Sumber &amp; Rujukan</span>
+          </div>
+          <p className="leading-relaxed break-words">{article.sourceNote}</p>
+        </aside>
+      )}
 
       {article.related.length > 0 && (
         <section aria-labelledby="heading-artikel-terkait" className="space-y-3 pt-2">

@@ -65,4 +65,21 @@ describe("sanitizeHtml", () => {
     expect(clean).not.toContain("evil.test");
     expect(clean).toContain('<img src="/images/safe.png" alt="safe">');
   });
+
+  it("is idempotent across save + render for & query params and preserves plain-text < and >", () => {
+    const htmlWithAmp =
+      '<p>Harta < nisab dan > 0. Baca <a href="https://example.com/?a=1&b=2" title="A & B">tautan</a>.</p>' +
+      '<script>if (a < b) alert(1)</script><p>Tetap aman</p>';
+
+    const saved = sanitizeHtml(htmlWithAmp);
+    const rendered = sanitizeHtml(saved);
+
+    expect(saved).toBe(rendered);
+    expect(rendered).toContain("Harta &lt; nisab dan &gt; 0.");
+    expect(rendered).toContain('href="https://example.com/?a=1&amp;b=2"');
+    expect(rendered).toContain('title="A &amp; B"');
+    expect(rendered).not.toContain("&amp;amp;");
+    expect(rendered).not.toContain("alert(1)");
+    expect(rendered).toContain("<p>Tetap aman</p>");
+  });
 });

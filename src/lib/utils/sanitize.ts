@@ -139,7 +139,8 @@ function parseAttributes(rawAttrs: string): Array<[string, string]> {
   let match: RegExpExecArray | null;
   while ((match = regex.exec(rawAttrs)) !== null) {
     const name = match[1]?.toLowerCase() ?? "";
-    const value = match[2] ?? match[3] ?? match[4] ?? "";
+    const rawValue = match[2] ?? match[3] ?? match[4] ?? "";
+    const value = decodeBasicEntities(rawValue);
     if (name) {
       attrs.push([name, value]);
     }
@@ -224,6 +225,17 @@ export function sanitizeHtml(html: string): string {
       output += escapeText(withoutComments.slice(i, lt));
     }
 
+    const afterLt = withoutComments.slice(lt + 1);
+    const startsLikeTag =
+      /^[a-zA-Z!?]/.test(afterLt) || /^\/[a-zA-Z]/.test(afterLt);
+    if (!startsLikeTag) {
+      if (!skipUntilTag) {
+        output += "&lt;";
+      }
+      i = lt + 1;
+      continue;
+    }
+
     const gt = withoutComments.indexOf(">", lt + 1);
     if (gt === -1) {
       if (!skipUntilTag) {
@@ -232,17 +244,26 @@ export function sanitizeHtml(html: string): string {
       break;
     }
 
-    const rawTag = withoutComments.slice(lt + 1, gt).trim();
+    const nextLt = withoutComments.indexOf("<", lt + 1);
+    if (nextLt !== -1 && nextLt < gt) {
+      if (!skipUntilTag) {
+        output += "&lt;";
+      }
+      i = lt + 1;
+      continue;
+    }
+
+    const rawTag = withoutComments.slice(lt + 1, gt);
     i = gt + 1;
 
-    const tagMatch = /^(\/?)\s*([a-zA-Z0-9-]+)([\s\S]*)$/.exec(rawTag);
+    const tagMatch = /^(\/?)([a-zA-Z][a-zA-Z0-9-]*)([\s\S]*)$/.exec(rawTag);
     if (!tagMatch) {
       continue;
     }
 
     const isClosing = tagMatch[1] === "/";
     const tagName = (tagMatch[2] ?? "").toLowerCase();
-    const rawAttrs = (tagMatch[3] ?? "").replace(/\/$/, "");
+    const rawAttrs = (tagMatch[3] ?? "").trim().replace(/\/$/, "");
 
     if (skipUntilTag) {
       if (isClosing && tagName === skipUntilTag) {

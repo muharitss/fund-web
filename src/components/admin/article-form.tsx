@@ -43,12 +43,20 @@ export function ArticleForm({
   initial,
 }: ArticleFormProps) {
   const router = useRouter();
-  const [coverUrl, setCoverUrl] = useState(
-    initial?.coverImageUrl ?? "/images/placeholder-cover.svg",
-  );
-  const [coverPublicId, setCoverPublicId] = useState(
-    initial?.coverImagePublicId ?? "",
-  );
+  const [fields, setFields] = useState({
+    title: initial?.title ?? "",
+    slug: initial?.slug ?? "",
+    categoryId: initial?.categoryId ?? categories[0]?.id ?? "",
+    authorName: initial?.authorName ?? "Tim Redaksi",
+    excerpt: initial?.excerpt ?? "",
+    content: initial?.content ?? "",
+    coverUrl: initial?.coverImageUrl ?? "/images/placeholder-cover.svg",
+    coverPublicId: initial?.coverImagePublicId ?? "",
+    sourceNote: initial?.sourceNote ?? "",
+    status: initial?.status ?? ArticleStatus.DRAFT,
+    publishedAt: initial?.publishedAt ?? "",
+    isFeatured: initial?.isFeatured ?? false,
+  });
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [state, formAction, isPending] = useActionState(
@@ -87,8 +95,13 @@ export function ArticleForm({
         setUploadError(data.error ?? "Gagal mengunggah sampul.");
         return;
       }
-      setCoverUrl(data.secureUrl);
-      setCoverPublicId(data.publicId ?? "");
+      const nextUrl = data.secureUrl;
+      const nextPublicId = data.publicId ?? "";
+      setFields((prev) => ({
+        ...prev,
+        coverUrl: nextUrl,
+        coverPublicId: nextPublicId,
+      }));
     } catch {
       setUploadError("Gagal menghubungi server unggahan.");
     } finally {
@@ -100,31 +113,35 @@ export function ArticleForm({
     <Card>
       <form action={formAction} className="space-y-4">
         {initial && <input type="hidden" name="articleId" value={initial.id} />}
-        <input type="hidden" name="coverImagePublicId" value={coverPublicId} />
+        <input type="hidden" name="coverImagePublicId" value={fields.coverPublicId} />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Input
             label="Judul Artikel (10–150 karakter)"
             name="title"
-            defaultValue={initial?.title ?? ""}
+            value={fields.title}
+            onChange={(e) => setFields((prev) => ({ ...prev, title: e.target.value }))}
             required
           />
           <Input
             label="Slug URL (opsional, otomatis dari judul jika kosong)"
             name="slug"
-            defaultValue={initial?.slug ?? ""}
+            value={fields.slug}
+            onChange={(e) => setFields((prev) => ({ ...prev, slug: e.target.value }))}
             placeholder="edukasi-zakat-penghasilan"
           />
           <Select
             label="Kategori"
             name="categoryId"
-            defaultValue={initial?.categoryId ?? categories[0]?.id ?? ""}
+            value={fields.categoryId}
+            onChange={(e) => setFields((prev) => ({ ...prev, categoryId: e.target.value }))}
             options={categories.map((c) => ({ value: c.id, label: c.name }))}
           />
           <Input
             label="Nama Penulis"
             name="authorName"
-            defaultValue={initial?.authorName ?? "Tim Redaksi"}
+            value={fields.authorName}
+            onChange={(e) => setFields((prev) => ({ ...prev, authorName: e.target.value }))}
             required
           />
         </div>
@@ -133,23 +150,31 @@ export function ArticleForm({
           label="Ringkasan (maks. 200 karakter)"
           name="excerpt"
           rows={2}
-          defaultValue={initial?.excerpt ?? ""}
+          value={fields.excerpt}
+          onChange={(e) => setFields((prev) => ({ ...prev, excerpt: e.target.value }))}
           required
         />
 
         <RichTextField
           label="Isi Artikel (min. 100 karakter)"
           name="content"
-          initialValue={initial?.content ?? ""}
+          value={fields.content}
+          onChange={(next) => setFields((prev) => ({ ...prev, content: next }))}
           rows={10}
         />
 
         <div className="space-y-2 rounded-lg border border-border-subtle bg-slate-50 p-3">
           <Input
-            label="URL Gambar Sampul (https:// atau /images/...)"
+            label="URL Gambar Sampul (https://res.cloudinary.com/... atau /images/...)"
             name="coverImageUrl"
-            value={coverUrl}
-            onChange={(e) => setCoverUrl(e.target.value)}
+            value={fields.coverUrl}
+            onChange={(e) =>
+              setFields((prev) => ({
+                ...prev,
+                coverUrl: e.target.value,
+                coverPublicId: "",
+              }))
+            }
             required
           />
           {cloudinaryEnabled ? (
@@ -169,7 +194,7 @@ export function ArticleForm({
           ) : (
             <p className="text-[11px] text-ink-500">
               Unggah file sampul dinonaktifkan karena Cloudinary belum dikonfigurasi;
-              isi URL gambar valid di kolom atas.
+              gunakan path lokal (/images/...) atau URL https://res.cloudinary.com/... yang valid.
             </p>
           )}
           {uploadError && <p className="text-xs text-danger">{uploadError}</p>}
@@ -179,7 +204,8 @@ export function ArticleForm({
           label="Catatan Sumber / Rujukan (Disarankan untuk konten keagamaan)"
           name="sourceNote"
           rows={2}
-          defaultValue={initial?.sourceNote ?? ""}
+          value={fields.sourceNote}
+          onChange={(e) => setFields((prev) => ({ ...prev, sourceNote: e.target.value }))}
           placeholder="Contoh: Fatwa MUI No. 3 Tahun 2003, QS. At-Taubah: 103..."
         />
 
@@ -187,7 +213,13 @@ export function ArticleForm({
           <Select
             label="Status Publikasi"
             name="status"
-            defaultValue={initial?.status ?? ArticleStatus.DRAFT}
+            value={fields.status}
+            onChange={(e) =>
+              setFields((prev) => ({
+                ...prev,
+                status: e.target.value as ArticleStatus,
+              }))
+            }
             options={[
               { value: ArticleStatus.DRAFT, label: "Draft" },
               { value: ArticleStatus.PUBLISHED, label: "Terbitkan / Jadwalkan" },
@@ -197,7 +229,10 @@ export function ArticleForm({
             label="Jadwal Terbit (opsional, tanggal mendatang = terjadwal)"
             name="publishedAt"
             type="datetime-local"
-            defaultValue={initial?.publishedAt ?? ""}
+            value={fields.publishedAt}
+            onChange={(e) =>
+              setFields((prev) => ({ ...prev, publishedAt: e.target.value }))
+            }
           />
         </div>
 
@@ -205,7 +240,10 @@ export function ArticleForm({
           <input
             type="checkbox"
             name="isFeatured"
-            defaultChecked={initial?.isFeatured ?? false}
+            checked={fields.isFeatured}
+            onChange={(e) =>
+              setFields((prev) => ({ ...prev, isFeatured: e.target.checked }))
+            }
             className="h-4 w-4"
           />
           <span>

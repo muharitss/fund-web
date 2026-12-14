@@ -23,7 +23,11 @@ export function ArticleFilters({ query, categories }: ArticleFiltersProps) {
   }, [query.q]);
 
   function pushParams(updates: Record<string, string | undefined>) {
-    const params = new URLSearchParams(searchParams.toString());
+    const baseQuery =
+      typeof window !== "undefined"
+        ? window.location.search
+        : searchParams.toString();
+    const params = new URLSearchParams(baseQuery);
     for (const [key, val] of Object.entries(updates)) {
       if (!val) {
         params.delete(key);

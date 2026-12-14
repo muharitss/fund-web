@@ -69,6 +69,10 @@ export function buildPublishedArticleWhere(
 export interface ListArticlesRepository {
   findCategories: () => Promise<PublicArticleCategory[]>;
   findFeatured: (now: Date) => Promise<PublicArticleCardItem | null>;
+  findLatest?: (params: {
+    where: Prisma.ArticleWhereInput;
+    take: number;
+  }) => Promise<PublicArticleCardItem[]>;
   countAndFind: (params: {
     where: Prisma.ArticleWhereInput;
     skip: number;
@@ -91,6 +95,13 @@ const defaultRepo: ListArticlesRepository = {
       orderBy: { publishedAt: "desc" },
       select: PUBLIC_ARTICLE_CARD_SELECT,
     }),
+  findLatest: ({ where, take }) =>
+    prisma.article.findMany({
+      where,
+      orderBy: { publishedAt: "desc" },
+      take,
+      select: PUBLIC_ARTICLE_CARD_SELECT,
+    }),
   async countAndFind({ where, skip, take }) {
     const [total, items] = await Promise.all([
       prisma.article.count({ where }),
@@ -109,14 +120,18 @@ const defaultRepo: ListArticlesRepository = {
 export async function getLatestArticles(
   limit = 3,
   now: Date = new Date(),
-  repo: Pick<ListArticlesRepository, "countAndFind"> = defaultRepo,
+  repo: Pick<ListArticlesRepository, "findLatest"> &
+    Partial<Pick<ListArticlesRepository, "countAndFind">> = defaultRepo,
 ): Promise<PublicArticleCardItem[]> {
-  const { items } = await repo.countAndFind({
-    where: buildPublishedArticleWhere(now),
-    skip: 0,
-    take: limit,
-  });
-  return items;
+  const where = buildPublishedArticleWhere(now);
+  if (repo.findLatest) {
+    return repo.findLatest({ where, take: limit });
+  }
+  if (repo.countAndFind) {
+    const { items } = await repo.countAndFind({ where, skip: 0, take: limit });
+    return items;
+  }
+  return [];
 }
 
 export async function listArticles(
@@ -128,12 +143,12 @@ export async function listArticles(
   const query = parseArticleQuery(rawSearchParams);
 
   const hasActiveSearch = Boolean(query.q && query.q.length >= 2);
-  const showFeatured =
-    query.halaman === 1 && !query.kategori && !hasActiveSearch;
+  const isUnfiltered = !query.kategori && !hasActiveSearch;
+  const showFeatured = query.halaman === 1 && isUnfiltered;
 
-  const [categories, featured] = await Promise.all([
+  const [categories, activeFeatured] = await Promise.all([
     repo.findCategories(),
-    showFeatured ? repo.findFeatured(now) : Promise.resolve(null),
+    isUnfiltered ? repo.findFeatured(now) : Promise.resolve(null),
   ]);
 
   const where: Prisma.ArticleWhereInput = buildPublishedArticleWhere(now);
@@ -149,8 +164,8 @@ export async function listArticles(
     ];
   }
 
-  if (featured) {
-    where.id = { not: featured.id };
+  if (activeFeatured) {
+    where.id = { not: activeFeatured.id };
   }
 
   const skip = (query.halaman - 1) * ARTICLE_PAGE_SIZE;
@@ -163,7 +178,7 @@ export async function listArticles(
   const totalPages = Math.max(1, Math.ceil(total / ARTICLE_PAGE_SIZE));
 
   return {
-    featured,
+    featured: showFeatured ? activeFeatured : null,
     items,
     categories,
     total,

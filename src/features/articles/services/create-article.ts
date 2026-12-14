@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db/prisma";
 import { sanitizeHtml } from "@/lib/utils/sanitize";
 import { generateUniqueSlug } from "@/lib/utils/slug";
 import { articleInputSchema } from "@/lib/validations/article";
+import { getPrismaErrorCode } from "./prisma-error";
 
 export interface CreateArticleRepository {
   categoryExists(categoryId: string): Promise<boolean>;
@@ -132,24 +133,51 @@ export async function createAdminArticle(
   const now = (deps.now ?? (() => new Date()))();
   const sanitizedContent = sanitizeHtml(data.content);
   const publishedAt =
-    data.status === ArticleStatus.PUBLISHED ? (data.publishedAt ?? now) : null;
+    data.status === ArticleStatus.PUBLISHED
+      ? (data.publishedAt ?? now)
+      : data.publishedAt;
 
-  const created = await repo.createInTx({
-    actorId: actor.id,
-    slug,
-    title: data.title,
-    excerpt: data.excerpt,
-    content: sanitizedContent,
-    coverImageUrl: data.coverImageUrl,
-    coverImagePublicId: data.coverImagePublicId,
-    authorName: data.authorName,
-    sourceNote: data.sourceNote,
-    categoryId: data.categoryId,
-    isFeatured: data.isFeatured,
-    status: data.status,
-    publishedAt,
-    ip: options.ip,
-  });
+  if (
+    data.isFeatured &&
+    (data.status !== ArticleStatus.PUBLISHED ||
+      !publishedAt ||
+      publishedAt.getTime() > now.getTime())
+  ) {
+    return {
+      ok: false,
+      statusCode: 400,
+      message:
+        "Hanya artikel yang terbit aktif (bukan draft atau terjadwal) yang dapat dijadikan unggulan.",
+    };
+  }
 
-  return { ok: true, id: created.id, slug: created.slug };
+  try {
+    const created = await repo.createInTx({
+      actorId: actor.id,
+      slug,
+      title: data.title,
+      excerpt: data.excerpt,
+      content: sanitizedContent,
+      coverImageUrl: data.coverImageUrl,
+      coverImagePublicId: data.coverImagePublicId,
+      authorName: data.authorName,
+      sourceNote: data.sourceNote,
+      categoryId: data.categoryId,
+      isFeatured: data.isFeatured,
+      status: data.status,
+      publishedAt,
+      ip: options.ip,
+    });
+
+    return { ok: true, id: created.id, slug: created.slug };
+  } catch (error) {
+    const code = getPrismaErrorCode(error);
+    if (code === "P2002") {
+      return { ok: false, statusCode: 409, message: "Slug artikel sudah digunakan." };
+    }
+    if (code === "P2003") {
+      return { ok: false, statusCode: 404, message: "Kategori artikel tidak ditemukan." };
+    }
+    throw error;
+  }
 }

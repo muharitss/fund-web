@@ -37,7 +37,10 @@ export default async function AdminArticlesPage({
   const categoryId =
     typeof raw.categoryId === "string" && raw.categoryId ? raw.categoryId : undefined;
   const archived = raw.archived === "yes" ? "yes" : "no";
-  const page = Math.max(1, Number(typeof raw.page === "string" ? raw.page : 1) || 1);
+  const parsedPage = Number(typeof raw.page === "string" ? raw.page : 1);
+  const page = Number.isFinite(parsedPage)
+    ? Math.min(1000, Math.max(1, Math.floor(parsedPage)))
+    : 1;
 
   const [data, categories] = await Promise.all([
     listAdminArticles({ q, status, categoryId, archived, page }),

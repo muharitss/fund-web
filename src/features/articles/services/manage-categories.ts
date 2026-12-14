@@ -6,6 +6,7 @@ import type { CurrentUser } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db/prisma";
 import { generateUniqueSlug } from "@/lib/utils/slug";
 import { articleCategorySchema } from "@/lib/validations/article";
+import { getPrismaErrorCode } from "./prisma-error";
 
 export interface ManageCategoryRepository {
   findByIdWithCount(id: string): Promise<{ id: string; name: string; articleCount: number } | null>;
@@ -119,14 +120,21 @@ export async function createArticleCategory(
   }
   const repo = deps.repo ?? prismaRepo;
   const slug = await generateUniqueSlug(parsed.data.name, (c) => repo.slugExists(c));
-  const created = await repo.createInTx({
-    actorId: actor.id,
-    name: parsed.data.name,
-    slug,
-    sortOrder: parsed.data.sortOrder,
-    ip: options.ip,
-  });
-  return { ok: true as const, id: created.id };
+  try {
+    const created = await repo.createInTx({
+      actorId: actor.id,
+      name: parsed.data.name,
+      slug,
+      sortOrder: parsed.data.sortOrder,
+      ip: options.ip,
+    });
+    return { ok: true as const, id: created.id };
+  } catch (error) {
+    if (getPrismaErrorCode(error) === "P2002") {
+      return { ok: false as const, statusCode: 409 as const, message: "Slug kategori sudah digunakan." };
+    }
+    throw error;
+  }
 }
 
 export async function updateArticleCategory(
@@ -152,15 +160,22 @@ export async function updateArticleCategory(
   if (!existing) {
     return { ok: false as const, statusCode: 404 as const, message: "Kategori tidak ditemukan." };
   }
-  await repo.updateInTx({
-    actorId: actor.id,
-    id: categoryId,
-    prevName: existing.name,
-    name: parsed.data.name,
-    sortOrder: parsed.data.sortOrder,
-    ip: options.ip,
-  });
-  return { ok: true as const };
+  try {
+    await repo.updateInTx({
+      actorId: actor.id,
+      id: categoryId,
+      prevName: existing.name,
+      name: parsed.data.name,
+      sortOrder: parsed.data.sortOrder,
+      ip: options.ip,
+    });
+    return { ok: true as const };
+  } catch (error) {
+    if (getPrismaErrorCode(error) === "P2025") {
+      return { ok: false as const, statusCode: 404 as const, message: "Kategori tidak ditemukan." };
+    }
+    throw error;
+  }
 }
 
 export async function deleteArticleCategory(
@@ -184,11 +199,26 @@ export async function deleteArticleCategory(
       message: `Kategori masih dipakai oleh ${existing.articleCount} artikel dan tidak dapat dihapus.`,
     };
   }
-  await repo.deleteInTx({
-    actorId: actor.id,
-    id: categoryId,
-    name: existing.name,
-    ip: options.ip,
-  });
-  return { ok: true as const };
+  try {
+    await repo.deleteInTx({
+      actorId: actor.id,
+      id: categoryId,
+      name: existing.name,
+      ip: options.ip,
+    });
+    return { ok: true as const };
+  } catch (error) {
+    const code = getPrismaErrorCode(error);
+    if (code === "P2003") {
+      return {
+        ok: false as const,
+        statusCode: 409 as const,
+        message: "Kategori masih dipakai oleh artikel dan tidak dapat dihapus.",
+      };
+    }
+    if (code === "P2025") {
+      return { ok: false as const, statusCode: 404 as const, message: "Kategori tidak ditemukan." };
+    }
+    throw error;
+  }
 }

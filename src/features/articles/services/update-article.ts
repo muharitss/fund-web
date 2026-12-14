@@ -3,9 +3,11 @@ import { ArticleStatus, AuditActorType, Role } from "@prisma/client";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import type { CurrentUser } from "@/lib/auth/guards";
+import { deleteCloudinaryAsset } from "@/lib/cloudinary/upload";
 import { prisma } from "@/lib/db/prisma";
 import { sanitizeHtml } from "@/lib/utils/sanitize";
 import { articleInputSchema } from "@/lib/validations/article";
+import { getPrismaErrorCode } from "./prisma-error";
 
 export interface UpdateArticleRepository {
   findById(id: string): Promise<{
@@ -13,6 +15,8 @@ export interface UpdateArticleRepository {
     slug: string;
     status: ArticleStatus;
     isFeatured: boolean;
+    isArchived: boolean;
+    coverImagePublicId: string | null;
     publishedAt: Date | null;
   } | null>;
   categoryExists(categoryId: string): Promise<boolean>;
@@ -47,6 +51,8 @@ const prismaRepo: UpdateArticleRepository = {
         slug: true,
         status: true,
         isFeatured: true,
+        isArchived: true,
+        coverImagePublicId: true,
         publishedAt: true,
       },
     }),
@@ -118,7 +124,11 @@ export async function updateAdminArticle(
   articleId: string,
   rawInput: unknown,
   options: { ip?: string | null } = {},
-  deps: { repo?: UpdateArticleRepository; now?: () => Date } = {},
+  deps: {
+    repo?: UpdateArticleRepository;
+    now?: () => Date;
+    deleteCover?: (publicId: string) => Promise<void>;
+  } = {},
 ): Promise<
   | { ok: true; warning?: string }
   | { ok: false; statusCode: 400 | 403 | 404 | 409; message: string }
@@ -143,6 +153,18 @@ export async function updateAdminArticle(
   }
 
   const data = parsed.data;
+  if (
+    existing.isArchived &&
+    (data.status === ArticleStatus.PUBLISHED || data.isFeatured)
+  ) {
+    return {
+      ok: false,
+      statusCode: 409,
+      message:
+        "Pulihkan artikel dari arsip terlebih dahulu sebelum menerbitkan atau menjadikannya unggulan.",
+    };
+  }
+
   if (!(await repo.categoryExists(data.categoryId))) {
     return { ok: false, statusCode: 404, message: "Kategori artikel tidak ditemukan." };
   }
@@ -156,27 +178,68 @@ export async function updateAdminArticle(
   const publishedAt =
     data.status === ArticleStatus.PUBLISHED
       ? (data.publishedAt ?? existing.publishedAt ?? now)
-      : null;
+      : data.publishedAt;
 
-  await repo.updateInTx({
-    articleId,
-    actorId: actor.id,
-    prevSlug: existing.slug,
-    prevStatus: existing.status,
-    slug: nextSlug,
-    title: data.title,
-    excerpt: data.excerpt,
-    content: sanitizeHtml(data.content),
-    coverImageUrl: data.coverImageUrl,
-    coverImagePublicId: data.coverImagePublicId,
-    authorName: data.authorName,
-    sourceNote: data.sourceNote,
-    categoryId: data.categoryId,
-    isFeatured: data.isFeatured,
-    status: data.status,
-    publishedAt,
-    ip: options.ip,
-  });
+  if (
+    data.isFeatured &&
+    (data.status !== ArticleStatus.PUBLISHED ||
+      !publishedAt ||
+      publishedAt.getTime() > now.getTime())
+  ) {
+    return {
+      ok: false,
+      statusCode: 400,
+      message:
+        "Hanya artikel yang terbit aktif (bukan draft atau terjadwal) yang dapat dijadikan unggulan.",
+    };
+  }
+
+  try {
+    await repo.updateInTx({
+      articleId,
+      actorId: actor.id,
+      prevSlug: existing.slug,
+      prevStatus: existing.status,
+      slug: nextSlug,
+      title: data.title,
+      excerpt: data.excerpt,
+      content: sanitizeHtml(data.content),
+      coverImageUrl: data.coverImageUrl,
+      coverImagePublicId: data.coverImagePublicId,
+      authorName: data.authorName,
+      sourceNote: data.sourceNote,
+      categoryId: data.categoryId,
+      isFeatured: data.isFeatured,
+      status: data.status,
+      publishedAt,
+      ip: options.ip,
+    });
+  } catch (error) {
+    const code = getPrismaErrorCode(error);
+    if (code === "P2002") {
+      return { ok: false, statusCode: 409, message: "Slug sudah dipakai artikel lain." };
+    }
+    if (code === "P2003") {
+      return { ok: false, statusCode: 404, message: "Kategori artikel tidak ditemukan." };
+    }
+    if (code === "P2025") {
+      return { ok: false, statusCode: 404, message: "Artikel tidak ditemukan." };
+    }
+    throw error;
+  }
+
+  if (
+    existing.coverImagePublicId &&
+    existing.coverImagePublicId !== data.coverImagePublicId
+  ) {
+    const deleteCover =
+      deps.deleteCover ?? ((publicId: string) => deleteCloudinaryAsset(publicId));
+    try {
+      await deleteCover(existing.coverImagePublicId);
+    } catch {
+      // Abaikan kegagalan cleanup gambar sampul lama.
+    }
+  }
 
   const warning =
     existing.status === ArticleStatus.PUBLISHED && existing.slug !== nextSlug

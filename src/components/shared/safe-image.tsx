@@ -8,7 +8,7 @@ import { buildOptimizedCloudinaryUrl } from "@/lib/cloudinary/transform";
 const FALLBACK_IMAGE_SRC = "/images/placeholder-cover.svg";
 
 function isAllowedOptimizedSrc(src: string): boolean {
-  if (src.startsWith("/")) return true;
+  if (src.startsWith("/") && !src.startsWith("//")) return true;
   if (isPrivateCloudinaryAsset(src)) return false;
   try {
     const parsed = new URL(src);
@@ -41,7 +41,11 @@ export function SafeImage({
       : typeof width === "string"
         ? Number.parseInt(width, 10)
         : undefined;
-  const rawSrc = src && src.trim().length > 0 ? src.trim() : fallbackSrc;
+  const trimmedSrc = src?.trim() ?? "";
+  const rawSrc =
+    trimmedSrc.length > 0 && !trimmedSrc.startsWith("//")
+      ? trimmedSrc
+      : fallbackSrc;
   const initialSrc =
     rawSrc === fallbackSrc
       ? fallbackSrc

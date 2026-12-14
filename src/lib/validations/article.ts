@@ -1,17 +1,46 @@
 import { ArticleStatus } from "@prisma/client";
 import { z } from "zod";
+import { sanitizeHtml } from "@/lib/utils/sanitize";
+import { stripHtmlToText } from "./program";
 
-function stripHtmlText(raw: string): string {
-  return raw.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+function isAllowedCoverUrl(value: string): boolean {
+  if (value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\")) {
+    return true;
+  }
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" && parsed.hostname === "res.cloudinary.com";
+  } catch {
+    return false;
+  }
+}
+
+function parseJakartaDateTime(value: string): Date | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?$/.test(trimmed)) {
+    const parsed = new Date(`${trimmed}+07:00`);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    const parsed = new Date(`${trimmed}T00:00:00+07:00`);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
+
+  const parsed = new Date(trimmed);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
 export const articleCoverUrlSchema = z
   .string()
   .trim()
   .min(1, "URL gambar sampul wajib diisi.")
+  .max(500, "URL gambar sampul maksimal 500 karakter.")
   .refine(
-    (v) => v.startsWith("https://") || v.startsWith("/"),
-    "URL gambar sampul harus dimulai dengan https:// atau path lokal /.",
+    isAllowedCoverUrl,
+    "URL gambar sampul harus berupa path lokal (/) atau URL https://res.cloudinary.com yang valid.",
   );
 
 export const articleInputSchema = z.object({
@@ -35,8 +64,9 @@ export const articleInputSchema = z.object({
   content: z
     .string()
     .trim()
+    .max(100_000, "Isi artikel maksimal 100.000 karakter.")
     .refine(
-      (v) => stripHtmlText(v).length >= 100,
+      (v) => stripHtmlToText(sanitizeHtml(v)).length >= 100,
       "Isi artikel minimal 100 karakter teks.",
     ),
   categoryId: z.string().trim().min(1, "Kategori artikel wajib dipilih."),
@@ -61,10 +91,29 @@ export const articleInputSchema = z.object({
   status: z.nativeEnum(ArticleStatus).default(ArticleStatus.DRAFT),
   publishedAt: z
     .union([z.string(), z.date(), z.null(), z.undefined()])
-    .transform((v) => {
-      if (!v) return null;
-      const d = v instanceof Date ? v : new Date(v);
-      return Number.isNaN(d.getTime()) ? null : d;
+    .transform((v, ctx) => {
+      if (v === null || v === undefined) return null;
+      if (v instanceof Date) {
+        if (Number.isNaN(v.getTime())) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: "Format tanggal terbit tidak valid.",
+          });
+          return z.NEVER;
+        }
+        return v;
+      }
+      const trimmed = v.trim();
+      if (!trimmed) return null;
+      const parsed = parseJakartaDateTime(trimmed);
+      if (!parsed) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Format tanggal terbit tidak valid.",
+        });
+        return z.NEVER;
+      }
+      return parsed;
     }),
 });
 

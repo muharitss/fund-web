@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { ArticleStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { sanitizeHtml } from "@/lib/utils/sanitize";
@@ -15,6 +16,7 @@ export interface ArticleDetailDTO {
   excerpt: string;
   contentHtml: string;
   coverImageUrl: string;
+  sourceNote: string | null;
   authorName: string;
   publishedAt: Date;
   category: {
@@ -32,6 +34,7 @@ export interface ArticleDetailRecord {
   excerpt: string;
   content: string;
   coverImageUrl: string;
+  sourceNote?: string | null;
   status: ArticleStatus;
   isArchived?: boolean;
   authorName: string;
@@ -72,6 +75,7 @@ const defaultRepo: ArticleDetailRepository = {
         excerpt: true,
         content: true,
         coverImageUrl: true,
+        sourceNote: true,
         status: true,
         isArchived: true,
         authorName: true,
@@ -108,16 +112,11 @@ const defaultRepo: ArticleDetailRepository = {
     }),
 };
 
-export async function getArticleDetailBySlug(
-  slug: string,
-  options: { now?: Date; repo?: ArticleDetailRepository } = {},
+async function loadArticleDetailBySlug(
+  trimmed: string,
+  now: Date,
+  repo: ArticleDetailRepository,
 ): Promise<ArticleDetailDTO | null> {
-  const trimmed = slug.trim();
-  if (!trimmed) return null;
-
-  const now = options.now ?? new Date();
-  const repo = options.repo ?? defaultRepo;
-
   const article = await repo.findPublishedBySlug(trimmed, now);
   if (
     !article ||
@@ -161,9 +160,31 @@ export async function getArticleDetailBySlug(
     excerpt: article.excerpt,
     contentHtml: sanitizeHtml(article.content),
     coverImageUrl: article.coverImageUrl,
+    sourceNote: article.sourceNote?.trim() ? article.sourceNote.trim() : null,
     authorName: article.authorName,
     publishedAt: article.publishedAt,
     category: article.category,
     related: related.slice(0, 3),
   };
+}
+
+const getCachedArticleDetailBySlug = cache((trimmedSlug: string) =>
+  loadArticleDetailBySlug(trimmedSlug, new Date(), defaultRepo),
+);
+
+export async function getArticleDetailBySlug(
+  slug: string,
+  options: { now?: Date; repo?: ArticleDetailRepository } = {},
+): Promise<ArticleDetailDTO | null> {
+  const trimmed = slug.trim();
+  if (!trimmed) return null;
+
+  if (!options.now && !options.repo) {
+    return getCachedArticleDetailBySlug(trimmed);
+  }
+  return loadArticleDetailBySlug(
+    trimmed,
+    options.now ?? new Date(),
+    options.repo ?? defaultRepo,
+  );
 }
