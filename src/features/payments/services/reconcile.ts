@@ -8,6 +8,7 @@ import {
   PaymentGatewayError,
   type PaymentGateway,
 } from "@/lib/midtrans";
+import { isAllowedRequestOrigin } from "@/lib/security/origin";
 import {
   checkReconcileRateLimit,
   defaultRateLimitStore,
@@ -275,6 +276,13 @@ export async function handleReconcileRequest(
   request: Request,
   deps: ReconcileHandlerDeps = {},
 ) {
+  if (!isAllowedRequestOrigin(request)) {
+    return NextResponse.json(
+      { error: "Origin permintaan tidak diizinkan." },
+      { status: 403 },
+    );
+  }
+
   let body: unknown;
   try {
     body = await request.json();

@@ -4,7 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 export function HeroCarouselSkeleton() {
   return (
     <div className="space-y-2.5">
-      <Skeleton className="aspect-[16/9] w-full rounded-xl" />
+      <Skeleton className="aspect-[16/9] w-full rounded-none" />
       <div className="flex justify-center gap-1.5">
         <Skeleton className="h-2 w-5 rounded-full" />
         <Skeleton className="h-2 w-2 rounded-full" />

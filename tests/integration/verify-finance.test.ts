@@ -256,4 +256,62 @@ describe("verify-finance invariants integration", () => {
     const failedIds = report.checks.filter((c) => !c.passed).map((c) => c.id);
     expect(failedIds).toEqual(expect.arrayContaining([1, 3, 4, 6, 7, 8, 10]));
   });
+
+  it("memverifikasi withdrawal program kategori ZAKAT dan mendeteksi zakat REFUNDED tanpa REFUND_OUT", async () => {
+    const state = makeCleanState();
+    const paidAt = new Date("2026-12-01T09:00:00Z");
+    state.programs.push({
+      id: "prog_zakat",
+      slug: "demo-program-zakat",
+      collectedAmount: "400000.00",
+      donorCount: 1,
+      category: { type: ProgramCategoryType.ZAKAT },
+    });
+    state.donations.push({
+      id: "don_zakat_prog",
+      orderId: "DEMO-20260101-DONZ01",
+      programId: "prog_zakat",
+      userId: "user_1",
+      amount: "400000.00",
+      status: DonationStatus.PAID,
+      paidAt,
+      isDemo: true,
+      fundraiserReferralId: null,
+    });
+    state.ledgers.push(
+      {
+        id: "led_zprog_in",
+        entryType: LedgerEntryType.ZAKAT_IN,
+        fundType: FundType.ZAKAT,
+        amount: "400000.00",
+        programId: "prog_zakat",
+        referenceType: "Donation",
+        referenceId: "don_zakat_prog",
+      },
+      {
+        id: "led_zprog_wd",
+        entryType: LedgerEntryType.WITHDRAWAL_OUT,
+        fundType: FundType.ZAKAT,
+        amount: "-200000.00",
+        programId: "prog_zakat",
+        referenceType: "Withdrawal",
+        referenceId: "wd_zakat_1",
+      },
+    );
+    state.withdrawals.push({
+      id: "wd_zakat_1",
+      programId: "prog_zakat",
+      amount: "200000.00",
+      status: WithdrawalStatus.PAID,
+    });
+
+    const cleanReport = await verifyFinancialInvariants(asClient(state));
+    expect(cleanReport.passed).toBe(true);
+
+    // Tandai zakat REFUNDED tanpa entri REFUND_OUT
+    state.zakatTxs[0]!.status = DonationStatus.REFUNDED;
+    const brokenReport = await verifyFinancialInvariants(asClient(state));
+    expect(brokenReport.passed).toBe(false);
+    expect(brokenReport.checks.find((c) => c.id === 3)?.passed).toBe(false);
+  });
 });

@@ -67,5 +67,44 @@ describe("zakatConfigInputSchema", () => {
         rateMaal: 0,
       }).success,
     ).toBe(false);
+
+    expect(
+      zakatConfigInputSchema.safeParse({
+        ...VALID_INPUT,
+        rateIncome: 0.000004,
+      }).success,
+    ).toBe(false);
+
+    expect(
+      zakatConfigInputSchema.safeParse({
+        ...VALID_INPUT,
+        rateIncome: 0.999999,
+      }).success,
+    ).toBe(false);
+
+    expect(
+      zakatConfigInputSchema.safeParse({
+        ...VALID_INPUT,
+        fitrahAmountPerPerson: 0.001,
+      }).success,
+    ).toBe(false);
+
+    expect(
+      zakatConfigInputSchema.safeParse({
+        ...VALID_INPUT,
+        nisabMaal: 0.001,
+      }).success,
+    ).toBe(false);
+  });
+
+  it("parses YYYY-MM-DD effectiveFrom in Asia/Jakarta midnight", () => {
+    const res = zakatConfigInputSchema.safeParse({
+      ...VALID_INPUT,
+      effectiveFrom: "2026-12-14",
+    });
+    expect(res.success).toBe(true);
+    if (res.success) {
+      expect(res.data.effectiveFrom.toISOString()).toBe("2026-12-13T17:00:00.000Z");
+    }
   });
 });

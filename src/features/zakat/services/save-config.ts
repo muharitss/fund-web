@@ -42,6 +42,8 @@ function toAuditSnapshot(config: ActiveZakatConfig): Prisma.InputJsonValue {
 const prismaRepo: SaveZakatConfigRepository = {
   activateNewConfig: ({ data, actorId, ip }) =>
     prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(742002)`;
+
       const previous = await tx.zakatCalculationConfig.findFirst({
         where: { isActive: true },
         orderBy: { createdAt: "desc" },

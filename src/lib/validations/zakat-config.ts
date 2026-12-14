@@ -1,14 +1,15 @@
 import { z } from "zod";
+import { parseJakartaDateBoundary } from "@/lib/utils/format";
 import { sanitizePlainText } from "@/lib/validations/donation";
 
-const positiveNumber = (label: string, max = 1_000_000_000_000) =>
+const positiveNumber = (label: string, max = 1_000_000_000_000, min = 1) =>
   z.coerce
     .number({
       required_error: `${label} wajib diisi`,
       invalid_type_error: `${label} harus berupa angka`,
     })
     .finite(`${label} tidak valid`)
-    .gt(0, `${label} harus lebih besar dari 0`)
+    .min(min, `${label} minimal ${min}`)
     .max(max, `${label} melebihi batas wajar`);
 
 const rateNumber = (label: string) =>
@@ -18,14 +19,14 @@ const rateNumber = (label: string) =>
       invalid_type_error: `${label} harus berupa angka`,
     })
     .finite(`${label} tidak valid`)
-    .gt(0, `${label} harus lebih besar dari 0`)
-    .lt(1, `${label} harus di antara 0 dan 1 (mis. 0.025)`);
+    .min(0.00001, `${label} minimal 0.00001`)
+    .max(0.99999, `${label} harus di antara 0 dan 1 (maks 0.99999)`);
 
-const optionalPositiveNumber = (label: string, max: number) =>
+const optionalPositiveNumber = (label: string, max: number, min = 0.001) =>
   z.preprocess((value) => {
     if (value === "" || value === null || value === undefined) return null;
     return value;
-  }, z.coerce.number({ invalid_type_error: `${label} harus berupa angka` }).finite(`${label} tidak valid`).gt(0, `${label} harus lebih besar dari 0`).max(max, `${label} melebihi batas wajar`).nullable());
+  }, z.coerce.number({ invalid_type_error: `${label} harus berupa angka` }).finite(`${label} tidak valid`).min(min, `${label} minimal ${min}`).max(max, `${label} melebihi batas wajar`).nullable());
 
 const optionalHijriYear = z.preprocess((value) => {
   if (value === "" || value === null || value === undefined) return null;
@@ -39,6 +40,9 @@ export const zakatConfigInputSchema = z
         if (value === "" || value === null || value === undefined) {
           return new Date();
         }
+        if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) {
+          return parseJakartaDateBoundary(value, "start");
+        }
         return value;
       },
       z.coerce.date({
@@ -46,7 +50,7 @@ export const zakatConfigInputSchema = z
       }),
     ),
     goldPricePerGram: positiveNumber("Harga emas per gram"),
-    nisabGoldGrams: positiveNumber("Nisab emas (gram)", 10_000),
+    nisabGoldGrams: positiveNumber("Nisab emas (gram)", 10_000, 0.0001),
     nisabIncomeMonthly: positiveNumber("Nisab penghasilan per bulan"),
     nisabMaal: positiveNumber("Nisab maal"),
     rateIncome: rateNumber("Tarif zakat penghasilan"),

@@ -3,6 +3,7 @@ import {
   AuditActorType,
   FundType,
   LedgerEntryType,
+  ProgramCategoryType,
   Role,
   WithdrawalStatus,
 } from "@prisma/client";
@@ -19,6 +20,7 @@ export interface MarkPaidWithdrawalRecord {
   id: string;
   programId: string;
   programTitle: string;
+  programCategoryType?: ProgramCategoryType;
   organizerUserId: string;
   amount: string;
   status: WithdrawalStatus;
@@ -32,6 +34,7 @@ export interface MarkPaidRepository {
     withdrawalId: string;
     programId: string;
     programTitle: string;
+    programCategoryType?: ProgramCategoryType;
     organizerUserId: string;
     amount: string;
     transferReference: string;
@@ -52,7 +55,12 @@ const prismaRepo: MarkPaidRepository = {
         amount: true,
         status: true,
         reviewedById: true,
-        program: { select: { title: true } },
+        program: {
+          select: {
+            title: true,
+            category: { select: { type: true } },
+          },
+        },
         organizer: { select: { userId: true } },
       },
     });
@@ -61,6 +69,7 @@ const prismaRepo: MarkPaidRepository = {
       id: row.id,
       programId: row.programId,
       programTitle: row.program.title,
+      programCategoryType: row.program.category.type,
       organizerUserId: row.organizer.userId,
       amount: row.amount.toString(),
       status: row.status,
@@ -88,9 +97,14 @@ const prismaRepo: MarkPaidRepository = {
         return { applied: false };
       }
 
+      const fundType =
+        input.programCategoryType === ProgramCategoryType.ZAKAT
+          ? FundType.ZAKAT
+          : FundType.DONATION;
+
       await recordLedgerEntry(tx, {
         entryType: LedgerEntryType.WITHDRAWAL_OUT,
-        fundType: FundType.DONATION,
+        fundType,
         amount: input.amount,
         programId: input.programId,
         referenceType: "WITHDRAWAL",
@@ -187,6 +201,7 @@ export async function markWithdrawalPaid(
     withdrawalId: target.id,
     programId: target.programId,
     programTitle: target.programTitle,
+    programCategoryType: target.programCategoryType,
     organizerUserId: target.organizerUserId,
     amount: target.amount,
     transferReference: parsed.data.transferReference,

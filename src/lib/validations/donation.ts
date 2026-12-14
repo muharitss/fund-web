@@ -6,7 +6,7 @@ import {
 } from "@/config/donation";
 
 const CONTROL_CHARS_REGEX = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
-const INDONESIAN_PHONE_REGEX = /^(?:\+62|62|0)8[1-9][0-9]{7,11}$/;
+export const INDONESIAN_PHONE_REGEX = /^(?:\+62|62|0)8[1-9][0-9]{7,11}$/;
 
 /** Hapus karakter kontrol dan rapikan spasi ujung teks. */
 export function sanitizePlainText(input: string): string {

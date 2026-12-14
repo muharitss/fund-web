@@ -88,5 +88,22 @@ describe("calculateIncomeZakat", () => {
     expect(yearlyBelow.netAmount).toBe(8_000_000);
     expect(yearlyBelow.isObligatory).toBe(false);
     expect(yearlyBelow.zakatAmount).toBe(0);
+
+    const exactNisabMaal = calculateIncomeZakat(
+      {
+        period: "YEARLY",
+        monthlyIncome: 119_000_000,
+        otherMonthlyIncome: 0,
+        monthlyDebt: 0,
+      },
+      {
+        nisabIncomeMonthly: "9916667.00",
+        nisabMaal: "119000000.00",
+        rateIncome: "0.02500",
+      },
+    );
+    expect(exactNisabMaal.nisabAmount).toBe(119_000_000);
+    expect(exactNisabMaal.isObligatory).toBe(true);
+    expect(exactNisabMaal.zakatAmount).toBe(2_975_000);
   });
 });

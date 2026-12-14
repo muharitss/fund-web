@@ -98,7 +98,10 @@ export default async function AdminZakatConfigPage() {
         </Card>
       )}
 
-      <ZakatConfigForm activeConfig={activeConfig} />
+      <ZakatConfigForm
+        key={activeConfig?.id ?? "new"}
+        activeConfig={activeConfig}
+      />
 
       <Card className="space-y-3 overflow-x-auto">
         <h3 className="text-base font-bold text-ink-900">

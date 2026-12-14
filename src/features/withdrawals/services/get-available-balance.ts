@@ -3,6 +3,7 @@ import {
   FundType,
   LedgerEntryType,
   Prisma,
+  ProgramCategoryType,
   WithdrawalStatus,
 } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
@@ -11,6 +12,12 @@ import { formatMoneyCents, toMoneyCents } from "@/lib/utils/money";
 export { formatMoneyCents, toMoneyCents };
 
 export interface BalanceQueryClient {
+  program?: {
+    findUnique: (args: {
+      where: { id: string };
+      select: { category: { select: { type: true } } };
+    }) => Promise<{ category: { type: ProgramCategoryType } } | null>;
+  };
   financialLedger: {
     aggregate: (args: {
       where: Prisma.FinancialLedgerWhereInput;
@@ -32,21 +39,38 @@ export interface ProgramAvailableBalance {
 }
 
 /**
- * Hitung saldo pencatatan internal tersedia per program dari ledger donasi
- * dikurangi total pencairan PENDING/APPROVED/PAID. Dana zakat tidak pernah dihitung.
+ * Hitung saldo pencatatan internal tersedia per program dari ledger masuk bersih
+ * dikurangi total pencairan PENDING/APPROVED/PAID.
+ * Program berkategori ZAKAT membaca fundType ZAKAT (ZAKAT_IN), program lain membaca DONATION (DONATION_IN).
  */
 export async function getProgramAvailableBalance(
   client: BalanceQueryClient,
   programId: string,
+  categoryType?: ProgramCategoryType,
 ): Promise<ProgramAvailableBalance> {
+  let resolvedCategory = categoryType;
+  if (!resolvedCategory && client.program?.findUnique) {
+    const program = await client.program.findUnique({
+      where: { id: programId },
+      select: { category: { select: { type: true } } },
+    });
+    resolvedCategory = program?.category.type;
+  }
+
+  const isZakatProgram = resolvedCategory === ProgramCategoryType.ZAKAT;
+  const fundType = isZakatProgram ? FundType.ZAKAT : FundType.DONATION;
+  const inflowType = isZakatProgram
+    ? LedgerEntryType.ZAKAT_IN
+    : LedgerEntryType.DONATION_IN;
+
   const [ledgerAgg, withdrawalAgg] = await Promise.all([
     client.financialLedger.aggregate({
       where: {
         programId,
-        fundType: FundType.DONATION,
+        fundType,
         entryType: {
           in: [
-            LedgerEntryType.DONATION_IN,
+            inflowType,
             LedgerEntryType.REFUND_OUT,
             LedgerEntryType.ADJUSTMENT,
           ],

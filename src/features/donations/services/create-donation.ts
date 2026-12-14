@@ -2,6 +2,7 @@ import "server-only";
 import { DonationStatus, PrayerStatus, ProgramStatus } from "@prisma/client";
 import { canDonateToProgram } from "@/features/programs/utils/program-metrics";
 import { prisma } from "@/lib/db/prisma";
+import { getUniqueViolationTarget } from "@/lib/db/prisma-errors";
 import { toMoneyCents } from "@/lib/utils/money";
 import { generateDonationOrderId } from "@/lib/utils/order-id";
 import {
@@ -51,22 +52,6 @@ export interface CreateDonationRepository {
     fundraiserUserId: string;
     fundraiserActive: boolean;
   } | null>;
-}
-
-function getUniqueViolationTarget(error: unknown): string[] {
-  if (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { code?: unknown }).code === "P2002" &&
-    "meta" in error
-  ) {
-    const meta = (error as { meta?: { target?: unknown } }).meta;
-    if (Array.isArray(meta?.target)) {
-      return meta.target.map((item) => String(item));
-    }
-  }
-  return [];
 }
 
 const prismaRepo: CreateDonationRepository = {

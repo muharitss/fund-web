@@ -43,6 +43,16 @@ export interface AdjustmentReferenceRecord {
   programId: string | null;
   programCategoryType?: ProgramCategoryType | null;
   status?: DonationStatus;
+  amount?: string;
+}
+
+class AdjustmentRollbackError extends Error {
+  constructor(
+    public readonly statusCode: 409,
+    message: string,
+  ) {
+    super(message);
+  }
 }
 
 export interface AdjustmentRepository {
@@ -78,6 +88,7 @@ const prismaRepo: AdjustmentRepository = {
           orderId: true,
           programId: true,
           status: true,
+          amount: true,
           program: { select: { category: { select: { type: true } } } },
         },
       });
@@ -88,12 +99,13 @@ const prismaRepo: AdjustmentRepository = {
             programId: d.programId,
             programCategoryType: d.program.category.type,
             status: d.status,
+            amount: d.amount.toString(),
           }
         : null;
     }
     const ztx = await prisma.zakatTransaction.findUnique({
       where: { id: referenceId },
-      select: { id: true, orderId: true, status: true },
+      select: { id: true, orderId: true, status: true, amount: true },
     });
     return ztx
       ? {
@@ -102,120 +114,132 @@ const prismaRepo: AdjustmentRepository = {
           programId: null,
           programCategoryType: null,
           status: ztx.status,
+          amount: ztx.amount.toString(),
         }
       : null;
   },
-  executeAdjustmentInTx: (input) =>
-    prisma.$transaction(async (tx) => {
-      if (input.programId) {
-        await tx.$queryRaw`SELECT id FROM "programs" WHERE id = ${input.programId} FOR UPDATE`;
-      }
-
-      if (input.entryType === LedgerEntryType.REFUND_OUT) {
-        const updated =
-          input.referenceType === "DONATION"
-            ? await tx.donation.updateMany({
-                where: { id: input.referenceId, status: DonationStatus.PAID },
-                data: { status: DonationStatus.REFUNDED },
-              })
-            : await tx.zakatTransaction.updateMany({
-                where: { id: input.referenceId, status: DonationStatus.PAID },
-                data: { status: DonationStatus.REFUNDED },
-              });
-
-        if (updated.count !== 1) {
-          return {
-            ok: false as const,
-            statusCode: 409 as const,
-            message: "Pencatatan refund hanya dapat dilakukan untuk transaksi berstatus PAID.",
-          };
+  executeAdjustmentInTx: async (input) => {
+    try {
+      return await prisma.$transaction(async (tx) => {
+        if (input.programId) {
+          await tx.$queryRaw`SELECT id FROM "programs" WHERE id = ${input.programId} FOR UPDATE`;
+        } else {
+          await tx.$queryRaw`SELECT pg_advisory_xact_lock(742001)`;
         }
 
-        await tx.paymentTransaction.updateMany({
-          where: { orderId: input.orderId },
-          data: { status: DonationStatus.REFUNDED },
+        const currentAgg = await tx.financialLedger.aggregate({
+          where: input.programId
+            ? { fundType: input.fundType, programId: input.programId }
+            : { fundType: input.fundType, programId: null },
+          _sum: { amount: true },
         });
 
-        if (input.referenceType === "DONATION") {
-          await tx.fundraiserAttribution.deleteMany({
-            where: { donationId: input.referenceId },
-          });
-          await tx.donationPrayer.updateMany({
-            where: {
-              donationId: input.referenceId,
-              status: PrayerStatus.APPROVED,
-            },
-            data: {
-              status: PrayerStatus.REJECTED,
-              rejectionReason: "Donasi dikembalikan (refund).",
-            },
-          });
-        }
-      }
+        const currentCents = toMoneyCents(currentAgg._sum.amount?.toString() ?? "0");
+        const deltaCents = toMoneyCents(input.signedAmount);
+        const nextCents = currentCents + deltaCents;
 
-      const currentAgg = await tx.financialLedger.aggregate({
-        where: input.programId
-          ? { fundType: input.fundType, programId: input.programId }
-          : { fundType: input.fundType },
-        _sum: { amount: true },
-      });
-
-      const currentCents = toMoneyCents(currentAgg._sum.amount?.toString() ?? "0");
-      const deltaCents = toMoneyCents(input.signedAmount);
-      const nextCents = currentCents + deltaCents;
-
-      if (nextCents < 0n && !input.confirmNegativeBalance) {
-        return {
-          ok: false as const,
-          statusCode: 409 as const,
-          message:
+        if (nextCents < 0n && !input.confirmNegativeBalance) {
+          throw new AdjustmentRollbackError(
+            409,
             "Adjustment ini akan membuat saldo tercatat menjadi negatif. Centang konfirmasi saldo negatif jika memang disengaja.",
-        };
-      }
+          );
+        }
 
-      await recordLedgerEntry(tx, {
-        entryType: input.entryType,
-        fundType: input.fundType,
-        amount: input.signedAmount,
-        programId: input.programId,
-        referenceType: input.referenceType,
-        referenceId: input.referenceId,
-        description: `${input.entryType === LedgerEntryType.REFUND_OUT ? "Pencatatan Refund" : "Koreksi Saldo"} (${input.orderId}): ${input.reason}`,
-      });
+        if (input.entryType === LedgerEntryType.REFUND_OUT) {
+          const updated =
+            input.referenceType === "DONATION"
+              ? await tx.donation.updateMany({
+                  where: { id: input.referenceId, status: DonationStatus.PAID },
+                  data: { status: DonationStatus.REFUNDED },
+                })
+              : await tx.zakatTransaction.updateMany({
+                  where: { id: input.referenceId, status: DonationStatus.PAID },
+                  data: { status: DonationStatus.REFUNDED },
+                });
 
-      let collectedAmount: string | undefined;
-      if (input.programId) {
-        const recalc = await recalculateProgramCollectedAmount(tx, input.programId);
-        collectedAmount = recalc.collectedAmount;
-      }
+          if (updated.count !== 1) {
+            throw new AdjustmentRollbackError(
+              409,
+              "Pencatatan refund hanya dapat dilakukan untuk transaksi berstatus PAID.",
+            );
+          }
 
-      await writeAuditLog(tx, {
-        actorId: input.actorId,
-        actorType: AuditActorType.ADMIN,
-        action:
-          input.entryType === LedgerEntryType.REFUND_OUT
-            ? AUDIT_ACTIONS.LEDGER_REFUND_RECORDED
-            : AUDIT_ACTIONS.LEDGER_ADJUSTMENT_CREATED,
-        entityType: input.referenceType === "DONATION" ? "Donation" : "ZakatTransaction",
-        entityId: input.referenceId,
-        before: { balance: formatMoneyCents(currentCents) },
-        after: {
+          await tx.paymentTransaction.updateMany({
+            where: { orderId: input.orderId },
+            data: { status: DonationStatus.REFUNDED },
+          });
+
+          if (input.referenceType === "DONATION") {
+            await tx.fundraiserAttribution.deleteMany({
+              where: { donationId: input.referenceId },
+            });
+            await tx.donationPrayer.updateMany({
+              where: {
+                donationId: input.referenceId,
+                status: PrayerStatus.APPROVED,
+              },
+              data: {
+                status: PrayerStatus.REJECTED,
+                rejectionReason: "Donasi dikembalikan (refund).",
+              },
+            });
+          }
+        }
+
+        await recordLedgerEntry(tx, {
           entryType: input.entryType,
           fundType: input.fundType,
           amount: input.signedAmount,
-          resultingBalance: formatMoneyCents(nextCents),
-          reason: input.reason,
-          confirmNegativeBalance: input.confirmNegativeBalance,
-        },
-        ip: input.ip ?? null,
-      });
+          programId: input.programId,
+          referenceType: input.referenceType,
+          referenceId: input.referenceId,
+          description: `${input.entryType === LedgerEntryType.REFUND_OUT ? "Pencatatan Refund" : "Koreksi Saldo"} (${input.orderId}): ${input.reason}`,
+        });
 
-      return {
-        ok: true as const,
-        resultingBalance: formatMoneyCents(nextCents),
-        collectedAmount,
-      };
-    }),
+        let collectedAmount: string | undefined;
+        if (input.programId) {
+          const recalc = await recalculateProgramCollectedAmount(tx, input.programId);
+          collectedAmount = recalc.collectedAmount;
+        }
+
+        await writeAuditLog(tx, {
+          actorId: input.actorId,
+          actorType: AuditActorType.ADMIN,
+          action:
+            input.entryType === LedgerEntryType.REFUND_OUT
+              ? AUDIT_ACTIONS.LEDGER_REFUND_RECORDED
+              : AUDIT_ACTIONS.LEDGER_ADJUSTMENT_CREATED,
+          entityType: input.referenceType === "DONATION" ? "Donation" : "ZakatTransaction",
+          entityId: input.referenceId,
+          before: { balance: formatMoneyCents(currentCents) },
+          after: {
+            entryType: input.entryType,
+            fundType: input.fundType,
+            amount: input.signedAmount,
+            resultingBalance: formatMoneyCents(nextCents),
+            reason: input.reason,
+            confirmNegativeBalance: input.confirmNegativeBalance,
+          },
+          ip: input.ip ?? null,
+        });
+
+        return {
+          ok: true as const,
+          resultingBalance: formatMoneyCents(nextCents),
+          collectedAmount,
+        };
+      });
+    } catch (error) {
+      if (error instanceof AdjustmentRollbackError) {
+        return {
+          ok: false as const,
+          statusCode: error.statusCode,
+          message: error.message,
+        };
+      }
+      throw error;
+    }
+  },
 };
 
 export type CreateAdjustmentResult =
@@ -280,6 +304,18 @@ export async function createLedgerAdjustment(
   }
 
   const cleanedUnsigned = data.amount.replace(/^[+-]/, "");
+  if (
+    data.entryType === LedgerEntryType.REFUND_OUT &&
+    reference.amount !== undefined &&
+    toMoneyCents(cleanedUnsigned) !== toMoneyCents(reference.amount)
+  ) {
+    return {
+      ok: false,
+      statusCode: 400,
+      message: `Nominal refund harus sama persis dengan nominal transaksi (Rp ${reference.amount}).`,
+    };
+  }
+
   const signedAmount =
     data.entryType === LedgerEntryType.REFUND_OUT
       ? `-${cleanedUnsigned}`

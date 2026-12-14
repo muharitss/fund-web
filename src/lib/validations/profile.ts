@@ -1,10 +1,9 @@
 import { z } from "zod";
 import {
+  INDONESIAN_PHONE_REGEX,
   normalizeIndonesianPhone,
   sanitizePlainText,
 } from "@/lib/validations/donation";
-
-const INDONESIAN_PHONE_REGEX = /^(?:\+62|62|0)8[1-9][0-9]{7,11}$/;
 
 function optionalNullableText(maxLength: number, label: string) {
   return z.preprocess(

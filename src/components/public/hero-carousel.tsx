@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { SafeImage } from "@/components/shared/safe-image";
@@ -18,13 +18,34 @@ export interface HeroCarouselProps {
 export function HeroCarousel({ programs }: HeroCarouselProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+
+  useEffect(() => {
+    if (programs.length <= 1 || isPaused) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const timer = window.setTimeout(() => {
+      const container = scrollRef.current;
+      if (!container) return;
+      const nextIndex = (activeIndex + 1) % programs.length;
+      container.scrollTo({
+        left: nextIndex * container.clientWidth,
+        behavior: "smooth",
+      });
+      setActiveIndex(nextIndex);
+    }, 5000);
+
+    return () => window.clearTimeout(timer);
+  }, [activeIndex, isPaused, programs.length]);
 
   if (programs.length === 0) {
     return (
-      <EmptyState
-        title="Belum ada program pilihan"
-        description="Program kebaikan terbaru akan tampil di sini setelah dipublikasikan."
-      />
+      <div className="px-4 pt-4">
+        <EmptyState
+          title="Belum ada program pilihan"
+          description="Program kebaikan terbaru akan tampil di sini setelah dipublikasikan."
+        />
+      </div>
     );
   }
 
@@ -50,7 +71,14 @@ export function HeroCarousel({ programs }: HeroCarouselProps) {
 
   return (
     <div className="space-y-2.5">
-      <div className="relative overflow-hidden rounded-xl border border-border-subtle bg-white shadow-xs">
+      <div
+        className="relative overflow-hidden"
+        onMouseEnter={() => setIsPaused(true)}
+        onMouseLeave={() => setIsPaused(false)}
+        onTouchStart={() => setIsPaused(true)}
+        onTouchEnd={() => setIsPaused(false)}
+        onTouchCancel={() => setIsPaused(false)}
+      >
         <div
           ref={scrollRef}
           onScroll={handleScroll}

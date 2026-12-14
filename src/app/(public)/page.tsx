@@ -76,7 +76,7 @@ export default async function HomePage() {
 
   return (
     <div className="space-y-6">
-      <section aria-label="Program pilihan" className="px-4 pt-4">
+      <section aria-label="Program pilihan">
         <Suspense fallback={<HeroCarouselSkeleton />}>
           <HeroSection />
         </Suspense>

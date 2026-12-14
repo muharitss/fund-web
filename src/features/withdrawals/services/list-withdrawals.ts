@@ -12,7 +12,12 @@ export async function listOrganizerWithdrawalsData(organizerId: string) {
         status: { in: [ProgramStatus.ACTIVE, ProgramStatus.COMPLETED] },
       },
       orderBy: { createdAt: "desc" },
-      select: { id: true, title: true, status: true },
+      select: {
+        id: true,
+        title: true,
+        status: true,
+        category: { select: { type: true } },
+      },
     }),
     prisma.withdrawal.findMany({
       where: { organizerId },
@@ -38,7 +43,11 @@ export async function listOrganizerWithdrawalsData(organizerId: string) {
 
   const programsWithBalance = await Promise.all(
     programs.map(async (program) => {
-      const balance = await getProgramAvailableBalance(prisma, program.id);
+      const balance = await getProgramAvailableBalance(
+        prisma,
+        program.id,
+        program.category.type,
+      );
       return {
         ...program,
         availableBalance: balance.availableBalance,
@@ -115,7 +124,15 @@ export async function getAdminWithdrawalDetail(withdrawalId: string) {
   const row = await prisma.withdrawal.findUnique({
     where: { id: withdrawalId },
     include: {
-      program: { select: { id: true, title: true, slug: true, status: true } },
+      program: {
+        select: {
+          id: true,
+          title: true,
+          slug: true,
+          status: true,
+          category: { select: { type: true } },
+        },
+      },
       organizer: {
         select: {
           id: true,
@@ -131,7 +148,11 @@ export async function getAdminWithdrawalDetail(withdrawalId: string) {
   if (!row) return null;
 
   const [balance, ledgerEntries, auditLogs] = await Promise.all([
-    getProgramAvailableBalance(prisma, row.programId),
+    getProgramAvailableBalance(
+      prisma,
+      row.programId,
+      row.program.category.type,
+    ),
     prisma.financialLedger.findMany({
       where: {
         referenceType: { in: ["WITHDRAWAL", "Withdrawal"] },

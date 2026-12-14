@@ -1,4 +1,4 @@
-import { Role, WithdrawalStatus } from "@prisma/client";
+import { FundType, LedgerEntryType, ProgramCategoryType, Role, WithdrawalStatus } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
 import {
   getProgramAvailableBalance,
@@ -214,5 +214,73 @@ describe("Withdrawal balance, concurrency, IDOR & ledger", () => {
     expect(losers).toHaveLength(1);
     expect(losers[0]).toMatchObject({ ok: false, statusCode: 409 });
     expect(status).toBe(WithdrawalStatus.APPROVED);
+  });
+
+  it("uses FundType.ZAKAT and ZAKAT_IN for ZAKAT-category programs in balance and markWithdrawalPaid", async () => {
+    let capturedLedgerArgs: unknown;
+    const client: BalanceQueryClient = {
+      financialLedger: {
+        aggregate: async (args) => {
+          capturedLedgerArgs = args;
+          return { _sum: { amount: "400000.00" } };
+        },
+      },
+      withdrawal: {
+        aggregate: async () => ({ _sum: { amount: "100000.00" } }),
+      },
+    };
+
+    const balance = await getProgramAvailableBalance(
+      client,
+      "prog-zakat",
+      ProgramCategoryType.ZAKAT,
+    );
+    expect(balance.availableBalance).toBe("300000");
+    expect(capturedLedgerArgs).toMatchObject({
+      where: {
+        programId: "prog-zakat",
+        fundType: FundType.ZAKAT,
+        entryType: {
+          in: [
+            LedgerEntryType.ZAKAT_IN,
+            LedgerEntryType.REFUND_OUT,
+            LedgerEntryType.ADJUSTMENT,
+          ],
+        },
+      },
+    });
+
+    const markPaidInTx = vi.fn().mockResolvedValue({ applied: true });
+    const repo: MarkPaidRepository = {
+      findById: async () => ({
+        id: "wd-zakat",
+        programId: "prog-zakat",
+        programTitle: "Program Zakat",
+        programCategoryType: ProgramCategoryType.ZAKAT,
+        organizerUserId: "org-user-1",
+        amount: "100000",
+        status: WithdrawalStatus.APPROVED,
+        reviewedById: ADMIN_1.id,
+      }),
+      countActiveAdmins: async () => 2,
+      markPaidInTx,
+    };
+
+    const res = await markWithdrawalPaid(
+      ADMIN_2,
+      {
+        withdrawalId: "wd-zakat",
+        transferReference: "TRF-ZKT-1",
+        paidAt: "2026-12-14T08:00:00Z",
+      },
+      { enforceDualControl: true },
+      { repo },
+    );
+    expect(res).toEqual({ ok: true });
+    expect(markPaidInTx).toHaveBeenCalledWith(
+      expect.objectContaining({
+        programCategoryType: ProgramCategoryType.ZAKAT,
+      }),
+    );
   });
 });

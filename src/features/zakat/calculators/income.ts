@@ -1,5 +1,9 @@
 import type { ActiveZakatConfig } from "@/features/zakat/services/get-active-config";
-import { ceilDecimalToRupiah, multiplyRupiahAndCeil } from "./decimal-math";
+import {
+  ceilDecimalToRupiah,
+  multiplyDecimalByInt,
+  multiplyRupiahAndCeil,
+} from "./decimal-math";
 
 export type IncomePeriod = "MONTHLY" | "YEARLY";
 
@@ -30,14 +34,18 @@ export interface IncomeZakatResult {
  */
 export function calculateIncomeZakat(
   input: IncomeZakatInput,
-  config: Pick<ActiveZakatConfig, "nisabIncomeMonthly" | "rateIncome">,
+  config: Pick<ActiveZakatConfig, "nisabIncomeMonthly" | "rateIncome"> &
+    Partial<Pick<ActiveZakatConfig, "nisabMaal">>,
 ): IncomeZakatResult {
   const grossAmount = input.monthlyIncome + input.otherMonthlyIncome;
   const deductionAmount = input.monthlyDebt;
   const netAmount = Math.max(0, grossAmount - deductionAmount);
-  const monthlyNisab = ceilDecimalToRupiah(config.nisabIncomeMonthly);
   const nisabAmount =
-    input.period === "YEARLY" ? monthlyNisab * 12 : monthlyNisab;
+    input.period === "YEARLY"
+      ? config.nisabMaal
+        ? ceilDecimalToRupiah(config.nisabMaal)
+        : ceilDecimalToRupiah(multiplyDecimalByInt(config.nisabIncomeMonthly, 12))
+      : ceilDecimalToRupiah(config.nisabIncomeMonthly);
   const isObligatory = netAmount > 0 && netAmount >= nisabAmount;
   const zakatAmount = isObligatory
     ? multiplyRupiahAndCeil(netAmount, config.rateIncome)

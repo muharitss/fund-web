@@ -53,6 +53,7 @@ import { markWithdrawalPaid } from "@/features/withdrawals/services/mark-paid";
 import { requestWithdrawal } from "@/features/withdrawals/services/request-withdrawal";
 import { approveWithdrawal } from "@/features/withdrawals/services/review-withdrawal";
 import { createZakatTransaction } from "@/features/zakat/services/create-zakat-transaction";
+import { saveAndActivateZakatConfig } from "@/features/zakat/services/save-config";
 import { prisma as sharedPrisma } from "@/lib/db/prisma";
 import { MockPaymentGateway } from "@/lib/midtrans/mock-gateway";
 import { MemoryRateLimitStore } from "@/lib/utils/rate-limit";
@@ -521,5 +522,152 @@ describe("DB Integration: seluruh alur backend lintas modul", () => {
       },
     );
     expect(aiRes.status).toBe(200);
+  });
+
+  it("13. Program kategori ZAKAT bisa dicairkan, rollback refund zakat negatif, dan aktivasi nisab serentak", async () => {
+    const admin1 = await createTestUser(prisma, { role: Role.ADMIN });
+    const admin2 = await createTestUser(prisma, { role: Role.ADMIN });
+    const orgUser = await createTestUser(prisma, { role: Role.ORGANIZER });
+    const org = await createTestOrganizer(prisma, orgUser.id, VerificationStatus.APPROVED);
+    const zakatCat = await createTestCategory(prisma, ProgramCategoryType.ZAKAT);
+    const zakatProg = await createTestProgram(prisma, {
+      categoryId: zakatCat.id,
+      organizerId: org.id,
+      status: ProgramStatus.ACTIVE,
+    });
+
+    const store = new MemoryRateLimitStore();
+    const donRes = await createDonation(
+      {
+        programId: zakatProg.id,
+        amount: 300_000,
+        donorName: "Muzakki Program",
+        donorEmail: "mprog@test.fundzakat.local",
+        isAnonymous: false,
+      },
+      { clientIp: "198.51.100.60" },
+      { rateLimitStore: store },
+    );
+    expect(donRes.ok).toBe(true);
+    if (!donRes.ok) return;
+
+    await processPaymentEvent({
+      source: "RECONCILE",
+      orderId: donRes.orderId,
+      transactionStatus: "settlement",
+      statusCode: "200",
+      grossAmount: "300000.00",
+      rawPayload: {},
+    });
+
+    const wdReq = await requestWithdrawal(
+      { id: orgUser.id, role: Role.ORGANIZER },
+      {
+        programId: zakatProg.id,
+        amount: "200000",
+        purpose: "Penyaluran program zakat kepada mustahik.",
+        bankName: "Bank Demo Syariah",
+        accountNumber: "0000123456",
+        accountHolder: "Organizer Zakat",
+      },
+    );
+    expect(wdReq.ok).toBe(true);
+    if (!wdReq.ok) return;
+
+    await approveWithdrawal({ id: admin1.id, role: Role.ADMIN }, wdReq.withdrawalId);
+    const wdPaid = await markWithdrawalPaid(
+      { id: admin2.id, role: Role.ADMIN },
+      {
+        withdrawalId: wdReq.withdrawalId,
+        transferReference: "TRF-ZKT-PROG-1",
+        paidAt: new Date("2026-12-14T00:00:00Z"),
+      },
+    );
+    expect(wdPaid.ok).toBe(true);
+
+    // Transaksi zakat umum + penolakan refund yang membuat saldo negatif harus rollback
+    await createTestZakatConfig(prisma, admin1.id);
+    const zktRes = await createZakatTransaction(
+      {
+        calculation: { zakatType: "FITRAH", personCount: 2, paymentMode: "MONEY" },
+        muzakkiName: "Muzakki Rollback",
+        muzakkiEmail: "rollback@test.fundzakat.local",
+        isAnonymous: false,
+      },
+      { clientIp: "198.51.100.61" },
+      { rateLimitStore: store },
+    );
+    expect(zktRes.ok).toBe(true);
+    if (!zktRes.ok) return;
+
+    await processPaymentEvent({
+      source: "RECONCILE",
+      orderId: zktRes.orderId,
+      transactionStatus: "settlement",
+      statusCode: "200",
+      grossAmount: zktRes.amount,
+      rawPayload: {},
+    });
+
+    // Kurangi saldo zakat umum agar refund berikutnya menjadi negatif tanpa konfirmasi
+    await createLedgerAdjustment(
+      { id: admin1.id, role: Role.ADMIN },
+      {
+        entryType: LedgerEntryType.ADJUSTMENT,
+        fundType: FundType.ZAKAT,
+        amount: "-50000",
+        referenceType: "ZAKAT",
+        referenceId: zktRes.zakatTransactionId,
+        reason: "Koreksi uji sebelum penolakan refund.",
+      },
+    );
+
+    const rejectedRefund = await createLedgerAdjustment(
+      { id: admin1.id, role: Role.ADMIN },
+      {
+        entryType: LedgerEntryType.REFUND_OUT,
+        fundType: FundType.ZAKAT,
+        amount: zktRes.amount,
+        referenceType: "ZAKAT",
+        referenceId: zktRes.zakatTransactionId,
+        reason: "Refund ditolak karena saldo negatif.",
+        confirmNegativeBalance: false,
+      },
+    );
+    expect(rejectedRefund).toMatchObject({ ok: false, statusCode: 409 });
+
+    const zktAfter = await prisma.zakatTransaction.findUnique({
+      where: { id: zktRes.zakatTransactionId },
+      select: { status: true },
+    });
+    expect(zktAfter?.status).toBe(DonationStatus.PAID);
+
+    // Dua aktivasi konfigurasi nisab serentak hanya menyisakan tepat 1 konfigurasi aktif
+    const cfgPayload = {
+      effectiveFrom: "2026-12-14",
+      goldPricePerGram: 1500000,
+      nisabGoldGrams: 85,
+      nisabIncomeMonthly: 10625000,
+      nisabMaal: 127500000,
+      rateIncome: 0.025,
+      rateMaal: 0.025,
+      fitrahAmountPerPerson: 50000,
+      fitrahRiceKgPerPerson: 2.5,
+      hijriYear: 1447,
+      sourceNote: "SK Uji Konkurensi 1447 H",
+    };
+    const [cfg1, cfg2] = await Promise.all([
+      saveAndActivateZakatConfig(cfgPayload, { actor: { id: admin1.id, role: Role.ADMIN } }),
+      saveAndActivateZakatConfig(cfgPayload, { actor: { id: admin2.id, role: Role.ADMIN } }),
+    ]);
+    expect(cfg1.ok && cfg2.ok).toBe(true);
+    const activeCount = await prisma.zakatCalculationConfig.count({
+      where: { isActive: true },
+    });
+    expect(activeCount).toBe(1);
+
+    const report = await verifyFinancialInvariants(prisma);
+    expect(report.checks.filter((c) => !c.passed)).toEqual([]);
+    expect(report.passed).toBe(true);
   });
 });

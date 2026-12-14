@@ -77,28 +77,35 @@ const prismaRepo: ListUserZakatRepository = {
         : {}),
     };
 
-    const [total, items, aggregatePaid] = await prisma.$transaction([
+    const [total, aggregatePaid] = await prisma.$transaction([
       prisma.zakatTransaction.count({ where }),
-      prisma.zakatTransaction.findMany({
-        where,
-        orderBy: { createdAt: "desc" },
-        skip,
-        take,
-        select: {
-          id: true,
-          orderId: true,
-          zakatType: true,
-          amount: true,
-          status: true,
-          createdAt: true,
-          paidAt: true,
-        },
-      }),
       prisma.zakatTransaction.aggregate({
         where: { userId, status: DonationStatus.PAID },
         _sum: { amount: true },
       }),
     ]);
+
+    const totalPages = Math.max(1, Math.ceil(total / take));
+    const safeSkip = Math.min(skip, (totalPages - 1) * take);
+
+    const items =
+      total === 0
+        ? []
+        : await prisma.zakatTransaction.findMany({
+            where,
+            orderBy: { createdAt: "desc" },
+            skip: safeSkip,
+            take,
+            select: {
+              id: true,
+              orderId: true,
+              zakatType: true,
+              amount: true,
+              status: true,
+              createdAt: true,
+              paidAt: true,
+            },
+          });
 
     return {
       total,

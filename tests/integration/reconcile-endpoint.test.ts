@@ -64,4 +64,20 @@ describe("POST /api/payments/reconcile integration", () => {
     });
     expect(res.status).toBe(400);
   });
+
+  it("rejects cross-origin requests with 403", async () => {
+    const req = new Request("http://localhost:3000/api/payments/reconcile", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "https://evil.example",
+      },
+      body: JSON.stringify({ orderId: "ZKT-20261212-TESTZKT001" }),
+    });
+
+    const res = await handleReconcileRequest(req, {
+      rateLimitStore: new MemoryRateLimitStore(),
+    });
+    expect(res.status).toBe(403);
+  });
 });

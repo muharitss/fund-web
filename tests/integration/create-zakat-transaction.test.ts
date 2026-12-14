@@ -235,4 +235,21 @@ describe("createZakatTransaction integration", () => {
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.statusCode).toBe(422);
   });
+
+  it("rejects with 409 when expectedConfigId does not match active config", async () => {
+    const { repo } = createInMemoryRepo();
+    const res = await createZakatTransaction(
+      {
+        calculation: { zakatType: "FITRAH", personCount: 1, paymentMode: "MONEY" },
+        expectedConfigId: "cfg_outdated",
+        muzakkiName: "Budi",
+        muzakkiEmail: "budi@example.com",
+        isAnonymous: false,
+      },
+      { clientIp: "10.0.0.5" },
+      { repo, rateLimitStore: new MemoryRateLimitStore() },
+    );
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.statusCode).toBe(409);
+  });
 });

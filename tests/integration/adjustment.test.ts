@@ -171,4 +171,36 @@ describe("Ledger adjustment & refund recording", () => {
       }),
     );
   });
+
+  it("rejects REFUND_OUT when amount differs from zakat transaction amount", async () => {
+    const executeAdjustmentInTx = vi.fn();
+    const repo: AdjustmentRepository = {
+      findReference: async () => ({
+        id: "zkt-1",
+        orderId: "ZKT-1",
+        programId: null,
+        programCategoryType: null,
+        status: DonationStatus.PAID,
+        amount: "250000.00",
+      }),
+      executeAdjustmentInTx,
+    };
+
+    const res = await createLedgerAdjustment(
+      ADMIN,
+      {
+        entryType: LedgerEntryType.REFUND_OUT,
+        fundType: FundType.ZAKAT,
+        amount: "50000",
+        referenceType: "ZAKAT",
+        referenceId: "zkt-1",
+        reason: "Nominal salah saat input refund.",
+      },
+      {},
+      { repo },
+    );
+
+    expect(res).toMatchObject({ ok: false, statusCode: 400 });
+    expect(executeAdjustmentInTx).not.toHaveBeenCalled();
+  });
 });

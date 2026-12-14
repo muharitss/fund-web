@@ -44,6 +44,7 @@ export default async function ZakatStatusPage({
           expiresAt: zakat.expiresAt ? zakat.expiresAt.toISOString() : null,
           snapToken: zakat.snapToken,
         }}
+        nowIso={new Date().toISOString()}
         midtransClientKey={process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY?.trim()}
         midtransIsProduction={midtransIsProduction}
         isDevMockMode={isDevMockMode}

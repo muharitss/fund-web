@@ -53,6 +53,7 @@ const prismaRepo: RequestWithdrawalRepository = {
           id: true,
           status: true,
           organizerId: true,
+          category: { select: { type: true } },
           organizer: {
             select: { id: true, userId: true, verificationStatus: true },
           },
@@ -86,7 +87,11 @@ const prismaRepo: RequestWithdrawalRepository = {
         };
       }
 
-      const balance = await getProgramAvailableBalance(tx, program.id);
+      const balance = await getProgramAvailableBalance(
+        tx,
+        program.id,
+        program.category.type,
+      );
       if (toMoneyCents(input.amount) > toMoneyCents(balance.availableBalance)) {
         return {
           ok: false as const,

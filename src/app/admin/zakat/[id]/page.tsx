@@ -58,18 +58,49 @@ export default async function AdminZakatDetailPage({
             <span>
               {zakat.muzakkiEmail ?? "-"} / {zakat.muzakkiPhone ?? "-"}
             </span>
+            <span className="text-ink-500">Akun Pengguna</span>
+            <span>
+              {zakat.user ? (
+                <Link
+                  href={`/admin/pengguna/${zakat.user.id}`}
+                  className="font-medium text-primary hover:underline"
+                >
+                  {zakat.user.name ?? zakat.user.email}
+                </Link>
+              ) : (
+                "Guest"
+              )}
+            </span>
             <span className="text-ink-500">Waktu Lunas</span>
             <span>{zakat.paidAt ? formatDate(zakat.paidAt, "datetime") : "-"}</span>
           </div>
         </Card>
 
         <Card className="space-y-2 text-xs">
-          <h3 className="text-sm font-bold text-ink-900">Snapshot Perhitungan</h3>
-          <pre className="max-h-40 overflow-auto rounded-lg bg-slate-50 p-2 text-[11px] text-ink-700">
-            {JSON.stringify(zakat.calculationSnapshot, null, 2)}
-          </pre>
+          <h3 className="text-sm font-bold text-ink-900">PaymentTransaction</h3>
+          {zakat.payment ? (
+            <div className="grid grid-cols-2 gap-2">
+              <span className="text-ink-500">Provider</span>
+              <span>{zakat.payment.provider}</span>
+              <span className="text-ink-500">Status Payment</span>
+              <StatusBadge status={zakat.payment.status} />
+              <span className="text-ink-500">Metode Bayar</span>
+              <span>{zakat.payment.paymentType ?? "-"}</span>
+              <span className="text-ink-500">Provider Tx ID</span>
+              <span className="break-all">{zakat.payment.providerTransactionId ?? "-"}</span>
+            </div>
+          ) : (
+            <p className="text-ink-500">Belum ada catatan PaymentTransaction.</p>
+          )}
         </Card>
       </div>
+
+      <Card className="space-y-2 text-xs">
+        <h3 className="text-sm font-bold text-ink-900">Snapshot Perhitungan</h3>
+        <pre className="max-h-48 overflow-auto rounded-lg bg-slate-50 p-2 text-[11px] text-ink-700">
+          {JSON.stringify(zakat.calculationSnapshot, null, 2)}
+        </pre>
+      </Card>
 
       <Card>
         <TransactionAdminActions
@@ -123,6 +154,26 @@ export default async function AdminZakatDetailPage({
           )}
         </Card>
       </div>
+
+      <Card className="space-y-3">
+        <h3 className="text-sm font-bold text-ink-900">
+          Riwayat Audit ({zakat.auditLogs.length})
+        </h3>
+        {zakat.auditLogs.length === 0 ? (
+          <p className="text-xs text-ink-500">Belum ada catatan audit.</p>
+        ) : (
+          <ul className="divide-y divide-border-subtle text-xs">
+            {zakat.auditLogs.map((log) => (
+              <li key={log.id} className="flex items-center justify-between gap-2 py-2">
+                <span className="font-semibold text-ink-900">
+                  {log.action} · {log.actorType}
+                </span>
+                <span className="text-ink-500">{formatDate(log.createdAt, "datetime")}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
     </div>
   );
 }

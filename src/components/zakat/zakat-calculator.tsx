@@ -1,10 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { Calculator, CheckCircle2, Info } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DONATION_MAX_AMOUNT } from "@/config/donation";
 import { ZAKAT_DISCLAIMER } from "@/config/zakat";
 import {
   calculateFitrahZakat,
@@ -94,7 +96,9 @@ export function ZakatCalculator({
     return calculateFitrahZakat(calculationInput, config);
   }, [calculationInput, config]);
 
-  const canPay = result.isObligatory && result.zakatAmount > 0;
+  const isObligatory = result.isObligatory && result.zakatAmount > 0;
+  const exceedsOnlineMax = result.zakatAmount > DONATION_MAX_AMOUNT;
+  const canPay = isObligatory && !exceedsOnlineMax;
 
   return (
     <div className="space-y-4">
@@ -166,8 +170,8 @@ export function ZakatCalculator({
             <Calculator className="h-4 w-4 text-primary" aria-hidden="true" />
             <span>Hasil Perhitungan</span>
           </div>
-          <Badge variant={canPay ? "success" : "neutral"}>
-            {canPay ? "Wajib Zakat" : "Belum Wajib"}
+          <Badge variant={isObligatory ? "success" : "neutral"}>
+            {isObligatory ? "Wajib Zakat" : "Belum Wajib"}
           </Badge>
         </div>
 
@@ -186,6 +190,18 @@ export function ZakatCalculator({
         <p className="text-xs leading-relaxed text-ink-700">
           {result.explanation}
         </p>
+
+        {isObligatory && exceedsOnlineMax && (
+          <div className="rounded-lg border border-amber-200 bg-warning-soft/70 p-3 text-xs leading-relaxed text-amber-900">
+            Nominal zakat melebihi batas transaksi online (
+            {formatRupiah(DONATION_MAX_AMOUNT)}). Silakan hubungi lembaga/amil
+            melalui halaman{" "}
+            <Link href="/tentang" className="font-semibold underline">
+              Tentang Kami
+            </Link>{" "}
+            untuk penunaian langsung.
+          </div>
+        )}
 
         <Button
           type="button"
@@ -210,9 +226,10 @@ export function ZakatCalculator({
       </Card>
 
       <ZakatCheckoutSheet
-        key={`${activeTab}-${result.zakatAmount}-${checkoutOpen}`}
+        key={`${activeTab}-${result.zakatAmount}-${config.id}`}
         open={checkoutOpen}
         onClose={() => setCheckoutOpen(false)}
+        configId={config.id}
         calculation={calculationInput}
         calculatedAmount={result.zakatAmount}
         initialUser={initialUser}

@@ -244,30 +244,56 @@ export async function verifyFinancialInvariants(
     }
   }
 
-  // 3. Tiap zakat PAID punya tepat 1 ZAKAT_IN (fundType=ZAKAT, programId=null); tidak ada zakat masuk total program
+  // 3. Tiap zakat PAID punya tepat 1 ZAKAT_IN (fundType=ZAKAT, programId=null); zakat REFUNDED punya 1 ZAKAT_IN & 1 REFUND_OUT
   const inv3Violations: string[] = [];
   for (const z of zakatTxs) {
-    if (z.status !== DonationStatus.PAID) continue;
-    if (!z.paidAt) {
-      inv3Violations.push(`Zakat PAID ${z.orderId} (${z.id}): paidAt kosong`);
-    }
-    const refs = (ledgersByRef.get(`ZAKAT:${z.id}`) ?? []).filter(
-      (l) => l.entryType === LedgerEntryType.ZAKAT_IN && l.fundType === FundType.ZAKAT,
-    );
-    if (refs.length !== 1) {
-      inv3Violations.push(
-        `Zakat PAID ${z.orderId} (${z.id}): jumlah ledger ZAKAT_IN=${refs.length} (harus 1)`,
-      );
-    } else {
-      if (refs[0]!.programId !== null) {
-        inv3Violations.push(
-          `Zakat PAID ${z.orderId} (${z.id}): ledger memiliki programId=${refs[0]!.programId}`,
-        );
+    if (z.status === DonationStatus.PAID) {
+      if (!z.paidAt) {
+        inv3Violations.push(`Zakat PAID ${z.orderId} (${z.id}): paidAt kosong`);
       }
-      if (toMoneyCents(refs[0]!.amount) !== toMoneyCents(z.amount)) {
+      const refs = (ledgersByRef.get(`ZAKAT:${z.id}`) ?? []).filter(
+        (l) => l.entryType === LedgerEntryType.ZAKAT_IN && l.fundType === FundType.ZAKAT,
+      );
+      if (refs.length !== 1) {
         inv3Violations.push(
-          `Zakat PAID ${z.orderId} (${z.id}): nominal ledger tidak sama dengan transaksi`,
+          `Zakat PAID ${z.orderId} (${z.id}): jumlah ledger ZAKAT_IN=${refs.length} (harus 1)`,
         );
+      } else {
+        if (refs[0]!.programId !== null) {
+          inv3Violations.push(
+            `Zakat PAID ${z.orderId} (${z.id}): ledger memiliki programId=${refs[0]!.programId}`,
+          );
+        }
+        if (toMoneyCents(refs[0]!.amount) !== toMoneyCents(z.amount)) {
+          inv3Violations.push(
+            `Zakat PAID ${z.orderId} (${z.id}): nominal ledger tidak sama dengan transaksi`,
+          );
+        }
+      }
+    } else if (z.status === DonationStatus.REFUNDED) {
+      const refs = ledgersByRef.get(`ZAKAT:${z.id}`) ?? [];
+      const inflows = refs.filter(
+        (l) => l.entryType === LedgerEntryType.ZAKAT_IN && l.fundType === FundType.ZAKAT,
+      );
+      const refunds = refs.filter(
+        (l) => l.entryType === LedgerEntryType.REFUND_OUT && l.fundType === FundType.ZAKAT,
+      );
+      if (inflows.length !== 1 || refunds.length !== 1) {
+        inv3Violations.push(
+          `Zakat REFUNDED ${z.orderId} (${z.id}): ZAKAT_IN=${inflows.length}, REFUND_OUT=${refunds.length}`,
+        );
+      } else {
+        const expectedCents = toMoneyCents(z.amount);
+        if (toMoneyCents(inflows[0]!.amount) !== expectedCents) {
+          inv3Violations.push(
+            `Zakat REFUNDED ${z.orderId} (${z.id}): nominal ZAKAT_IN tidak sama dengan transaksi`,
+          );
+        }
+        if (toMoneyCents(refunds[0]!.amount) !== -expectedCents) {
+          inv3Violations.push(
+            `Zakat REFUNDED ${z.orderId} (${z.id}): nominal REFUND_OUT tidak sama dengan -nominal transaksi`,
+          );
+        }
       }
     }
   }
@@ -309,12 +335,18 @@ export async function verifyFinancialInvariants(
   // 5. Pencairan PAID <= dana masuk bersih program & saldo tersedia >= 0 & tepat 1 WITHDRAWAL_OUT
   const inv5Violations: string[] = [];
   for (const program of programs) {
+    const isZakatProgram = program.category.type === ProgramCategoryType.ZAKAT;
+    const expectedFundType = isZakatProgram ? FundType.ZAKAT : FundType.DONATION;
+    const expectedInflowType = isZakatProgram
+      ? LedgerEntryType.ZAKAT_IN
+      : LedgerEntryType.DONATION_IN;
+
     const netInCents = ledgers
       .filter(
         (l) =>
           l.programId === program.id &&
-          l.fundType === FundType.DONATION &&
-          (l.entryType === LedgerEntryType.DONATION_IN ||
+          l.fundType === expectedFundType &&
+          (l.entryType === expectedInflowType ||
             l.entryType === LedgerEntryType.REFUND_OUT ||
             l.entryType === LedgerEntryType.ADJUSTMENT),
       )
@@ -347,12 +379,21 @@ export async function verifyFinancialInvariants(
   }
   for (const wd of withdrawals) {
     if (wd.status !== WithdrawalStatus.PAID) continue;
+    const program = programMap.get(wd.programId);
+    const expectedFundType =
+      program?.category.type === ProgramCategoryType.ZAKAT
+        ? FundType.ZAKAT
+        : FundType.DONATION;
     const refs = (ledgersByRef.get(`WITHDRAWAL:${wd.id}`) ?? []).filter(
       (l) => l.entryType === LedgerEntryType.WITHDRAWAL_OUT,
     );
     if (refs.length !== 1) {
       inv5Violations.push(
         `Withdrawal PAID ${wd.id}: jumlah ledger WITHDRAWAL_OUT=${refs.length} (harus 1)`,
+      );
+    } else if (refs[0]!.fundType !== expectedFundType) {
+      inv5Violations.push(
+        `Withdrawal PAID ${wd.id}: fundType ledger=${refs[0]!.fundType} != ${expectedFundType}`,
       );
     }
   }

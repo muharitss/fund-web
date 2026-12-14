@@ -7,6 +7,7 @@ import {
   type ActiveZakatConfig,
 } from "@/features/zakat/services/get-active-config";
 import { prisma } from "@/lib/db/prisma";
+import { getUniqueViolationTarget } from "@/lib/db/prisma-errors";
 import { toMoneyCents } from "@/lib/utils/money";
 import { generateZakatOrderId } from "@/lib/utils/order-id";
 import {
@@ -16,13 +17,6 @@ import {
 } from "@/lib/utils/rate-limit";
 import { idempotencyKeySchema } from "@/lib/validations/donation";
 import { createZakatTransactionSchema } from "@/lib/validations/zakat";
-
-export interface CreatedZakatRef {
-  id: string;
-  orderId: string;
-  amount: string;
-  calculatedAmount: number;
-}
 
 export interface ExistingZakatIdempotencyRef {
   id: string;
@@ -49,22 +43,6 @@ export interface CreateZakatRepository {
     configId: string;
     isAnonymous: boolean;
   }): Promise<{ id: string; orderId: string; amount: { toString(): string } }>;
-}
-
-function getUniqueViolationTarget(error: unknown): string[] {
-  if (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { code?: unknown }).code === "P2002" &&
-    "meta" in error
-  ) {
-    const meta = (error as { meta?: { target?: unknown } }).meta;
-    if (Array.isArray(meta?.target)) {
-      return meta.target.map((item) => String(item));
-    }
-  }
-  return [];
 }
 
 const prismaRepo: CreateZakatRepository = {
@@ -214,6 +192,18 @@ export async function createZakatTransaction(
       ok: false,
       statusCode: 422,
       message: "Konfigurasi nisab zakat belum tersedia.",
+    };
+  }
+
+  if (
+    parsed.data.expectedConfigId &&
+    parsed.data.expectedConfigId !== config.id
+  ) {
+    return {
+      ok: false,
+      statusCode: 409,
+      message:
+        "Konfigurasi nisab zakat telah diperbarui. Muat ulang halaman untuk melihat hasil perhitungan terbaru.",
     };
   }
 

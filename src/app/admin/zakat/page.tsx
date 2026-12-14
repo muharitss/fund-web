@@ -70,6 +70,8 @@ export default async function AdminZakatPage({
   if (q) exportParams.set("q", q);
   if (status) exportParams.set("status", status);
   if (zakatType) exportParams.set("zakatType", zakatType);
+  if (donorType) exportParams.set("donorType", donorType);
+  if (anonymous) exportParams.set("anonymous", anonymous);
   if (dateFrom) exportParams.set("dateFrom", dateFrom);
   if (dateTo) exportParams.set("dateTo", dateTo);
 

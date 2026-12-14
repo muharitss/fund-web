@@ -48,6 +48,7 @@ export default async function DonationStatusPage({
             : null,
           snapToken: donation.snapToken,
         }}
+        nowIso={new Date().toISOString()}
         midtransClientKey={process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY?.trim()}
         midtransIsProduction={midtransIsProduction}
         isDevMockMode={isDevMockMode}

@@ -4,11 +4,10 @@ import { ZAKAT_INPUT_MAX_AMOUNT, ZAKAT_MAX_PERSON_COUNT } from "@/config/zakat";
 import {
   donationHistoryStatusFilterSchema,
   historySearchSchema,
+  INDONESIAN_PHONE_REGEX,
   normalizeIndonesianPhone,
   sanitizePlainText,
 } from "@/lib/validations/donation";
-
-const INDONESIAN_PHONE_REGEX = /^(?:\+62|62|0)8[1-9][0-9]{7,11}$/;
 
 const nonNegativeRupiah = (label: string) =>
   z
@@ -74,6 +73,7 @@ export type ZakatCalculationSchemaInput = z.infer<
 export const createZakatTransactionSchema = z
   .object({
     calculation: zakatCalculationInputSchema,
+    expectedConfigId: z.string().trim().min(1).max(64).optional(),
     customAmount: z
       .number({ invalid_type_error: "Nominal bayar harus berupa angka" })
       .int("Nominal bayar harus bilangan bulat Rupiah")

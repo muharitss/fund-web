@@ -11,12 +11,16 @@ import {
   type SaveZakatConfigActionState,
 } from "@/features/zakat/actions/save-config-action";
 import type { ActiveZakatConfig } from "@/features/zakat/services/get-active-config";
+import { formatJakartaDateInput } from "@/lib/utils/format";
 
 const INITIAL_STATE: SaveZakatConfigActionState = { status: "idle" };
 
 function toDateInputValue(iso?: string): string {
-  if (!iso) return new Date().toISOString().slice(0, 10);
-  return iso.slice(0, 10);
+  const date = iso ? new Date(iso) : new Date();
+  if (Number.isNaN(date.getTime())) {
+    return formatJakartaDateInput(new Date());
+  }
+  return formatJakartaDateInput(date);
 }
 
 export interface ZakatConfigFormProps {
@@ -28,6 +32,9 @@ export function ZakatConfigForm({ activeConfig }: ZakatConfigFormProps) {
     saveZakatConfigAction,
     INITIAL_STATE,
   );
+  const [effectiveFrom, setEffectiveFrom] = useState(() =>
+    toDateInputValue(activeConfig?.effectiveFrom),
+  );
   const [goldPrice, setGoldPrice] = useState(
     activeConfig?.goldPricePerGram ?? "",
   );
@@ -38,6 +45,18 @@ export function ZakatConfigForm({ activeConfig }: ZakatConfigFormProps) {
   const [nisabMonthly, setNisabMonthly] = useState(
     activeConfig?.nisabIncomeMonthly ?? "",
   );
+  const [rateIncome, setRateIncome] = useState(activeConfig?.rateIncome ?? "");
+  const [rateMaal, setRateMaal] = useState(activeConfig?.rateMaal ?? "");
+  const [fitrahAmount, setFitrahAmount] = useState(
+    activeConfig?.fitrahAmountPerPerson ?? "",
+  );
+  const [fitrahRiceKg, setFitrahRiceKg] = useState(
+    activeConfig?.fitrahRiceKgPerPerson ?? "",
+  );
+  const [hijriYear, setHijriYear] = useState(
+    activeConfig?.hijriYear ? String(activeConfig.hijriYear) : "",
+  );
+  const [sourceNote, setSourceNote] = useState(activeConfig?.sourceNote ?? "");
 
   function handleDeriveNisab() {
     const price = Number(goldPrice);
@@ -97,7 +116,8 @@ export function ZakatConfigForm({ activeConfig }: ZakatConfigFormProps) {
             name="effectiveFrom"
             type="date"
             label="Berlaku Mulai"
-            defaultValue={toDateInputValue(activeConfig?.effectiveFrom)}
+            value={effectiveFrom}
+            onChange={(e) => setEffectiveFrom(e.target.value)}
             error={state.fieldErrors?.effectiveFrom}
             required
           />
@@ -154,7 +174,8 @@ export function ZakatConfigForm({ activeConfig }: ZakatConfigFormProps) {
             min="0.00001"
             max="0.99999"
             label="Tarif Zakat Penghasilan (desimal)"
-            defaultValue={activeConfig?.rateIncome ?? ""}
+            value={rateIncome}
+            onChange={(e) => setRateIncome(e.target.value)}
             placeholder="Contoh: 0.025"
             error={state.fieldErrors?.rateIncome}
             required
@@ -166,7 +187,8 @@ export function ZakatConfigForm({ activeConfig }: ZakatConfigFormProps) {
             min="0.00001"
             max="0.99999"
             label="Tarif Zakat Maal (desimal)"
-            defaultValue={activeConfig?.rateMaal ?? ""}
+            value={rateMaal}
+            onChange={(e) => setRateMaal(e.target.value)}
             placeholder="Contoh: 0.025"
             error={state.fieldErrors?.rateMaal}
             required
@@ -177,7 +199,8 @@ export function ZakatConfigForm({ activeConfig }: ZakatConfigFormProps) {
             step="0.01"
             min="1"
             label="Zakat Fitrah / Jiwa (Rp)"
-            defaultValue={activeConfig?.fitrahAmountPerPerson ?? ""}
+            value={fitrahAmount}
+            onChange={(e) => setFitrahAmount(e.target.value)}
             placeholder="Contoh: 45000"
             error={state.fieldErrors?.fitrahAmountPerPerson}
             required
@@ -188,7 +211,8 @@ export function ZakatConfigForm({ activeConfig }: ZakatConfigFormProps) {
             step="0.001"
             min="0.001"
             label="Takaran Beras Fitrah / Jiwa (kg, opsional)"
-            defaultValue={activeConfig?.fitrahRiceKgPerPerson ?? ""}
+            value={fitrahRiceKg}
+            onChange={(e) => setFitrahRiceKg(e.target.value)}
             placeholder="Contoh: 2.5"
             error={state.fieldErrors?.fitrahRiceKgPerPerson}
           />
@@ -198,7 +222,8 @@ export function ZakatConfigForm({ activeConfig }: ZakatConfigFormProps) {
             min="1400"
             max="1600"
             label="Tahun Hijriah (opsional)"
-            defaultValue={activeConfig?.hijriYear ?? ""}
+            value={hijriYear}
+            onChange={(e) => setHijriYear(e.target.value)}
             placeholder="Contoh: 1447"
             error={state.fieldErrors?.hijriYear}
           />
@@ -207,7 +232,8 @@ export function ZakatConfigForm({ activeConfig }: ZakatConfigFormProps) {
         <Textarea
           name="sourceNote"
           label="Sumber Rujukan / Ketetapan Resmi (Wajib)"
-          defaultValue={activeConfig?.sourceNote ?? ""}
+          value={sourceNote}
+          onChange={(e) => setSourceNote(e.target.value)}
           placeholder="Contoh: SK BAZNAS No. ... Tahun ... tentang Nilai Nisab Zakat"
           rows={3}
           error={state.fieldErrors?.sourceNote}

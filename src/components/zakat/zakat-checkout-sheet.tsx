@@ -7,14 +7,22 @@ import { openMidtransSnap } from "@/components/donation/snap-loader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { DONATION_MAX_AMOUNT } from "@/config/donation";
 import { ZAKAT_TYPE_LABELS } from "@/config/zakat";
 import type { ZakatCalculationInput } from "@/features/zakat/calculators";
 import { formatRupiah } from "@/lib/utils/format";
 import { RupiahInput } from "./rupiah-input";
 
+function createIdempotencyKey(): string {
+  return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
 export interface ZakatCheckoutSheetProps {
   open: boolean;
   onClose: () => void;
+  configId: string;
   calculation: ZakatCalculationInput;
   calculatedAmount: number;
   initialUser?: {
@@ -28,6 +36,7 @@ export interface ZakatCheckoutSheetProps {
 export function ZakatCheckoutSheet({
   open,
   onClose,
+  configId,
   calculation,
   calculatedAmount,
   initialUser,
@@ -41,11 +50,7 @@ export function ZakatCheckoutSheet({
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [useCustomAmount, setUseCustomAmount] = useState(false);
   const [customAmount, setCustomAmount] = useState(calculatedAmount);
-  const [idempotencyKey] = useState(() =>
-    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-      ? crypto.randomUUID()
-      : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-  );
+  const [idempotencyKey, setIdempotencyKey] = useState(createIdempotencyKey);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -74,6 +79,7 @@ export function ZakatCheckoutSheet({
         },
         body: JSON.stringify({
           calculation,
+          expectedConfigId: configId,
           ...(useCustomAmount ? { customAmount } : {}),
           muzakkiName,
           muzakkiEmail: muzakkiEmail || undefined,
@@ -158,6 +164,7 @@ export function ZakatCheckoutSheet({
               if (e.target.checked && customAmount < calculatedAmount) {
                 setCustomAmount(calculatedAmount);
               }
+              setIdempotencyKey(createIdempotencyKey());
             }}
             className="h-5 w-5 rounded border-border-strong text-primary focus:ring-primary"
           />
@@ -168,8 +175,12 @@ export function ZakatCheckoutSheet({
           <RupiahInput
             label="Nominal Zakat yang Dibayar"
             value={customAmount}
-            onChange={setCustomAmount}
-            helperText={`Minimal ${formatRupiah(calculatedAmount)}`}
+            max={DONATION_MAX_AMOUNT}
+            onChange={(nextValue) => {
+              setCustomAmount(nextValue);
+              setIdempotencyKey(createIdempotencyKey());
+            }}
+            helperText={`Minimal ${formatRupiah(calculatedAmount)} · Maksimal ${formatRupiah(DONATION_MAX_AMOUNT)}`}
             error={fieldErrors.customAmount}
           />
         )}

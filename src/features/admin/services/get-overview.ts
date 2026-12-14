@@ -8,8 +8,9 @@ import {
   ProgramStatus,
   VerificationStatus,
   WithdrawalStatus,
-  ZakatType,
+  type ZakatType,
 } from "@prisma/client";
+import { ZAKAT_TYPE_LABELS } from "@/config/zakat";
 import { prisma } from "@/lib/db/prisma";
 import { formatMoneyCents, toMoneyCents } from "@/lib/utils/money";
 
@@ -215,7 +216,10 @@ export function buildDailyDonationTrend(
 const defaultRepo: AdminOverviewRepository = {
   async getDonationPaidSummary() {
     const agg = await prisma.donation.aggregate({
-      where: { status: DonationStatus.PAID },
+      where: {
+        status: DonationStatus.PAID,
+        program: { category: { type: { not: ProgramCategoryType.ZAKAT } } },
+      },
       _sum: { amount: true },
       _count: { _all: true },
     });
@@ -225,14 +229,27 @@ const defaultRepo: AdminOverviewRepository = {
     };
   },
   async getZakatPaidSummary() {
-    const agg = await prisma.zakatTransaction.aggregate({
-      where: { status: DonationStatus.PAID },
-      _sum: { amount: true },
-      _count: { _all: true },
-    });
+    const [zakatAgg, zakatProgramAgg] = await Promise.all([
+      prisma.zakatTransaction.aggregate({
+        where: { status: DonationStatus.PAID },
+        _sum: { amount: true },
+        _count: { _all: true },
+      }),
+      prisma.donation.aggregate({
+        where: {
+          status: DonationStatus.PAID,
+          program: { category: { type: ProgramCategoryType.ZAKAT } },
+        },
+        _sum: { amount: true },
+        _count: { _all: true },
+      }),
+    ]);
+    const totalCents =
+      toMoneyCents(zakatAgg._sum.amount?.toString() ?? "0") +
+      toMoneyCents(zakatProgramAgg._sum.amount?.toString() ?? "0");
     return {
-      totalAmount: agg._sum.amount?.toString() ?? "0",
-      count: agg._count._all,
+      totalAmount: formatMoneyCents(totalCents),
+      count: zakatAgg._count._all + zakatProgramAgg._count._all,
     };
   },
   async getOperationalCounts() {
@@ -400,12 +417,6 @@ const defaultRepo: AdminOverviewRepository = {
   },
 };
 
-const ZAKAT_TYPE_LABEL: Record<ZakatType, string> = {
-  INCOME: "Zakat Penghasilan",
-  MAAL: "Zakat Maal",
-  FITRAH: "Zakat Fitrah",
-};
-
 export async function getAdminOverview(
   options: { repo?: AdminOverviewRepository; now?: Date } = {},
 ): Promise<AdminOverviewData> {
@@ -461,7 +472,7 @@ export async function getAdminOverview(
       actorName: z.isAnonymous ? `${z.muzakkiName} (Anonim)` : z.muzakkiName,
       amount: z.amount.toString(),
       status: z.status,
-      subLabel: ZAKAT_TYPE_LABEL[z.zakatType],
+      subLabel: ZAKAT_TYPE_LABELS[z.zakatType],
       createdAt: z.createdAt,
     })),
   ]
