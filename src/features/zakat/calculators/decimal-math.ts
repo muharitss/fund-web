@@ -57,3 +57,12 @@ export function multiplyDecimalByInt(raw: string, count: number): string {
   const frac = str.slice(-scale).replace(/0+$/, "");
   return frac ? `${whole}.${frac}` : whole;
 }
+
+/** Format angka desimal untuk tampilan Indonesia (contoh: "2.500" -> "2,5", "10" -> "10"). */
+export function formatDecimalId(raw: string): string {
+  const trimmed = raw.trim();
+  const normalized = trimmed.includes(".")
+    ? trimmed.replace(/\.?0+$/, "")
+    : trimmed;
+  return normalized.replace(".", ",");
+}

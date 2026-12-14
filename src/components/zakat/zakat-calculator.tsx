@@ -14,6 +14,7 @@ import {
   type IncomePeriod,
   type ZakatCalculationInput,
 } from "@/features/zakat/calculators";
+import { formatDecimalId } from "@/features/zakat/calculators/decimal-math";
 import type { ActiveZakatConfig } from "@/features/zakat/services/get-active-config";
 import { cn } from "@/lib/utils/cn";
 import { formatRupiah } from "@/lib/utils/format";
@@ -177,7 +178,7 @@ export function ZakatCalculator({
           </p>
           {result.zakatType === "FITRAH" && result.riceKgTotal && (
             <p className="text-xs text-ink-700">
-              Setara {result.riceKgTotal} kg beras
+              Setara {formatDecimalId(result.riceKgTotal)} kg beras
             </p>
           )}
         </div>

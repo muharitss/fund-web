@@ -61,13 +61,13 @@ describe("calculateIncomeZakat", () => {
     expect(ceilCase.zakatAmount).toBe(250_001);
   });
 
-  it("supports yearly period using 12x nisab and 12x net income", () => {
+  it("supports yearly period using 12x nisab and annual inputs directly", () => {
     const yearly = calculateIncomeZakat(
       {
         period: "YEARLY",
-        monthlyIncome: 8_000_000,
-        otherMonthlyIncome: 1_000_000,
-        monthlyDebt: 1_000_000,
+        monthlyIncome: 96_000_000,
+        otherMonthlyIncome: 12_000_000,
+        monthlyDebt: 12_000_000,
       },
       CONFIG,
     );
@@ -75,5 +75,18 @@ describe("calculateIncomeZakat", () => {
     expect(yearly.netAmount).toBe(96_000_000);
     expect(yearly.isObligatory).toBe(true);
     expect(yearly.zakatAmount).toBe(2_400_000);
+
+    const yearlyBelow = calculateIncomeZakat(
+      {
+        period: "YEARLY",
+        monthlyIncome: 8_000_000,
+        otherMonthlyIncome: 0,
+        monthlyDebt: 0,
+      },
+      CONFIG,
+    );
+    expect(yearlyBelow.netAmount).toBe(8_000_000);
+    expect(yearlyBelow.isObligatory).toBe(false);
+    expect(yearlyBelow.zakatAmount).toBe(0);
   });
 });

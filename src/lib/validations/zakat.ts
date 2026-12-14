@@ -24,8 +24,8 @@ export const zakatIncomeInputSchema = z
   .object({
     zakatType: z.literal("INCOME"),
     period: z.enum(["MONTHLY", "YEARLY"]).default("MONTHLY"),
-    monthlyIncome: nonNegativeRupiah("Penghasilan bulanan"),
-    otherMonthlyIncome: nonNegativeRupiah("Penghasilan lain per bulan").default(0),
+    monthlyIncome: nonNegativeRupiah("Penghasilan / gaji"),
+    otherMonthlyIncome: nonNegativeRupiah("Penghasilan lain").default(0),
     monthlyDebt: nonNegativeRupiah("Cicilan atau utang jatuh tempo").default(0),
   })
   .strict();

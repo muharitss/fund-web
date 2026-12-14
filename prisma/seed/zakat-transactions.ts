@@ -61,7 +61,7 @@ export const DEMO_ZAKAT_SPECS: DemoZakatTxSpec[] = [
     calculation: {
       zakatType: "INCOME",
       period: "YEARLY",
-      monthlyIncome: 12_000_000,
+      monthlyIncome: 144_000_000,
       otherMonthlyIncome: 0,
       monthlyDebt: 0,
     },

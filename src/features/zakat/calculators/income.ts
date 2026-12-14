@@ -5,6 +5,7 @@ export type IncomePeriod = "MONTHLY" | "YEARLY";
 
 export interface IncomeZakatInput {
   period: IncomePeriod;
+  // Nilai mengikuti period (bulanan saat MONTHLY, tahunan saat YEARLY); nama field dipertahankan untuk kompatibilitas API/snapshot.
   monthlyIncome: number;
   otherMonthlyIncome: number;
   monthlyDebt: number;
@@ -31,13 +32,12 @@ export function calculateIncomeZakat(
   input: IncomeZakatInput,
   config: Pick<ActiveZakatConfig, "nisabIncomeMonthly" | "rateIncome">,
 ): IncomeZakatResult {
-  const multiplier = input.period === "YEARLY" ? 12 : 1;
-  const grossAmount =
-    (input.monthlyIncome + input.otherMonthlyIncome) * multiplier;
-  const deductionAmount = input.monthlyDebt * multiplier;
+  const grossAmount = input.monthlyIncome + input.otherMonthlyIncome;
+  const deductionAmount = input.monthlyDebt;
   const netAmount = Math.max(0, grossAmount - deductionAmount);
   const monthlyNisab = ceilDecimalToRupiah(config.nisabIncomeMonthly);
-  const nisabAmount = monthlyNisab * multiplier;
+  const nisabAmount =
+    input.period === "YEARLY" ? monthlyNisab * 12 : monthlyNisab;
   const isObligatory = netAmount > 0 && netAmount >= nisabAmount;
   const zakatAmount = isObligatory
     ? multiplyRupiahAndCeil(netAmount, config.rateIncome)

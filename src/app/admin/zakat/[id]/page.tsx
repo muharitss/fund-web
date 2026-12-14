@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/admin/page-header";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { TransactionAdminActions } from "@/components/admin/transaction-admin-actions";
 import { Card } from "@/components/ui/card";
+import { ZAKAT_TYPE_LABELS } from "@/config/zakat";
 import { getAdminZakatDetail } from "@/features/admin/services/list-transactions";
 import { requirePageRole } from "@/lib/auth/guards";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
@@ -39,7 +40,7 @@ export default async function AdminZakatDetailPage({
 
       <PageHeader
         title={`Zakat ${zakat.orderId}`}
-        description={`Jenis: ${zakat.zakatType} · Rujukan konfigurasi: ${zakat.config.sourceNote}`}
+        description={`Jenis: ${ZAKAT_TYPE_LABELS[zakat.zakatType]} · Rujukan konfigurasi: ${zakat.config.sourceNote}`}
         actions={<StatusBadge status={zakat.status} />}
       />
 

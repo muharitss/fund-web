@@ -23,6 +23,23 @@ describe("calculateMaalZakat", () => {
     expect(res.isObligatory).toBe(false);
     expect(res.zakatAmount).toBe(0);
     expect(res.explanation).toContain("haul");
+    expect(res.explanation).toContain("85.680.000");
+
+    const belowNoHaul = calculateMaalZakat(
+      {
+        savings: 10_000_000,
+        goldSilver: 0,
+        investments: 0,
+        receivables: 0,
+        businessAssets: 0,
+        debtDue: 0,
+        haulMet: false,
+      },
+      CONFIG,
+    );
+    expect(belowNoHaul.isObligatory).toBe(false);
+    expect(belowNoHaul.explanation).toContain("haul");
+    expect(belowNoHaul.explanation).toContain("85.680.000");
   });
 
   it("is not obligatory below nisab or when debt exceeds assets", () => {

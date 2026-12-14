@@ -53,8 +53,9 @@ export function calculateMaalZakat(
 
   let explanation: string;
   if (!input.haulMet) {
-    explanation =
-      "Belum wajib zakat maal karena harta belum memenuhi syarat kepemilikan 1 tahun (haul).";
+    explanation = meetsNisab
+      ? `Harta bersih sebesar Rp ${netAssets.toLocaleString("id-ID")} telah mencapai nisab maal (Rp ${nisabAmount.toLocaleString("id-ID")}), tetapi belum wajib zakat maal karena belum memenuhi syarat kepemilikan 1 tahun (haul).`
+      : `Harta bersih sebesar Rp ${netAssets.toLocaleString("id-ID")} belum mencapai nisab maal (Rp ${nisabAmount.toLocaleString("id-ID")}) dan belum dikonfirmasi memenuhi kepemilikan 1 tahun (haul).`;
   } else if (!meetsNisab) {
     explanation = `Harta bersih sebesar Rp ${netAssets.toLocaleString("id-ID")} belum mencapai nisab maal (Rp ${nisabAmount.toLocaleString("id-ID")}).`;
   } else {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ceilDecimalToRupiah,
+  formatDecimalId,
   multiplyDecimalByInt,
   multiplyRupiahAndCeil,
   parseDecimalString,
@@ -34,6 +35,10 @@ describe("validasi zakat & aritmetika desimal", () => {
     expect(ceilDecimalToRupiah("100.00")).toBe(100);
     expect(multiplyRupiahAndCeil(1001, "0.025")).toBe(26);
     expect(multiplyDecimalByInt("2.500", 3)).toBe("7.5");
+    expect(formatDecimalId("2.500")).toBe("2,5");
+    expect(formatDecimalId("2.000")).toBe("2");
+    expect(formatDecimalId("10")).toBe("10");
+    expect(formatDecimalId("7.5")).toBe("7,5");
   });
 
   it("menerima input zakat valid dan mewajibkan minimal email atau nomor WhatsApp", () => {

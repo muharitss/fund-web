@@ -6,6 +6,7 @@ import { DataTable, type DataTableColumn } from "@/components/admin/data-table";
 import { FilterBar } from "@/components/admin/filter-bar";
 import { PageHeader } from "@/components/admin/page-header";
 import { StatusBadge } from "@/components/admin/status-badge";
+import { ZAKAT_TYPE_LABELS } from "@/config/zakat";
 import { listAdminZakatTransactions } from "@/features/admin/services/list-transactions";
 import { requirePageRole } from "@/lib/auth/guards";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
@@ -84,7 +85,9 @@ export default async function AdminZakatPage({
           >
             {row.orderId}
           </Link>
-          <p className="text-xs text-ink-500">{row.zakatType}</p>
+          <p className="text-xs text-ink-500">
+            {ZAKAT_TYPE_LABELS[row.zakatType]}
+          </p>
         </div>
       ),
     },

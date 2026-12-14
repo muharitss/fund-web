@@ -25,6 +25,9 @@ export function IncomeTab({
   onOtherMonthlyIncomeChange,
   onMonthlyDebtChange,
 }: IncomeTabProps) {
+  const isYearly = period === "YEARLY";
+  const periodUnit = isYearly ? "per Tahun" : "per Bulan";
+
   return (
     <div className="space-y-3.5">
       <div className="space-y-1.5">
@@ -41,6 +44,7 @@ export function IncomeTab({
             <button
               key={option.id}
               type="button"
+              aria-pressed={period === option.id}
               onClick={() => onPeriodChange(option.id)}
               className={cn(
                 "min-h-11 rounded-lg border px-3 text-sm font-medium transition-colors",
@@ -56,18 +60,22 @@ export function IncomeTab({
       </div>
 
       <RupiahInput
-        label="Penghasilan / Gaji per Bulan"
+        label={`Penghasilan / Gaji ${periodUnit}`}
         value={monthlyIncome}
         onChange={onMonthlyIncomeChange}
       />
       <RupiahInput
-        label="Penghasilan Lain per Bulan (opsional)"
+        label={`Penghasilan Lain ${periodUnit} (opsional)`}
         value={otherMonthlyIncome}
         onChange={onOtherMonthlyIncomeChange}
-        helperText="Bonus, tunjangan tetap, atau usaha sampingan rata-rata bulanan."
+        helperText={
+          isYearly
+            ? "Bonus, THR, tunjangan, atau usaha sampingan dalam setahun."
+            : "Bonus, tunjangan tetap, atau usaha sampingan rata-rata bulanan."
+        }
       />
       <RupiahInput
-        label="Cicilan / Utang Jatuh Tempo per Bulan (opsional)"
+        label={`Cicilan / Utang Jatuh Tempo ${periodUnit} (opsional)`}
         value={monthlyDebt}
         onChange={onMonthlyDebtChange}
       />

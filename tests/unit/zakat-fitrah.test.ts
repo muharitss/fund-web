@@ -24,6 +24,9 @@ describe("calculateFitrahZakat", () => {
     );
     expect(rice.zakatAmount).toBe(135_000);
     expect(rice.riceKgTotal).toBe("7.5");
+    expect(rice.explanation).toContain("2,5 kg/jiwa");
+    expect(rice.explanation).toContain("7,5 kg");
+    expect(rice.explanation).not.toContain("2.500");
   });
 
   it("rejects negative or zero values in zakat validation schema", () => {

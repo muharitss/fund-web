@@ -4,6 +4,7 @@ import { AlertCircle } from "lucide-react";
 import { ZakatConfigForm } from "@/components/admin/zakat-config-form";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { formatDecimalId } from "@/features/zakat/calculators/decimal-math";
 import {
   getActiveZakatConfig,
   listZakatConfigHistory,
@@ -141,8 +142,8 @@ export default async function AdminZakatConfigPage() {
                     {formatRupiah(item.fitrahAmountPerPerson)}
                   </td>
                   <td className="py-2.5 pr-3 text-ink-700">
-                    {Number(item.rateIncome) * 100}% /{" "}
-                    {Number(item.rateMaal) * 100}%
+                    {formatDecimalId((Number(item.rateIncome) * 100).toFixed(3))}% /{" "}
+                    {formatDecimalId((Number(item.rateMaal) * 100).toFixed(3))}%
                   </td>
                   <td className="py-2.5 text-ink-700">{item.sourceNote}</td>
                 </tr>

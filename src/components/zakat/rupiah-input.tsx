@@ -1,6 +1,7 @@
 "use client";
 
 import { useId } from "react";
+import { ZAKAT_INPUT_MAX_AMOUNT } from "@/config/zakat";
 import { cn } from "@/lib/utils/cn";
 
 export interface RupiahInputProps {
@@ -11,6 +12,7 @@ export interface RupiahInputProps {
   helperText?: string;
   error?: string;
   disabled?: boolean;
+  max?: number;
 }
 
 function formatThousands(num: number): string {
@@ -18,11 +20,12 @@ function formatThousands(num: number): string {
   return num.toLocaleString("id-ID");
 }
 
-function parseDigits(raw: string): number {
+function parseDigits(raw: string, max: number): number {
   const digits = raw.replace(/\D/g, "");
   if (!digits) return 0;
   const parsed = Number(digits);
-  return Number.isSafeInteger(parsed) ? parsed : 0;
+  if (!Number.isSafeInteger(parsed) || parsed > max) return max;
+  return parsed;
 }
 
 export function RupiahInput({
@@ -33,6 +36,7 @@ export function RupiahInput({
   helperText,
   error,
   disabled,
+  max = ZAKAT_INPUT_MAX_AMOUNT,
 }: RupiahInputProps) {
   const id = useId();
 
@@ -56,7 +60,7 @@ export function RupiahInput({
           type="text"
           inputMode="numeric"
           value={formatThousands(value)}
-          onChange={(e) => onChange(parseDigits(e.target.value))}
+          onChange={(e) => onChange(parseDigits(e.target.value, max))}
           placeholder={placeholder}
           disabled={disabled}
           className="h-full w-full bg-transparent text-ink-900 placeholder:text-ink-500 focus:outline-none"

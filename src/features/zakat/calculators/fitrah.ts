@@ -1,5 +1,9 @@
 import type { ActiveZakatConfig } from "@/features/zakat/services/get-active-config";
-import { ceilDecimalToRupiah, multiplyDecimalByInt } from "./decimal-math";
+import {
+  ceilDecimalToRupiah,
+  formatDecimalId,
+  multiplyDecimalByInt,
+} from "./decimal-math";
 
 export type FitrahPaymentMode = "MONEY" | "RICE";
 
@@ -41,8 +45,8 @@ export function calculateFitrahZakat(
   const yearNote = config.hijriYear ? ` (${config.hijriYear} H)` : "";
 
   const explanation =
-    input.paymentMode === "RICE" && riceKgTotal
-      ? `Zakat fitrah${yearNote} untuk ${personCount} jiwa setara ${riceKgTotal} kg beras (${config.fitrahRiceKgPerPerson} kg/jiwa) atau Rp ${zakatAmount.toLocaleString("id-ID")} jika ditunaikan dalam bentuk uang.`
+    input.paymentMode === "RICE" && riceKgTotal && config.fitrahRiceKgPerPerson
+      ? `Zakat fitrah${yearNote} untuk ${personCount} jiwa setara ${formatDecimalId(riceKgTotal)} kg beras (${formatDecimalId(config.fitrahRiceKgPerPerson)} kg/jiwa) atau Rp ${zakatAmount.toLocaleString("id-ID")} jika ditunaikan dalam bentuk uang.`
       : `Zakat fitrah${yearNote} untuk ${personCount} jiwa sebesar ${personCount} × Rp ${amountPerPerson.toLocaleString("id-ID")} = Rp ${zakatAmount.toLocaleString("id-ID")}.`;
 
   return {
