@@ -156,7 +156,7 @@ export function UiPreviewClient() {
 
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Konfirmasi">
         <p className="text-sm text-ink-700">
-          Contoh modal yang dibatasi lebar container 430px.
+          Contoh modal yang dibatasi lebar container 480px.
         </p>
       </Modal>
 

@@ -21,7 +21,7 @@ export async function expectDesktopCenteredShell(page: Page): Promise<void> {
   });
   expect(rect).not.toBeNull();
   if (rect) {
-    expect(rect.width).toBeLessThanOrEqual(431);
+    expect(rect.width).toBeLessThanOrEqual(481);
     expect(Math.abs(rect.left - rect.right)).toBeLessThanOrEqual(4);
   }
 }

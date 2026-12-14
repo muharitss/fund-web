@@ -38,12 +38,12 @@ test.describe("Navigasi, proteksi, layout responsif, dan aksesibilitas", () => {
     expect(res?.status()).toBe(403);
   });
 
-  test("tidak ada overflow horizontal pada 320px, 375px, 430px dan shell desktop terpusat", async ({
+  test("tidak ada overflow horizontal pada 320px, 375px, 480px dan shell desktop terpusat", async ({
     page,
     browserName,
   }) => {
     void browserName;
-    const widths = [320, 375, 430];
+    const widths = [320, 375, 480];
     for (const width of widths) {
       await page.setViewportSize({ width, height: 800 });
       for (const path of ["/", "/program", "/zakat", "/kabar", "/tentang"]) {

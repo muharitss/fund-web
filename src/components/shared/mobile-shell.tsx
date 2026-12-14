@@ -31,7 +31,7 @@ export function MobileShell({
     <div className="flex min-h-dvh w-full justify-center bg-slate-100">
       <div
         className={cn(
-          "relative flex min-h-dvh w-full max-w-[430px] flex-col overflow-x-hidden bg-secondary shadow-xs",
+          "relative flex min-h-dvh w-full max-w-[480px] flex-col overflow-x-hidden bg-secondary shadow-xs",
           className,
         )}
       >
@@ -47,7 +47,7 @@ export function MobileShell({
           {children}
         </main>
         {resolvedBottomNav && (
-          <div className="fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[430px]">
+          <div className="fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[480px]">
             {resolvedBottomNav}
           </div>
         )}

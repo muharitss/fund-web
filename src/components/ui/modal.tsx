@@ -31,7 +31,7 @@ export function Modal({
     <div
       className={cn(
         "fixed inset-0 z-50 flex items-center justify-center p-4",
-        contained && "mx-auto max-w-[430px]",
+        contained && "mx-auto max-w-[480px]",
       )}
     >
       <div

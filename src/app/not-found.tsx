@@ -5,7 +5,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 export default function RootNotFound() {
   return (
     <div className="flex min-h-dvh items-center justify-center bg-slate-100 p-4">
-      <div className="w-full max-w-[430px]">
+      <div className="w-full max-w-[480px]">
         <EmptyState
           icon={<FileQuestion className="h-6 w-6" />}
           title="Halaman tidak ditemukan"

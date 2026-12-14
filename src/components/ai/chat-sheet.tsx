@@ -39,7 +39,7 @@ export function ChatSheet({ open, onClose, suggestedFaqs }: ChatSheetProps) {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 mx-auto flex max-w-[430px] flex-col justify-end">
+    <div className="fixed inset-0 z-50 mx-auto flex max-w-[480px] flex-col justify-end">
       <div
         className="absolute inset-0 bg-slate-900/50"
         onClick={onClose}

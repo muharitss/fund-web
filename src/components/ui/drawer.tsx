@@ -34,7 +34,7 @@ export function Drawer({
       className={cn(
         "fixed inset-0 z-50 flex",
         side === "right" ? "justify-end" : "justify-start",
-        contained && "mx-auto max-w-[430px]",
+        contained && "mx-auto max-w-[480px]",
       )}
     >
       <div

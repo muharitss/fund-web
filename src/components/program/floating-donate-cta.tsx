@@ -13,7 +13,7 @@ export function FloatingDonateCta({
   disabledLabel = "Program Telah Berakhir",
 }: FloatingDonateCtaProps) {
   return (
-    <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 mx-auto w-full max-w-[430px] border-t border-border-subtle bg-white/95 px-4 py-3 backdrop-blur-xs">
+    <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 mx-auto w-full max-w-[480px] border-t border-border-subtle bg-white/95 px-4 py-3 backdrop-blur-xs">
       {canDonate ? (
         <Link
           href={`/donasi/${programId}`}

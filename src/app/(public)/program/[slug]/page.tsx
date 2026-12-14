@@ -83,7 +83,7 @@ export default async function ProgramDetailPage({
           alt={program.title}
           fill
           priority
-          sizes="(max-width: 430px) 100vw, 430px"
+          sizes="(max-width: 480px) 100vw, 480px"
           className="object-cover"
         />
         <Link

@@ -94,7 +94,7 @@ export function ProgramTabs({
                           src={imgSrc}
                           alt={`${update.title} (${idx + 1})`}
                           fill
-                          sizes="(max-width: 430px) 100vw, 400px"
+                          sizes="(max-width: 480px) 100vw, 450px"
                           className="object-cover"
                         />
                       </div>

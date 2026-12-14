@@ -69,7 +69,7 @@ export function RightDrawer({ open, onClose, orgInfo }: RightDrawerProps) {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 mx-auto flex max-w-[430px] justify-end overflow-hidden">
+    <div className="fixed inset-0 z-50 mx-auto flex max-w-[480px] justify-end overflow-hidden">
       <div
         className="absolute inset-0 bg-slate-900/50 animate-[drawer-fade-in_150ms_ease-out] motion-reduce:animate-none"
         onClick={onClose}

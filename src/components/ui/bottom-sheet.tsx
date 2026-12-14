@@ -31,7 +31,7 @@ export function BottomSheet({
     <div
       className={cn(
         "fixed inset-0 z-50 flex items-end justify-center",
-        contained && "mx-auto max-w-[430px]",
+        contained && "mx-auto max-w-[480px]",
       )}
     >
       <div

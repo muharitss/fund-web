@@ -16,7 +16,7 @@ export function FloatingActions({
   if (!whatsappHref && !aiAvailable) return null;
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-20 mx-auto flex w-full max-w-[430px] flex-col items-end gap-2 px-4">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-20 mx-auto flex w-full max-w-[480px] flex-col items-end gap-2 px-4">
       {aiAvailable && (
         <AiFab
           available={aiAvailable}

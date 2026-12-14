@@ -24,7 +24,7 @@ export function ArticleCard({ article, featured = false }: ArticleCardProps) {
               src={article.coverImageUrl}
               alt={article.title}
               fill
-              sizes="(max-width: 430px) 100vw, 430px"
+              sizes="(max-width: 480px) 100vw, 480px"
               className="object-cover"
             />
           </div>

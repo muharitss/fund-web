@@ -72,7 +72,7 @@ export function HeroCarousel({ programs }: HeroCarouselProps) {
                     src={program.coverImageUrl}
                     alt={program.title}
                     fill
-                    sizes="(max-width: 430px) 100vw, 430px"
+                    sizes="(max-width: 480px) 100vw, 480px"
                     className="object-cover"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/25 to-transparent" />

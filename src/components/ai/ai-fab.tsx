@@ -55,7 +55,7 @@ export function AiFab({
     <>
       {placement === "floating" ? (
         <div
-          className={`pointer-events-none fixed inset-x-0 z-20 mx-auto flex w-full max-w-[430px] justify-end px-4 ${
+          className={`pointer-events-none fixed inset-x-0 z-20 mx-auto flex w-full max-w-[480px] justify-end px-4 ${
             isProgramDetail
               ? "bottom-[calc(8.75rem+env(safe-area-inset-bottom))]"
               : "bottom-[calc(4.75rem+env(safe-area-inset-bottom))]"
