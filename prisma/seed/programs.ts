@@ -34,7 +34,8 @@ export const DEMO_PROGRAMS: DemoProgramSpec[] = [
       "Program contoh pengadaan mushaf belajar beserta rak penyimpanan untuk taman baca anak-anak di wilayah pesisir.",
     description:
       "<p><strong>Data Contoh (Demo):</strong> Program ini dibuat sebagai contoh fiktif untuk pengujian daftar dan detail program kategori Al-Qur'an.</p><p>Dana yang terhimpun pada skenario demo dialokasikan untuk pengadaan mushaf layak baca, meja lipat belajar, dan papan tulis bagi peserta didik pemula.</p><ul><li>Target pengadaan 400 eksemplar mushaf contoh</li><li>Distribusi bertahap ke 5 titik rumah baca fiktif</li><li>Laporan penyaluran diterbitkan berkala di tab laporan</li></ul>",
-    coverImageUrl: "/images/seed/programs/mushaf-belajar.jpg",
+    coverImageUrl:
+      "https://res.cloudinary.com/muharits-cloud/image/upload/v1797255122/fund-zakat/programs/seed/mushaf-belajar.jpg",
     categoryType: ProgramCategoryType.AL_QURAN,
     organizerKey: "organizer1",
     targetAmount: "50000000.00",
@@ -52,7 +53,8 @@ export const DEMO_PROGRAMS: DemoProgramSpec[] = [
       "Program contoh penyediaan buku panduan membaca dasar, tas belajar, dan alat tulis untuk anak-anak di lingkungan belajar sore.",
     description:
       "<p><strong>Data Contoh (Demo):</strong> Deskripsi fiktif untuk mendukung tampilan detail program tanpa batas waktu.</p><p>Kegiatan belajar sore membutuhkan buku panduan yang rapi serta pencahayaan ruang yang memadai agar peserta didik dapat belajar dengan nyaman.</p>",
-    coverImageUrl: "/images/seed/programs/perlengkapan-santri-mengaji.jpg",
+    coverImageUrl:
+      "https://res.cloudinary.com/muharits-cloud/image/upload/v1797255127/fund-zakat/programs/seed/perlengkapan-santri-mengaji.jpg",
     categoryType: ProgramCategoryType.AL_QURAN,
     organizerKey: "organizer1",
     targetAmount: "20000000.00",
@@ -70,7 +72,8 @@ export const DEMO_PROGRAMS: DemoProgramSpec[] = [
       "Contoh program kategori Al-Qur'an yang telah selesai dijalankan dan tidak menerima donasi aktif lagi.",
     description:
       "<p><strong>Data Contoh (Demo):</strong> Program contoh berstatus selesai untuk menguji filter status selesai dan penyembunyian tombol donasi aktif.</p>",
-    coverImageUrl: "/images/seed/programs/mushaf-belajar.jpg",
+    coverImageUrl:
+      "https://res.cloudinary.com/muharits-cloud/image/upload/v1797255122/fund-zakat/programs/seed/mushaf-belajar.jpg",
     categoryType: ProgramCategoryType.AL_QURAN,
     organizerKey: "organizer2",
     targetAmount: "15000000.00",
@@ -88,7 +91,8 @@ export const DEMO_PROGRAMS: DemoProgramSpec[] = [
       "Program contoh berstatus PENDING untuk menguji antrean moderasi dan verifikasi program oleh admin.",
     description:
       "<p><strong>Data Contoh (Demo):</strong> Program ini berstatus menunggu review admin dan tidak boleh tampil pada halaman publik.</p>",
-    coverImageUrl: "/images/seed/programs/ruang-kelas.jpg",
+    coverImageUrl:
+      "https://res.cloudinary.com/muharits-cloud/image/upload/v1797255130/fund-zakat/programs/seed/ruang-kelas.jpg",
     categoryType: ProgramCategoryType.AL_QURAN,
     organizerKey: "organizer3",
     targetAmount: "25000000.00",
@@ -108,7 +112,8 @@ export const DEMO_PROGRAMS: DemoProgramSpec[] = [
       "Program contoh penyaluran paket bahan pangan pokok bulanan bagi keluarga berpenghasilan tidak tetap.",
     description:
       "<p><strong>Data Contoh (Demo):</strong> Program fiktif untuk pengujian fitur donasi, doa donatur, pencairan dana, dan laporan penyaluran.</p><p>Setiap paket bantuan dirancang berisi beras, minyak goreng, sumber protein kering, dan kebutuhan dapur dasar untuk meringankan beban harian keluarga penerima manfaat.</p><ul><li>Penyaluran terstruktur dan terdokumentasi</li><li>Laporan penggunaan dana dipublikasikan di halaman program</li></ul>",
-    coverImageUrl: "/images/seed/programs/bahan-pangan-pokok.jpg",
+    coverImageUrl:
+      "https://res.cloudinary.com/muharits-cloud/image/upload/v1797255116/fund-zakat/programs/seed/bahan-pangan-pokok.jpg",
     categoryType: ProgramCategoryType.SEDEKAH,
     organizerKey: "organizer1",
     targetAmount: "40000000.00",
@@ -126,7 +131,8 @@ export const DEMO_PROGRAMS: DemoProgramSpec[] = [
       "Program contoh penyediaan makanan tambahan bergizi dan perlengkapan kebersihan diri untuk anak usia sekolah.",
     description:
       "<p><strong>Data Contoh (Demo):</strong> Contoh program sedekah aktif dengan tenggat mendesak untuk menguji urutan program mendesak.</p><p>Bantuan dikemas secara higienis dan disalurkan bersama relawan lingkungan setempat.</p>",
-    coverImageUrl: "/images/seed/programs/sekolah-dasar.jpg",
+    coverImageUrl:
+      "https://res.cloudinary.com/muharits-cloud/image/upload/v1797255138/fund-zakat/programs/seed/sekolah-dasar.jpg",
     categoryType: ProgramCategoryType.SEDEKAH,
     organizerKey: "organizer2",
     targetAmount: "10000000.00",
@@ -144,7 +150,8 @@ export const DEMO_PROGRAMS: DemoProgramSpec[] = [
       "Program contoh dukungan pemeriksaan tekanan darah, gula darah, dan vitamin untuk warga lanjut usia.",
     description:
       "<p><strong>Data Contoh (Demo):</strong> Contoh program sedekah tanpa tanggal berakhir (berkelanjutan) dengan panjang deskripsi memadai untuk pengujian UI detail program.</p>",
-    coverImageUrl: "/images/seed/programs/mufid-majnun-V6ijRFnqIPw-unsplash.jpg",
+    coverImageUrl:
+      "https://res.cloudinary.com/muharits-cloud/image/upload/v1797255119/fund-zakat/programs/seed/mufid-majnun-V6ijRFnqIPw-unsplash.jpg",
     categoryType: ProgramCategoryType.SEDEKAH,
     organizerKey: "organizer2",
     targetAmount: "35000000.00",
@@ -162,7 +169,8 @@ export const DEMO_PROGRAMS: DemoProgramSpec[] = [
       "Program contoh berstatus REJECTED untuk menguji tampilan alasan penolakan di dashboard organizer.",
     description:
       "<p><strong>Data Contoh (Demo):</strong> Program fiktif ini sengaja berstatus ditolak oleh admin agar organizer dapat mencoba alur revisi menjadi draft.</p>",
-    coverImageUrl: "/images/seed/programs/bahan-pangan-pokok.jpg",
+    coverImageUrl:
+      "https://res.cloudinary.com/muharits-cloud/image/upload/v1797255116/fund-zakat/programs/seed/bahan-pangan-pokok.jpg",
     categoryType: ProgramCategoryType.SEDEKAH,
     organizerKey: "organizer1",
     targetAmount: "12000000.00",
@@ -184,7 +192,8 @@ export const DEMO_PROGRAMS: DemoProgramSpec[] = [
       "Program contoh pembangunan sumur bor, tangki penampungan, dan kran wudhu bagi fasilitas umum desa contoh.",
     description:
       "<p><strong>Data Contoh (Demo):</strong> Contoh program wakaf infrastruktur air bersih berskala menengah-besar.</p><p>Pembangunan meliputi pengeboran titik air, instalasi pompa hemat daya, tangki penampungan, serta saluran drainase yang bersih dan ramah lingkungan.</p><ul><li>Manfaat jangka panjang bagi warga dan jamaah sekitar</li><li>Pemeliharaan dikelola oleh pengurus fasilitas setempat</li></ul>",
-    coverImageUrl: "/images/seed/programs/air-wudhu.jpg",
+    coverImageUrl:
+      "https://res.cloudinary.com/muharits-cloud/image/upload/v1797255110/fund-zakat/programs/seed/air-wudhu.jpg",
     categoryType: ProgramCategoryType.WAKAF,
     organizerKey: "organizer2",
     targetAmount: "150000000.00",
@@ -202,7 +211,8 @@ export const DEMO_PROGRAMS: DemoProgramSpec[] = [
       "Program contoh pembangunan dua ruang kelas permanen untuk kegiatan belajar anak dan pelatihan warga.",
     description:
       "<p><strong>Data Contoh (Demo):</strong> Contoh program wakaf bertarget besar (Rp 500 juta) untuk pengujian format angka besar dan persentase progres.</p>",
-    coverImageUrl: "/images/seed/programs/ruang-kelas.jpg",
+    coverImageUrl:
+      "https://res.cloudinary.com/muharits-cloud/image/upload/v1797255130/fund-zakat/programs/seed/ruang-kelas.jpg",
     categoryType: ProgramCategoryType.WAKAF,
     organizerKey: "organizer1",
     targetAmount: "500000000.00",
@@ -220,7 +230,8 @@ export const DEMO_PROGRAMS: DemoProgramSpec[] = [
       "Program contoh wakaf perbaikan atap dan ventilasi balai belajar yang telah rampung dikerjakan.",
     description:
       "<p><strong>Data Contoh (Demo):</strong> Program contoh berstatus COMPLETED yang memiliki riwayat pencairan dan laporan penyaluran terpublikasi.</p>",
-    coverImageUrl: "/images/seed/programs/ruang-kelas.jpg",
+    coverImageUrl:
+      "https://res.cloudinary.com/muharits-cloud/image/upload/v1797255130/fund-zakat/programs/seed/ruang-kelas.jpg",
     categoryType: ProgramCategoryType.WAKAF,
     organizerKey: "organizer2",
     targetAmount: "25000000.00",
@@ -238,7 +249,8 @@ export const DEMO_PROGRAMS: DemoProgramSpec[] = [
       "Program contoh berstatus DRAFT milik organizer untuk pengujian penyuntingan sebelum diajukan.",
     description:
       "<p><strong>Data Contoh (Demo):</strong> Program draft internal yang belum diajukan ke admin dan tidak boleh tampil di halaman publik.</p>",
-    coverImageUrl: "/images/seed/programs/usaha-mikro.jpg",
+    coverImageUrl:
+      "https://res.cloudinary.com/muharits-cloud/image/upload/v1797255150/fund-zakat/programs/seed/usaha-mikro.jpg",
     categoryType: ProgramCategoryType.WAKAF,
     organizerKey: "organizer3",
     targetAmount: "30000000.00",
@@ -258,7 +270,8 @@ export const DEMO_PROGRAMS: DemoProgramSpec[] = [
       "Program contoh penyaluran dana kategori zakat untuk perlengkapan sekolah dan biaya belajar pelajar dari keluarga prasejahtera.",
     description:
       "<p><strong>Data Contoh (Demo):</strong> Program kategori ZAKAT dengan pencatatan ledger terpisah (<code>fundType = ZAKAT</code>) sesuai aturan pemisahan dana.</p><p>Penyaluran difokuskan pada penerima manfaat yang termasuk golongan berhak menerima zakat sesuai verifikasi tim program lembaga contoh.</p>",
-    coverImageUrl: "/images/seed/programs/bantuan-pendidikan.jpg",
+    coverImageUrl:
+      "https://res.cloudinary.com/muharits-cloud/image/upload/v1797255118/fund-zakat/programs/seed/bantuan-pendidikan.jpg",
     categoryType: ProgramCategoryType.ZAKAT,
     organizerKey: "organizer1",
     targetAmount: "80000000.00",
@@ -276,7 +289,8 @@ export const DEMO_PROGRAMS: DemoProgramSpec[] = [
       "Program contoh pendampingan dan dukungan alat usaha kecil bagi kepala keluarga mustahik.",
     description:
       "<p><strong>Data Contoh (Demo):</strong> Contoh program kategori ZAKAT untuk pemberdayaan ekonomi produktif secara bertahap dan terukur.</p>",
-    coverImageUrl: "/images/seed/programs/usaha-mikro.jpg",
+    coverImageUrl:
+      "https://res.cloudinary.com/muharits-cloud/image/upload/v1797255150/fund-zakat/programs/seed/usaha-mikro.jpg",
     categoryType: ProgramCategoryType.ZAKAT,
     organizerKey: "organizer2",
     targetAmount: "60000000.00",
@@ -294,7 +308,8 @@ export const DEMO_PROGRAMS: DemoProgramSpec[] = [
       "Program contoh bantuan rutin kebutuhan pokok bagi lansia kurang mampu yang hidup sendiri.",
     description:
       "<p><strong>Data Contoh (Demo):</strong> Program contoh kategori ZAKAT tanpa batas waktu akhir untuk pengujian daftar program aktif.</p>",
-    coverImageUrl: "/images/seed/programs/zakat.jpg",
+    coverImageUrl:
+      "https://res.cloudinary.com/muharits-cloud/image/upload/v1797255153/fund-zakat/programs/seed/zakat.jpg",
     categoryType: ProgramCategoryType.ZAKAT,
     organizerKey: "organizer1",
     targetAmount: "45000000.00",
@@ -312,7 +327,8 @@ export const DEMO_PROGRAMS: DemoProgramSpec[] = [
       "Program contoh berstatus SUSPENDED untuk menguji bahwa program ditangguhkan tidak muncul di situs publik.",
     description:
       "<p><strong>Data Contoh (Demo):</strong> Program fiktif berstatus SUSPENDED untuk pengujian filter visibilitas publik.</p>",
-    coverImageUrl: "/images/seed/programs/zakat.jpg",
+    coverImageUrl:
+      "https://res.cloudinary.com/muharits-cloud/image/upload/v1797255153/fund-zakat/programs/seed/zakat.jpg",
     categoryType: ProgramCategoryType.ZAKAT,
     organizerKey: "organizer2",
     targetAmount: "20000000.00",

@@ -27,9 +27,13 @@ describe("seed programs integration", () => {
 
     for (const prog of DEMO_PROGRAMS) {
       expect(prog.title.startsWith("[DEMO]")).toBe(true);
-      expect(prog.coverImageUrl.startsWith("/images/seed/")).toBe(true);
-      const localFile = path.resolve(process.cwd(), "public", prog.coverImageUrl.slice(1));
-      expect(existsSync(localFile)).toBe(true);
+      const isLocalSeedAsset = prog.coverImageUrl.startsWith("/images/seed/");
+      const isCloudinaryAsset = prog.coverImageUrl.startsWith("https://res.cloudinary.com/");
+      expect(isLocalSeedAsset || isCloudinaryAsset).toBe(true);
+      if (isLocalSeedAsset) {
+        const localFile = path.resolve(process.cwd(), "public", prog.coverImageUrl.slice(1));
+        expect(existsSync(localFile)).toBe(true);
+      }
       if (prog.status === ProgramStatus.REJECTED) {
         expect(prog.rejectionReason).toBeTruthy();
       }
