@@ -18,7 +18,6 @@ import {
   type NavIconKey,
 } from "@/config/navigation";
 import { useDialogAccessibility } from "@/components/ui/use-dialog";
-import { useLockBodyScroll } from "@/hooks/use-lock-body-scroll";
 import { cn } from "@/lib/utils/cn";
 
 export interface RightDrawerOrgInfo {
@@ -56,7 +55,6 @@ export function RightDrawer({ open, onClose, orgInfo }: RightDrawerProps) {
   const prevPathnameRef = useRef(pathname);
   const panelRef = useRef<HTMLDivElement>(null);
 
-  useLockBodyScroll(open);
   useDialogAccessibility(open, onClose, panelRef);
 
   useEffect(() => {
@@ -66,12 +64,21 @@ export function RightDrawer({ open, onClose, orgInfo }: RightDrawerProps) {
     }
   }, [pathname, open, onClose]);
 
-  if (!open) return null;
-
   return (
-    <div className="fixed inset-0 z-50 mx-auto flex max-w-[480px] justify-end overflow-hidden">
+    <div
+      inert={!open}
+      className={cn(
+        "fixed inset-0 z-50 mx-auto flex max-w-[480px] justify-end overflow-clip",
+        open
+          ? "visible"
+          : "pointer-events-none invisible transition-[visibility] duration-200 motion-reduce:transition-none",
+      )}
+    >
       <div
-        className="absolute inset-0 bg-slate-900/50 animate-[drawer-fade-in_150ms_ease-out] motion-reduce:animate-none"
+        className={cn(
+          "absolute inset-0 bg-slate-900/50 transition-opacity duration-200 ease-out motion-reduce:transition-none",
+          open ? "opacity-100" : "opacity-0",
+        )}
         onClick={onClose}
         aria-hidden="true"
       />
@@ -81,7 +88,10 @@ export function RightDrawer({ open, onClose, orgInfo }: RightDrawerProps) {
         aria-modal="true"
         aria-label="Menu navigasi"
         tabIndex={-1}
-        className="relative z-10 flex h-full w-80 max-w-[85%] flex-col bg-white shadow-xl animate-[drawer-slide-in-right_180ms_ease-out] focus:outline-none motion-reduce:animate-none"
+        className={cn(
+          "relative z-10 flex h-full w-80 max-w-[85%] flex-col bg-white shadow-xl transition-transform duration-200 ease-out focus:outline-none motion-reduce:transition-none",
+          open ? "translate-x-0" : "translate-x-full",
+        )}
       >
         <div className="flex items-center justify-between border-b border-border-subtle px-4 py-3">
           <span className="truncate text-base font-bold text-primary">

@@ -22,9 +22,9 @@ export function useDialogAccessibility(
       const focusables = container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
       const first = focusables[0];
       if (first) {
-        first.focus();
+        first.focus({ preventScroll: true });
       } else {
-        container.focus();
+        container.focus({ preventScroll: true });
       }
     }
 
@@ -61,7 +61,7 @@ export function useDialogAccessibility(
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = previousOverflow;
-      previousFocus?.focus?.();
+      previousFocus?.focus?.({ preventScroll: true });
     };
   }, [open, onClose, containerRef]);
 }
