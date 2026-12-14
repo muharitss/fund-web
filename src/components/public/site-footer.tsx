@@ -1,11 +1,16 @@
 import Link from "next/link";
-import { Globe, Mail, MapPin, MessageCircle } from "lucide-react";
 import {
   sanitizeEmailHref,
-  sanitizeHttpUrl,
   sanitizeWhatsAppUrl,
   type SiteSettings,
 } from "@/features/settings/services/get-site-settings";
+
+const FOOTER_LINKS = [
+  { label: "Program", href: "/program" },
+  { label: "Zakat", href: "/zakat" },
+  { label: "Kabar", href: "/kabar" },
+  { label: "Tentang", href: "/tentang" },
+] as const;
 
 export interface SiteFooterProps {
   settings: SiteSettings;
@@ -14,71 +19,71 @@ export interface SiteFooterProps {
 export function SiteFooter({ settings }: SiteFooterProps) {
   const whatsappHref = sanitizeWhatsAppUrl(settings.contact.whatsapp);
   const emailHref = sanitizeEmailHref(settings.contact.email);
-  const websiteHref = sanitizeHttpUrl(settings.contact.website);
+  const currentYear = new Intl.DateTimeFormat("id-ID", {
+    year: "numeric",
+    timeZone: "Asia/Jakarta",
+  }).format(new Date());
+
+  const hasContactInfo = Boolean(
+    settings.org.address ||
+      (whatsappHref && settings.contact.whatsapp) ||
+      (emailHref && settings.contact.email),
+  );
 
   return (
-    <footer className="border-t border-border-subtle bg-white px-4 py-6 text-xs text-ink-500">
-      <div className="space-y-3">
-        <div>
-          <p className="text-sm font-bold text-ink-900">{settings.org.name}</p>
-          <p className="mt-1 leading-relaxed text-ink-500">
-            {settings.org.description}
-          </p>
-        </div>
+    <footer className="bg-primary-hover px-4 py-6 text-xs text-emerald-50">
+      <p className="leading-relaxed">{settings.org.description}</p>
 
-        {settings.org.address && (
-          <div className="flex items-start gap-2">
-            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
-            <span>{settings.org.address}</span>
-          </div>
-        )}
+      <nav aria-label="Tautan footer" className="mt-4">
+        <ul className="flex flex-wrap items-center gap-x-5">
+          {FOOTER_LINKS.map((item) => (
+            <li key={item.href}>
+              <Link
+                href={item.href}
+                className="inline-flex min-h-11 items-center font-medium text-white hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                {item.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
 
-        {(whatsappHref || emailHref || websiteHref) && (
-          <div className="flex flex-wrap gap-2 pt-1">
-            {whatsappHref && (
-              <a
-                href={whatsappHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border-subtle px-2.5 py-1.5 font-medium text-ink-700 hover:bg-slate-50"
-              >
-                <MessageCircle className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                <span>WhatsApp</span>
-              </a>
-            )}
-            {emailHref && settings.contact.email && (
-              <a
-                href={emailHref}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border-subtle px-2.5 py-1.5 font-medium text-ink-700 hover:bg-slate-50"
-              >
-                <Mail className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                <span>{settings.contact.email}</span>
-              </a>
-            )}
-            {websiteHref && (
-              <a
-                href={websiteHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border-subtle px-2.5 py-1.5 font-medium text-ink-700 hover:bg-slate-50"
-              >
-                <Globe className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                <span>Website</span>
-              </a>
-            )}
-          </div>
-        )}
+      {hasContactInfo && (
+        <address className="mt-3 space-y-1 not-italic">
+          <p className="font-semibold text-white">Kontak</p>
+          {settings.org.address && (
+            <p className="leading-relaxed">{settings.org.address}</p>
+          )}
+          {((whatsappHref && settings.contact.whatsapp) ||
+            (emailHref && settings.contact.email)) && (
+            <div className="flex flex-wrap items-center gap-x-4">
+              {whatsappHref && settings.contact.whatsapp && (
+                <a
+                  href={whatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-11 items-center text-white hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                >
+                  {settings.contact.whatsapp}
+                </a>
+              )}
+              {emailHref && settings.contact.email && (
+                <a
+                  href={emailHref}
+                  className="inline-flex min-h-11 max-w-full items-center text-white hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                >
+                  <span className="truncate">{settings.contact.email}</span>
+                </a>
+              )}
+            </div>
+          )}
+        </address>
+      )}
 
-        <div className="flex items-center justify-between border-t border-border-subtle pt-3">
-          <Link
-            href="/tentang"
-            className="font-medium text-primary hover:text-primary-hover"
-          >
-            Tentang Kami
-          </Link>
-          <span>Zona waktu WIB</span>
-        </div>
-      </div>
+      <p className="mt-4 border-t border-white/20 pt-3 text-[11px] text-emerald-50">
+        &copy; {currentYear} {settings.org.name}
+      </p>
     </footer>
   );
 }

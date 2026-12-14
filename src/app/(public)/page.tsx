@@ -75,66 +75,68 @@ export default async function HomePage() {
   const settings = await getSiteSettings();
 
   return (
-    <div className="space-y-6">
-      <section aria-label="Program pilihan">
-        <Suspense fallback={<HeroCarouselSkeleton />}>
-          <HeroSection />
-        </Suspense>
-      </section>
+    <div className="flex flex-1 flex-col">
+      <div className="flex-1 space-y-6 pb-6">
+        <section aria-label="Program pilihan">
+          <Suspense fallback={<HeroCarouselSkeleton />}>
+            <HeroSection />
+          </Suspense>
+        </section>
 
-      <section aria-labelledby="heading-program-donasi" className="space-y-3 px-4">
-        <div className="flex items-center justify-between gap-2">
+        <section aria-labelledby="heading-program-donasi" className="space-y-3 px-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2
+              id="heading-program-donasi"
+              className="text-base font-bold text-ink-900"
+            >
+              Program Donasi
+            </h2>
+            <Link
+              href="/program"
+              className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-primary hover:text-primary-hover"
+            >
+              <span>Lihat semua</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+          <Suspense fallback={<ProgramListSkeleton count={3} />}>
+            <DonationProgramSection />
+          </Suspense>
+        </section>
+
+        <section aria-labelledby="heading-doa-orang-baik" className="space-y-3 px-4">
           <h2
-            id="heading-program-donasi"
+            id="heading-doa-orang-baik"
             className="text-base font-bold text-ink-900"
           >
-            Program Donasi
+            Doa Orang Baik
           </h2>
-          <Link
-            href="/program"
-            className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-primary hover:text-primary-hover"
-          >
-            <span>Lihat semua</span>
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
-        </div>
-        <Suspense fallback={<ProgramListSkeleton count={3} />}>
-          <DonationProgramSection />
-        </Suspense>
-      </section>
+          <Suspense fallback={<PrayerListSkeleton />}>
+            <PrayerSection />
+          </Suspense>
+        </section>
 
-      <section aria-labelledby="heading-doa-orang-baik" className="space-y-3 px-4">
-        <h2
-          id="heading-doa-orang-baik"
-          className="text-base font-bold text-ink-900"
-        >
-          Doa Orang Baik
-        </h2>
-        <Suspense fallback={<PrayerListSkeleton />}>
-          <PrayerSection />
-        </Suspense>
-      </section>
-
-      <section aria-labelledby="heading-kabar-terbaru" className="space-y-3 px-4">
-        <div className="flex items-center justify-between gap-2">
-          <h2
-            id="heading-kabar-terbaru"
-            className="text-base font-bold text-ink-900"
-          >
-            Kabar Terbaru
-          </h2>
-          <Link
-            href="/kabar"
-            className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-primary hover:text-primary-hover"
-          >
-            <span>Lihat semua</span>
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
-        </div>
-        <Suspense fallback={<ArticleListSkeleton count={3} />}>
-          <LatestArticlesSection />
-        </Suspense>
-      </section>
+        <section aria-labelledby="heading-kabar-terbaru" className="space-y-3 px-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2
+              id="heading-kabar-terbaru"
+              className="text-base font-bold text-ink-900"
+            >
+              Kabar Terbaru
+            </h2>
+            <Link
+              href="/kabar"
+              className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-primary hover:text-primary-hover"
+            >
+              <span>Lihat semua</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+          <Suspense fallback={<ArticleListSkeleton count={3} />}>
+            <LatestArticlesSection />
+          </Suspense>
+        </section>
+      </div>
 
       <SiteFooter settings={settings} />
     </div>

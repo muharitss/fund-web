@@ -4,9 +4,11 @@ import Link from "next/link";
 import { ProgramCard } from "@/components/program/program-card";
 import { ProgramFilters } from "@/components/program/program-filters";
 import { ProgramListSkeleton } from "@/components/public/home-skeletons";
+import { SiteFooter } from "@/components/public/site-footer";
 import { UrlPagination } from "@/components/shared/url-pagination";
 import { EmptyState } from "@/components/ui/empty-state";
 import { listPrograms } from "@/features/programs/services/list-programs";
+import { getSiteSettings } from "@/features/settings/services/get-site-settings";
 import { parseProgramQuery } from "@/lib/validations/program-query";
 
 export const dynamic = "force-dynamic";
@@ -63,26 +65,33 @@ async function ProgramResults({
 export default async function ProgramListPage({
   searchParams,
 }: ProgramListPageProps) {
-  const rawParams = await searchParams;
+  const [rawParams, settings] = await Promise.all([
+    searchParams,
+    getSiteSettings(),
+  ]);
   const query = parseProgramQuery(rawParams);
 
   return (
-    <div className="space-y-4 px-4 py-4">
-      <div>
-        <h1 className="text-lg font-bold text-ink-900">Program Kebaikan</h1>
-        <p className="text-xs text-ink-500">
-          Pilih program donasi, wakaf, sedekah, atau zakat sesuai niat Anda.
-        </p>
+    <div className="flex flex-1 flex-col">
+      <div className="flex-1 space-y-4 px-4 py-4">
+        <div>
+          <h1 className="text-lg font-bold text-ink-900">Program Kebaikan</h1>
+          <p className="text-xs text-ink-500">
+            Pilih program donasi, wakaf, sedekah, atau zakat sesuai niat Anda.
+          </p>
+        </div>
+
+        <ProgramFilters query={query} />
+
+        <Suspense
+          key={JSON.stringify(query)}
+          fallback={<ProgramListSkeleton count={4} />}
+        >
+          <ProgramResults rawParams={rawParams} />
+        </Suspense>
       </div>
 
-      <ProgramFilters query={query} />
-
-      <Suspense
-        key={JSON.stringify(query)}
-        fallback={<ProgramListSkeleton count={4} />}
-      >
-        <ProgramResults rawParams={rawParams} />
-      </Suspense>
+      <SiteFooter settings={settings} />
     </div>
   );
 }

@@ -4,9 +4,11 @@ import Link from "next/link";
 import { ArticleCard } from "@/components/article/article-card";
 import { ArticleFilters } from "@/components/article/article-filters";
 import { ArticleListSkeleton } from "@/components/public/home-skeletons";
+import { SiteFooter } from "@/components/public/site-footer";
 import { UrlPagination } from "@/components/shared/url-pagination";
 import { EmptyState } from "@/components/ui/empty-state";
 import { listArticles } from "@/features/articles/services/list-articles";
+import { getSiteSettings } from "@/features/settings/services/get-site-settings";
 import { parseArticleQuery } from "@/lib/validations/article-query";
 
 export const dynamic = "force-dynamic";
@@ -67,24 +69,31 @@ async function KabarContent({
 }
 
 export default async function KabarListPage({ searchParams }: KabarPageProps) {
-  const rawParams = await searchParams;
+  const [rawParams, settings] = await Promise.all([
+    searchParams,
+    getSiteSettings(),
+  ]);
   const query = parseArticleQuery(rawParams);
 
   return (
-    <div className="space-y-4 px-4 py-4">
-      <div>
-        <h1 className="text-lg font-bold text-ink-900">Kabar &amp; Edukasi</h1>
-        <p className="text-xs text-ink-500">
-          Update penyaluran amanah dan wawasan filantropi Islam.
-        </p>
+    <div className="flex flex-1 flex-col">
+      <div className="flex-1 space-y-4 px-4 py-4">
+        <div>
+          <h1 className="text-lg font-bold text-ink-900">Kabar &amp; Edukasi</h1>
+          <p className="text-xs text-ink-500">
+            Update penyaluran amanah dan wawasan filantropi Islam.
+          </p>
+        </div>
+
+        <Suspense
+          key={JSON.stringify(query)}
+          fallback={<ArticleListSkeleton count={4} />}
+        >
+          <KabarContent rawParams={rawParams} />
+        </Suspense>
       </div>
 
-      <Suspense
-        key={JSON.stringify(query)}
-        fallback={<ArticleListSkeleton count={4} />}
-      >
-        <KabarContent rawParams={rawParams} />
-      </Suspense>
+      <SiteFooter settings={settings} />
     </div>
   );
 }

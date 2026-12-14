@@ -38,9 +38,9 @@ export function MobileShell({
         {header}
         <main
           className={cn(
-            "flex-1",
+            "flex flex-1 flex-col",
             resolvedBottomNav
-              ? "pb-[calc(4.5rem+env(safe-area-inset-bottom))]"
+              ? "pb-[calc(3.5rem+env(safe-area-inset-bottom))]"
               : "pb-[env(safe-area-inset-bottom)]",
           )}
         >
