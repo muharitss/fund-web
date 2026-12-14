@@ -42,6 +42,12 @@ export function OrganizerUpdateManager({
   const router = useRouter();
   const { showToast } = useToast();
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [createTitle, setCreateTitle] = useState("");
+  const [createContent, setCreateContent] = useState("");
+  const [createFormKey, setCreateFormKey] = useState(0);
+  const [editTitle, setEditTitle] = useState("");
+  const [editContent, setEditContent] = useState("");
 
   const [createState, createAction, createPending] = useActionState(
     createProgramUpdateAction,
@@ -59,6 +65,9 @@ export function OrganizerUpdateManager({
   useEffect(() => {
     if (createState.status === "success" && createState.message) {
       showToast({ message: createState.message, variant: "success" });
+      setCreateTitle("");
+      setCreateContent("");
+      setCreateFormKey((prev) => prev + 1);
       router.refresh();
     } else if (createState.status === "error" && createState.message) {
       showToast({ message: createState.message, variant: "error" });
@@ -78,6 +87,7 @@ export function OrganizerUpdateManager({
   useEffect(() => {
     if (deleteState.status === "success" && deleteState.message) {
       showToast({ message: deleteState.message, variant: "success" });
+      setConfirmDeleteId(null);
       router.refresh();
     } else if (deleteState.status === "error" && deleteState.message) {
       showToast({ message: deleteState.message, variant: "error" });
@@ -92,7 +102,7 @@ export function OrganizerUpdateManager({
           <h2 className="text-base font-bold text-ink-900">Tambah Kabar Terbaru</h2>
         </div>
 
-        <form action={createAction} className="space-y-3">
+        <form key={createFormKey} action={createAction} className="space-y-3">
           <input type="hidden" name="programId" value={programId} />
           <Input
             label="Judul Kabar"
@@ -100,6 +110,8 @@ export function OrganizerUpdateManager({
             required
             minLength={5}
             maxLength={120}
+            value={createTitle}
+            onChange={(e) => setCreateTitle(e.target.value)}
             error={createState.fieldErrors?.title}
             placeholder="Contoh: Penyaluran Tahap 1 ke Wilayah Binaan"
           />
@@ -107,6 +119,8 @@ export function OrganizerUpdateManager({
             label="Isi Kabar"
             name="content"
             rows={4}
+            value={createContent}
+            onChange={setCreateContent}
             error={createState.fieldErrors?.content}
             placeholder="<p>Ceritakan perkembangan penyaluran atau kondisi terbaru (min. 20 karakter)...</p>"
           />
@@ -149,13 +163,17 @@ export function OrganizerUpdateManager({
                     required
                     minLength={5}
                     maxLength={120}
-                    defaultValue={item.title}
+                    value={editTitle}
+                    onChange={(e) => setEditTitle(e.target.value)}
+                    error={editState.fieldErrors?.title}
                   />
                   <RichTextField
                     label="Isi Kabar"
                     name="content"
                     rows={4}
-                    initialValue={item.rawContent}
+                    value={editContent}
+                    onChange={setEditContent}
+                    error={editState.fieldErrors?.content}
                   />
                   <div className="flex gap-2">
                     <Button type="submit" size="sm" loading={editPending}>
@@ -183,24 +201,51 @@ export function OrganizerUpdateManager({
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
-                        onClick={() => setEditingId(item.id)}
+                        onClick={() => {
+                          setConfirmDeleteId(null);
+                          setEditingId(item.id);
+                          setEditTitle(item.title);
+                          setEditContent(item.rawContent);
+                        }}
                         aria-label="Edit kabar"
                         className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-ink-700 hover:bg-slate-100"
                       >
                         <Pencil className="h-4 w-4" aria-hidden="true" />
                       </button>
-                      <form action={deleteAction}>
-                        <input type="hidden" name="programId" value={programId} />
-                        <input type="hidden" name="updateId" value={item.id} />
+                      {confirmDeleteId === item.id ? (
+                        <div className="flex items-center gap-1">
+                          <form action={deleteAction}>
+                            <input type="hidden" name="programId" value={programId} />
+                            <input type="hidden" name="updateId" value={item.id} />
+                            <Button
+                              type="submit"
+                              size="sm"
+                              variant="danger"
+                              loading={deletePending}
+                            >
+                              Hapus
+                            </Button>
+                          </form>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={deletePending}
+                            onClick={() => setConfirmDeleteId(null)}
+                          >
+                            Batal
+                          </Button>
+                        </div>
+                      ) : (
                         <button
-                          type="submit"
-                          disabled={deletePending}
+                          type="button"
+                          onClick={() => setConfirmDeleteId(item.id)}
                           aria-label="Hapus kabar"
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-danger hover:bg-red-50 disabled:opacity-50"
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-danger hover:bg-red-50"
                         >
                           <Trash2 className="h-4 w-4" aria-hidden="true" />
                         </button>
-                      </form>
+                      )}
                     </div>
                   </div>
                   {item.imageUrls.length > 0 && (

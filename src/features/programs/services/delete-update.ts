@@ -1,5 +1,5 @@
 import "server-only";
-import { AuditActorType } from "@prisma/client";
+import { AuditActorType, ProgramStatus } from "@prisma/client";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { deleteCloudinaryAsset } from "@/lib/cloudinary/upload";
@@ -10,7 +10,9 @@ export interface DeletableUpdateRecord {
   programId: string;
   title: string;
   imagePublicIds: string[];
+  isHidden: boolean;
   programOrganizerId: string | null;
+  programStatus: ProgramStatus;
 }
 
 export interface DeleteUpdateRepository {
@@ -33,7 +35,8 @@ const prismaRepo: DeleteUpdateRepository = {
         programId: true,
         title: true,
         imagePublicIds: true,
-        program: { select: { organizerId: true } },
+        isHidden: true,
+        program: { select: { organizerId: true, status: true } },
       },
     });
     if (!row) return null;
@@ -42,7 +45,9 @@ const prismaRepo: DeleteUpdateRepository = {
       programId: row.programId,
       title: row.title,
       imagePublicIds: row.imagePublicIds,
+      isHidden: row.isHidden,
       programOrganizerId: row.program.organizerId,
+      programStatus: row.program.status,
     };
   },
   deleteInTx: (input) =>
@@ -65,7 +70,7 @@ const prismaRepo: DeleteUpdateRepository = {
 
 export type DeleteProgramUpdateResult =
   | { ok: true }
-  | { ok: false; statusCode: 403 | 404; message: string };
+  | { ok: false; statusCode: 403 | 404 | 409; message: string };
 
 export async function deleteProgramUpdate(
   organizer: { id: string; userId: string },
@@ -86,6 +91,24 @@ export async function deleteProgramUpdate(
       ok: false,
       statusCode: 403,
       message: "Anda tidak memiliki izin menghapus kabar program ini.",
+    };
+  }
+  if (
+    existing.programStatus !== ProgramStatus.ACTIVE &&
+    existing.programStatus !== ProgramStatus.COMPLETED
+  ) {
+    return {
+      ok: false,
+      statusCode: 409,
+      message: "Kabar hanya dapat dihapus pada program yang aktif atau selesai.",
+    };
+  }
+  if (existing.isHidden) {
+    return {
+      ok: false,
+      statusCode: 409,
+      message:
+        "Kabar yang sedang disembunyikan oleh admin tidak dapat dihapus.",
     };
   }
 

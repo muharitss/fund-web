@@ -68,18 +68,44 @@ describe("listPrograms service integration", () => {
   });
 
   it("builds search, category, completed status, and sort clauses properly", () => {
-    const where = buildProgramListWhere({
-      q: "air bersih",
-      kategori: ProgramCategoryType.WAKAF,
-      status: "selesai",
-      urut: "mendesak",
-      halaman: 1,
-    });
+    const now = new Date("2026-12-14T00:00:00Z");
+    const where = buildProgramListWhere(
+      {
+        q: "air bersih",
+        kategori: ProgramCategoryType.WAKAF,
+        status: "selesai",
+        urut: "mendesak",
+        halaman: 1,
+      },
+      now,
+    );
 
     expect(where.status).toBe(ProgramStatus.COMPLETED);
     expect(where.category).toEqual({ type: ProgramCategoryType.WAKAF });
     expect(where.endDate).toEqual({ not: null });
     expect(where.OR).toHaveLength(2);
+
+    const activeWhere = buildProgramListWhere(
+      {
+        status: "aktif",
+        urut: "terbaru",
+        halaman: 1,
+      },
+      now,
+    );
+    expect(activeWhere.AND).toEqual([
+      { OR: [{ endDate: null }, { endDate: { gt: now } }] },
+    ]);
+
+    const activeUrgentWhere = buildProgramListWhere(
+      {
+        status: "aktif",
+        urut: "mendesak",
+        halaman: 1,
+      },
+      now,
+    );
+    expect(activeUrgentWhere.endDate).toEqual({ gt: now });
 
     expect(buildProgramListOrderBy("mendesak")).toEqual([
       { endDate: "asc" },

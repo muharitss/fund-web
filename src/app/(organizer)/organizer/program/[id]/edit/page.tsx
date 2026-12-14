@@ -6,9 +6,10 @@ import { ArrowLeft } from "lucide-react";
 import { OrganizerProgramForm } from "@/components/program/organizer-program-form";
 import { Card } from "@/components/ui/card";
 import { requireVerifiedOrganizerPage } from "@/features/organizers/services/require-organizer-page";
-import { getOrganizerProgramStats } from "@/features/programs/services/get-program-stats";
+import { getOwnedProgramForEdit } from "@/features/programs/services/get-program-stats";
 import { isCloudinaryConfigured } from "@/lib/cloudinary/client";
 import { prisma } from "@/lib/db/prisma";
+import { formatJakartaDateInput } from "@/lib/utils/format";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +28,7 @@ export default async function EditOrganizerProgramPage({
   );
 
   const [program, categories] = await Promise.all([
-    getOrganizerProgramStats(organizer.id, id),
+    getOwnedProgramForEdit(organizer.id, id),
     prisma.programCategory.findMany({
       orderBy: { sortOrder: "asc" },
       select: { id: true, name: true, type: true },
@@ -64,9 +65,9 @@ export default async function EditOrganizerProgramPage({
             summary: program.summary,
             description: program.description,
             targetAmount: program.targetAmount,
-            startDate: program.startDate.toISOString().slice(0, 10),
+            startDate: formatJakartaDateInput(program.startDate),
             endDate: program.endDate
-              ? program.endDate.toISOString().slice(0, 10)
+              ? formatJakartaDateInput(program.endDate)
               : "",
             coverImageUrl: program.coverImageUrl,
             supportingDocUrl: program.supportingDocUrl ?? "",

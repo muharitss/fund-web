@@ -4,6 +4,11 @@ import { buildSecurityHeaders } from "./src/lib/security/headers";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  experimental: {
+    serverActions: {
+      bodySizeLimit: "15mb",
+    },
+  },
   images: {
     remotePatterns: buildCloudinaryRemotePatterns(
       process.env.CLOUDINARY_CLOUD_NAME,

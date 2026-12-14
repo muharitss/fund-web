@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { ProgramCategoryType } from "@prisma/client";
 import { Search, X } from "lucide-react";
 import { PROGRAM_CATEGORY_LABELS } from "@/features/programs/utils/program-metrics";
@@ -38,26 +38,39 @@ const SORT_OPTIONS: Array<{ value: ProgramSortOption; label: string }> = [
 export function ProgramFilters({ query }: ProgramFiltersProps) {
   const router = useRouter();
   const pathname = usePathname() ?? "/program";
-  const searchParams = useSearchParams();
   const [searchText, setSearchText] = useState(query.q ?? "");
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setSearchText(query.q ?? "");
   }, [query.q]);
 
-  function pushParams(updates: Record<string, string | undefined>) {
-    const params = new URLSearchParams(searchParams.toString());
-    for (const [key, val] of Object.entries(updates)) {
-      if (!val) {
-        params.delete(key);
-      } else {
-        params.set(key, val);
-      }
+  const clearPendingDebounce = useCallback(() => {
+    if (debounceTimerRef.current !== null) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
     }
-    params.delete("halaman");
-    const qs = params.toString();
-    router.push(qs ? `${pathname}?${qs}` : pathname);
-  }
+  }, []);
+
+  const pushParams = useCallback(
+    (updates: Record<string, string | undefined>) => {
+      clearPendingDebounce();
+      const params = new URLSearchParams(
+        typeof window !== "undefined" ? window.location.search : "",
+      );
+      for (const [key, val] of Object.entries(updates)) {
+        if (!val) {
+          params.delete(key);
+        } else {
+          params.set(key, val);
+        }
+      }
+      params.delete("halaman");
+      const qs = params.toString();
+      router.push(qs ? `${pathname}?${qs}` : pathname);
+    },
+    [clearPendingDebounce, pathname, router],
+  );
 
   useEffect(() => {
     const trimmed = searchText.trim();
@@ -65,13 +78,14 @@ export function ProgramFilters({ query }: ProgramFiltersProps) {
     if (trimmed === currentQ) return;
     if (trimmed.length === 1) return;
 
-    const timer = setTimeout(() => {
+    clearPendingDebounce();
+    debounceTimerRef.current = setTimeout(() => {
+      debounceTimerRef.current = null;
       pushParams({ q: trimmed.length >= 2 ? trimmed : undefined });
     }, 400);
 
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchText, query.q]);
+    return clearPendingDebounce;
+  }, [clearPendingDebounce, pushParams, searchText, query.q]);
 
   return (
     <div className="space-y-3">

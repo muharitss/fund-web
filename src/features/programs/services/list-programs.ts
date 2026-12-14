@@ -48,6 +48,7 @@ const defaultRepo: ListProgramsRepository = {
 
 export function buildProgramListWhere(
   query: ProgramQuery,
+  now: Date = new Date(),
 ): Prisma.ProgramWhereInput {
   const statusFilter =
     query.status === "selesai" ? ProgramStatus.COMPLETED : ProgramStatus.ACTIVE;
@@ -67,7 +68,13 @@ export function buildProgramListWhere(
     ];
   }
 
-  if (query.urut === "mendesak") {
+  if (query.status === "aktif") {
+    if (query.urut === "mendesak") {
+      where.endDate = { gt: now };
+    } else {
+      where.AND = [{ OR: [{ endDate: null }, { endDate: { gt: now } }] }];
+    }
+  } else if (query.urut === "mendesak") {
     where.endDate = { not: null };
   }
 
@@ -89,9 +96,10 @@ export function buildProgramListOrderBy(
 export async function listPrograms(
   rawSearchParams: Record<string, string | string[] | undefined>,
   repo: ListProgramsRepository = defaultRepo,
+  now: Date = new Date(),
 ): Promise<ListProgramsResult> {
   const query = parseProgramQuery(rawSearchParams);
-  const where = buildProgramListWhere(query);
+  const where = buildProgramListWhere(query, now);
   const orderBy = buildProgramListOrderBy(query.urut);
   const skip = (query.halaman - 1) * PROGRAM_PAGE_SIZE;
 

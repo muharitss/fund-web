@@ -81,7 +81,15 @@ export default async function OrganizerDashboardPage() {
         </h3>
         <div className="grid grid-cols-2 gap-2 text-xs">
           {(
-            ["DRAFT", "PENDING", "ACTIVE", "COMPLETED", "REJECTED", "SUSPENDED"] as const
+            [
+              "DRAFT",
+              "PENDING",
+              "APPROVED",
+              "ACTIVE",
+              "COMPLETED",
+              "REJECTED",
+              "SUSPENDED",
+            ] as const
           ).map((st) => (
             <Link
               key={st}

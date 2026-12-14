@@ -119,13 +119,18 @@ describe("program updates (ownership, status, sanitization, daily limit, audit)"
     expect(idorEdit.ok).toBe(false);
     if (!idorEdit.ok) expect(idorEdit.statusCode).toBe(403);
 
+    let programStatusForDelete: ProgramStatus = ProgramStatus.ACTIVE;
+    let updateIsHidden = false;
+
     const deleteRepo: DeleteUpdateRepository = {
       findById: async () => ({
         id: "upd_1",
         programId: "prog_1",
         title: "Judul Lama",
         imagePublicIds: ["img_pub_1"],
+        isHidden: updateIsHidden,
         programOrganizerId: "org_1",
+        programStatus: programStatusForDelete,
       }),
       deleteInTx: async (input) => {
         auditDeleted.push(input.updateId);
@@ -140,6 +145,27 @@ describe("program updates (ownership, status, sanitization, daily limit, audit)"
     );
     expect(idorDel.ok).toBe(false);
     if (!idorDel.ok) expect(idorDel.statusCode).toBe(403);
+
+    programStatusForDelete = ProgramStatus.SUSPENDED;
+    const suspendedDel = await deleteProgramUpdate(
+      { id: "org_1", userId: "u1" },
+      "upd_1",
+      {},
+      { repo: deleteRepo },
+    );
+    expect(suspendedDel).toMatchObject({ ok: false, statusCode: 409 });
+
+    programStatusForDelete = ProgramStatus.ACTIVE;
+    updateIsHidden = true;
+    const hiddenDel = await deleteProgramUpdate(
+      { id: "org_1", userId: "u1" },
+      "upd_1",
+      {},
+      { repo: deleteRepo },
+    );
+    expect(hiddenDel).toMatchObject({ ok: false, statusCode: 409 });
+
+    updateIsHidden = false;
 
     const deletedAssets: string[] = [];
     const ownerDel = await deleteProgramUpdate(

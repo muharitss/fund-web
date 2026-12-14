@@ -1,20 +1,21 @@
 import "server-only";
 import { AuditActorType, ProgramStatus } from "@prisma/client";
-import { PROGRAM_COVER_MAX_BYTES } from "@/config/program";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
-import { CLOUDINARY_FOLDERS } from "@/lib/cloudinary/folders";
 import {
   deleteCloudinaryAsset,
-  isCloudinaryConfigured,
-  uploadImageToCloudinary,
-  validateImageFile,
   type CloudinaryUploadResult,
 } from "@/lib/cloudinary/upload";
 import { prisma } from "@/lib/db/prisma";
+import { parseJakartaDateBoundary } from "@/lib/utils/format";
 import { sanitizeHtml } from "@/lib/utils/sanitize";
 import { saveProgramSchema } from "@/lib/validations/program";
-import type { CoverUploadInput } from "./create-program";
+import {
+  extractZodFieldErrors,
+  ProgramStatusConflictError,
+  uploadProgramCover,
+  type CoverUploadInput,
+} from "./program-helpers";
 
 export interface EditableProgramRecord {
   id: string;
@@ -71,8 +72,8 @@ const prismaRepo: UpdateProgramRepository = {
   },
   updateProgramInTx: (input) =>
     prisma.$transaction(async (tx) => {
-      await tx.program.update({
-        where: { id: input.programId },
+      const updated = await tx.program.updateMany({
+        where: { id: input.programId, status: input.prevStatus },
         data: {
           title: input.title,
           categoryId: input.categoryId,
@@ -89,6 +90,9 @@ const prismaRepo: UpdateProgramRepository = {
             input.prevStatus === ProgramStatus.REJECTED ? null : undefined,
         },
       });
+      if (updated.count === 0) {
+        throw new ProgramStatusConflictError();
+      }
 
       await writeAuditLog(tx, {
         actorId: input.userId,
@@ -160,18 +164,11 @@ export async function updateOrganizerProgram(
 
   const parsed = saveProgramSchema.safeParse(rawInput);
   if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const key = String(issue.path[0] ?? "");
-      if (key && !fieldErrors[key]) {
-        fieldErrors[key] = issue.message;
-      }
-    }
     return {
       ok: false,
       statusCode: 400,
       message: "Data program belum valid.",
-      fieldErrors,
+      fieldErrors: extractZodFieldErrors(parsed.error),
     };
   }
 
@@ -190,32 +187,10 @@ export async function updateOrganizerProgram(
   const oldPublicId = program.coverImagePublicId;
 
   if (coverFile) {
-    if (!(deps.isStorageConfigured ?? isCloudinaryConfigured)()) {
-      return {
-        ok: false,
-        statusCode: 503,
-        message: "Layanan unggah gambar belum dikonfigurasi.",
-      };
+    const uploaded = await uploadProgramCover(coverFile, organizer.id, deps);
+    if (!uploaded.ok) {
+      return uploaded;
     }
-    const imgCheck = validateImageFile(
-      coverFile,
-      PROGRAM_COVER_MAX_BYTES,
-      "gambar sampul",
-    );
-    if (!imgCheck.ok) {
-      return {
-        ok: false,
-        statusCode: 400,
-        message: imgCheck.message,
-        fieldErrors: { cover: imgCheck.message },
-      };
-    }
-    const uploadFn = deps.uploadCover ?? uploadImageToCloudinary;
-    const uploaded = await uploadFn({
-      bytes: coverFile.bytes,
-      mimeType: imgCheck.mimeType,
-      folder: `${CLOUDINARY_FOLDERS.programs}/${organizer.id}`,
-    });
     coverImageUrl = uploaded.secureUrl;
     coverImagePublicId = uploaded.publicId;
   }
@@ -224,28 +199,50 @@ export async function updateOrganizerProgram(
     program.status === ProgramStatus.REJECTED
       ? ProgramStatus.DRAFT
       : program.status;
+  const deleteCoverFn =
+    deps.deleteCover ?? ((id: string) => deleteCloudinaryAsset(id));
 
-  await repo.updateProgramInTx({
-    programId: program.id,
-    userId: organizer.userId,
-    prevStatus: program.status,
-    nextStatus,
-    title: parsed.data.title,
-    categoryId: parsed.data.categoryId,
-    summary: parsed.data.summary,
-    description: sanitizeHtml(parsed.data.description),
-    coverImageUrl,
-    coverImagePublicId,
-    targetAmount: parsed.data.targetAmount,
-    startDate: new Date(parsed.data.startDate),
-    endDate: parsed.data.endDate ? new Date(parsed.data.endDate) : null,
-    supportingDocUrl: parsed.data.supportingDocUrl ?? null,
-    ip: context.ip,
-  });
+  try {
+    await repo.updateProgramInTx({
+      programId: program.id,
+      userId: organizer.userId,
+      prevStatus: program.status,
+      nextStatus,
+      title: parsed.data.title,
+      categoryId: parsed.data.categoryId,
+      summary: parsed.data.summary,
+      description: sanitizeHtml(parsed.data.description),
+      coverImageUrl,
+      coverImagePublicId,
+      targetAmount: parsed.data.targetAmount,
+      startDate: parseJakartaDateBoundary(parsed.data.startDate, "start"),
+      endDate: parsed.data.endDate
+        ? parseJakartaDateBoundary(parsed.data.endDate, "end")
+        : null,
+      supportingDocUrl: parsed.data.supportingDocUrl ?? null,
+      ip: context.ip,
+    });
+  } catch (error) {
+    if (coverFile && coverImagePublicId && coverImagePublicId !== oldPublicId) {
+      try {
+        await deleteCoverFn(coverImagePublicId);
+      } catch {
+        // Abaikan kegagalan cleanup gambar baru yang batal disimpan.
+      }
+    }
+    if (error instanceof ProgramStatusConflictError) {
+      return {
+        ok: false,
+        statusCode: 409,
+        message: "Status program sudah berubah dan tidak lagi dapat diubah.",
+      };
+    }
+    throw error;
+  }
 
   if (coverFile && oldPublicId && oldPublicId !== coverImagePublicId) {
     try {
-      await (deps.deleteCover ?? ((id) => deleteCloudinaryAsset(id)))(oldPublicId);
+      await deleteCoverFn(oldPublicId);
     } catch {
       // Abaikan kegagalan cleanup gambar lama.
     }

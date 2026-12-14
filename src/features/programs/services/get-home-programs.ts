@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { ProgramStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import {
@@ -13,25 +14,40 @@ export interface HomeProgramsRepository {
 }
 
 const defaultRepo: HomeProgramsRepository = {
-  findActivePrograms: (take) =>
-    prisma.program.findMany({
-      where: { status: ProgramStatus.ACTIVE },
+  findActivePrograms: (take) => {
+    const now = new Date();
+    return prisma.program.findMany({
+      where: {
+        status: ProgramStatus.ACTIVE,
+        OR: [{ endDate: null }, { endDate: { gt: now } }],
+      },
       orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
       take,
       select: PUBLIC_PROGRAM_CARD_SELECT,
-    }),
+    });
+  },
 };
+
+const getCachedActiveHomePrograms = cache(() =>
+  defaultRepo.findActivePrograms(5),
+);
 
 export async function getHeroPrograms(
   repo: HomeProgramsRepository = defaultRepo,
 ): Promise<PublicProgramCardItem[]> {
-  const rows = await repo.findActivePrograms(4);
+  const rows =
+    repo === defaultRepo
+      ? (await getCachedActiveHomePrograms()).slice(0, 4)
+      : await repo.findActivePrograms(4);
   return rows.map(mapProgramCard);
 }
 
 export async function getFeaturedDonationPrograms(
   repo: HomeProgramsRepository = defaultRepo,
 ): Promise<PublicProgramCardItem[]> {
-  const rows = await repo.findActivePrograms(5);
+  const rows =
+    repo === defaultRepo
+      ? await getCachedActiveHomePrograms()
+      : await repo.findActivePrograms(5);
   return rows.map(mapProgramCard);
 }

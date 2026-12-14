@@ -12,7 +12,7 @@ import {
 import { StatusBadge } from "@/components/admin/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { getAdminProgramDetail } from "@/features/programs/services/change-program-status";
+import { getAdminProgramDetail } from "@/features/programs/services/admin-program-queries";
 import { requirePageRole } from "@/lib/auth/guards";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
 import { sanitizeHtml } from "@/lib/utils/sanitize";

@@ -8,8 +8,9 @@ export interface RichTextFieldProps {
   label: string;
   name: string;
   initialValue?: string;
+  value?: string;
+  onChange?: (next: string) => void;
   placeholder?: string;
-  minLength?: number;
   rows?: number;
   error?: string;
   helperText?: string;
@@ -19,22 +20,32 @@ export function RichTextField({
   label,
   name,
   initialValue = "",
+  value,
+  onChange,
   placeholder,
   rows = 6,
   error,
   helperText,
 }: RichTextFieldProps) {
-  const [value, setValue] = useState(initialValue);
+  const [internalValue, setInternalValue] = useState(initialValue);
+  const currentValue = value !== undefined ? value : internalValue;
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  function updateValue(next: string) {
+    if (value === undefined) {
+      setInternalValue(next);
+    }
+    onChange?.(next);
+  }
 
   function wrapSelection(before: string, after: string, fallback: string) {
     const el = textareaRef.current;
     if (!el) return;
-    const start = el.selectionStart ?? value.length;
-    const end = el.selectionEnd ?? value.length;
-    const selected = value.slice(start, end) || fallback;
-    const next = `${value.slice(0, start)}${before}${selected}${after}${value.slice(end)}`;
-    setValue(next);
+    const start = el.selectionStart ?? currentValue.length;
+    const end = el.selectionEnd ?? currentValue.length;
+    const selected = currentValue.slice(start, end) || fallback;
+    const next = `${currentValue.slice(0, start)}${before}${selected}${after}${currentValue.slice(end)}`;
+    updateValue(next);
   }
 
   return (
@@ -80,8 +91,8 @@ export function RichTextField({
       <Textarea
         ref={textareaRef}
         name={name}
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
+        value={currentValue}
+        onChange={(e) => updateValue(e.target.value)}
         rows={rows}
         placeholder={placeholder}
         error={error}

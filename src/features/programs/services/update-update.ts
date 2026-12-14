@@ -5,6 +5,7 @@ import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { prisma } from "@/lib/db/prisma";
 import { sanitizeHtml } from "@/lib/utils/sanitize";
 import { programUpdateSchema } from "@/lib/validations/program-update";
+import { extractZodFieldErrors } from "./program-helpers";
 
 export interface EditableUpdateRecord {
   id: string;
@@ -22,7 +23,6 @@ export interface UpdateProgramUpdateRepository {
     userId: string;
     title: string;
     content: string;
-    publishedAt?: Date;
     prevTitle: string;
     ip?: string | null;
   }): Promise<void>;
@@ -59,7 +59,6 @@ const prismaRepo: UpdateProgramUpdateRepository = {
         data: {
           title: input.title,
           content: input.content,
-          ...(input.publishedAt ? { publishedAt: input.publishedAt } : {}),
         },
       });
       await writeAuditLog(tx, {
@@ -116,18 +115,11 @@ export async function updateProgramUpdate(
 
   const parsed = programUpdateSchema.safeParse(rawInput);
   if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const key = String(issue.path[0] ?? "");
-      if (key && !fieldErrors[key]) {
-        fieldErrors[key] = issue.message;
-      }
-    }
     return {
       ok: false,
       statusCode: 400,
       message: "Data kabar belum valid.",
-      fieldErrors,
+      fieldErrors: extractZodFieldErrors(parsed.error),
     };
   }
 
@@ -136,9 +128,6 @@ export async function updateProgramUpdate(
     userId: organizer.userId,
     title: parsed.data.title,
     content: sanitizeHtml(parsed.data.content),
-    publishedAt: parsed.data.publishedAt
-      ? new Date(parsed.data.publishedAt)
-      : undefined,
     prevTitle: existing.title,
     ip: context.ip,
   });

@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import {
   DonationStatus,
   PrayerStatus,
@@ -191,14 +192,11 @@ const defaultRepo: ProgramDetailRepository = {
     }),
 };
 
-export async function getProgramDetailBySlug(
-  slug: string,
-  repo: ProgramDetailRepository = defaultRepo,
+async function loadProgramDetailBySlug(
+  trimmedSlug: string,
+  repo: ProgramDetailRepository,
 ): Promise<ProgramDetailDTO | null> {
-  const trimmed = slug.trim();
-  if (!trimmed) return null;
-
-  const program = await repo.findPublicBySlug(trimmed);
+  const program = await repo.findPublicBySlug(trimmedSlug);
   if (!program || !PUBLIC_PROGRAM_STATUSES.includes(program.status)) {
     return null;
   }
@@ -249,4 +247,21 @@ export async function getProgramDetailBySlug(
       createdAt: donation.paidAt ?? donation.createdAt,
     })),
   };
+}
+
+const getCachedProgramDetailBySlug = cache((trimmedSlug: string) =>
+  loadProgramDetailBySlug(trimmedSlug, defaultRepo),
+);
+
+export async function getProgramDetailBySlug(
+  slug: string,
+  repo: ProgramDetailRepository = defaultRepo,
+): Promise<ProgramDetailDTO | null> {
+  const trimmed = slug.trim();
+  if (!trimmed) return null;
+
+  if (repo === defaultRepo) {
+    return getCachedProgramDetailBySlug(trimmed);
+  }
+  return loadProgramDetailBySlug(trimmed, repo);
 }

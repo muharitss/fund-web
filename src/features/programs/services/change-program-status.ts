@@ -1,11 +1,5 @@
 import "server-only";
-import {
-  AuditActorType,
-  DonationStatus,
-  Prisma,
-  ProgramStatus,
-  Role,
-} from "@prisma/client";
+import { AuditActorType, ProgramStatus, Role } from "@prisma/client";
 import { z } from "zod";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
@@ -14,6 +8,7 @@ import {
   canTransitionProgramStatus,
   requiresReasonForProgramTransition,
 } from "@/features/programs/program-status";
+import { ProgramStatusConflictError } from "@/features/programs/services/program-helpers";
 import type { CurrentUser } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db/prisma";
 
@@ -68,13 +63,21 @@ const prismaRepo: ChangeProgramStatusRepository = {
   },
   applyStatusChangeInTx: (input) =>
     prisma.$transaction(async (tx) => {
-      await tx.program.update({
-        where: { id: input.programId },
+      const updated = await tx.program.updateMany({
+        where: { id: input.programId, status: input.fromStatus },
         data: {
           status: input.toStatus,
           ...(input.publishedAt ? { publishedAt: input.publishedAt } : {}),
+          ...(input.toStatus === ProgramStatus.SUSPENDED
+            ? { rejectionReason: input.reason ?? null }
+            : input.toStatus === ProgramStatus.ACTIVE
+              ? { rejectionReason: null }
+              : {}),
         },
       });
+      if (updated.count === 0) {
+        throw new ProgramStatusConflictError();
+      }
 
       await writeAuditLog(tx, {
         actorId: input.actorId,
@@ -181,24 +184,35 @@ export async function changeProgramStatus(
     },
   };
 
-  await repo.applyStatusChangeInTx({
-    programId: program.id,
-    fromStatus: program.status,
-    toStatus: nextStatus,
-    publishedAt:
-      nextStatus === ProgramStatus.ACTIVE ? (program.publishedAt ?? now) : null,
-    reason,
-    action,
-    actorId: actor.id,
-    organizerUserId: program.organizerUserId,
-    notification: notificationBodyByStatus[nextStatus]
-      ? {
-          type: action,
-          ...notificationBodyByStatus[nextStatus]!,
-        }
-      : null,
-    ip: options.ip,
-  });
+  try {
+    await repo.applyStatusChangeInTx({
+      programId: program.id,
+      fromStatus: program.status,
+      toStatus: nextStatus,
+      publishedAt:
+        nextStatus === ProgramStatus.ACTIVE ? (program.publishedAt ?? now) : null,
+      reason,
+      action,
+      actorId: actor.id,
+      organizerUserId: program.organizerUserId,
+      notification: notificationBodyByStatus[nextStatus]
+        ? {
+            type: action,
+            ...notificationBodyByStatus[nextStatus]!,
+          }
+        : null,
+      ip: options.ip,
+    });
+  } catch (error) {
+    if (error instanceof ProgramStatusConflictError) {
+      return {
+        ok: false,
+        statusCode: 409,
+        message: "Status program sudah berubah. Muat ulang halaman dan coba lagi.",
+      };
+    }
+    throw error;
+  }
 
   return { ok: true, status: nextStatus };
 }
@@ -278,141 +292,4 @@ export async function setProgramUpdateHidden(
   });
 
   return { ok: true, programId: existing.programId };
-}
-
-export async function listAdminPrograms(params: {
-  q?: string;
-  status?: ProgramStatus;
-  categoryId?: string;
-  organizerId?: string;
-  page?: number;
-  pageSize?: number;
-}) {
-  const page = Math.max(1, params.page ?? 1);
-  const pageSize = Math.min(50, Math.max(1, params.pageSize ?? 20));
-  const where: Prisma.ProgramWhereInput = {};
-
-  if (params.status) where.status = params.status;
-  if (params.categoryId) where.categoryId = params.categoryId;
-  if (params.organizerId) where.organizerId = params.organizerId;
-  if (params.q?.trim()) {
-    where.OR = [
-      { title: { contains: params.q.trim(), mode: "insensitive" } },
-      { slug: { contains: params.q.trim(), mode: "insensitive" } },
-    ];
-  }
-
-  const [total, items, categories, organizers] = await Promise.all([
-    prisma.program.count({ where }),
-    prisma.program.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-      select: {
-        id: true,
-        slug: true,
-        title: true,
-        status: true,
-        isFeatured: true,
-        targetAmount: true,
-        collectedAmount: true,
-        donorCount: true,
-        createdAt: true,
-        category: { select: { id: true, name: true } },
-        organizer: { select: { id: true, name: true } },
-      },
-    }),
-    prisma.programCategory.findMany({
-      orderBy: { sortOrder: "asc" },
-      select: { id: true, name: true },
-    }),
-    prisma.organizerProfile.findMany({
-      orderBy: { name: "asc" },
-      select: { id: true, name: true },
-    }),
-  ]);
-
-  return {
-    items: items.map((item) => ({
-      ...item,
-      targetAmount: item.targetAmount.toString(),
-      collectedAmount: item.collectedAmount.toString(),
-    })),
-    total,
-    page,
-    totalPages: Math.max(1, Math.ceil(total / pageSize)),
-    categories,
-    organizers,
-  };
-}
-
-export async function getAdminProgramDetail(programId: string) {
-  const program = await prisma.program.findUnique({
-    where: { id: programId },
-    include: {
-      category: { select: { id: true, name: true, type: true } },
-      organizer: {
-        select: {
-          id: true,
-          name: true,
-          type: true,
-          phone: true,
-          verificationStatus: true,
-          user: { select: { id: true, name: true, email: true } },
-          documents: {
-            select: {
-              id: true,
-              docType: true,
-              mimeType: true,
-              sizeBytes: true,
-              createdAt: true,
-            },
-          },
-        },
-      },
-      updates: {
-        orderBy: { publishedAt: "desc" },
-        select: {
-          id: true,
-          title: true,
-          content: true,
-          isHidden: true,
-          publishedAt: true,
-        },
-      },
-    },
-  });
-
-  if (!program) return null;
-
-  const [paidStats, statusLogs] = await Promise.all([
-    prisma.donation.aggregate({
-      where: { programId, status: DonationStatus.PAID },
-      _sum: { amount: true },
-      _count: { _all: true },
-    }),
-    prisma.auditLog.findMany({
-      where: { entityType: "Program", entityId: programId },
-      orderBy: { createdAt: "desc" },
-      take: 20,
-      select: {
-        id: true,
-        action: true,
-        actorId: true,
-        before: true,
-        after: true,
-        createdAt: true,
-      },
-    }),
-  ]);
-
-  return {
-    ...program,
-    targetAmount: program.targetAmount.toString(),
-    collectedAmount: program.collectedAmount.toString(),
-    paidSum: paidStats._sum.amount?.toString() ?? "0",
-    paidCount: paidStats._count._all,
-    statusLogs,
-  };
 }

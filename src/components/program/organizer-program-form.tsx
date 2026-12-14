@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ProgramCategoryType } from "@prisma/client";
 import { SafeImage } from "@/components/shared/safe-image";
@@ -16,6 +16,7 @@ import {
   updateProgramAction,
   type OrganizerProgramActionState,
 } from "@/features/programs/actions/organizer-program-actions";
+import { formatJakartaDateInput } from "@/lib/utils/format";
 import { RichTextField } from "./rich-text-field";
 
 const INITIAL_STATE: OrganizerProgramActionState = { status: "idle" };
@@ -57,6 +58,25 @@ export function OrganizerProgramForm({
     INITIAL_STATE,
   );
 
+  const [title, setTitle] = useState(initialData?.title ?? "");
+  const [categoryId, setCategoryId] = useState(
+    initialData?.categoryId ?? categories[0]?.id ?? "",
+  );
+  const [summary, setSummary] = useState(initialData?.summary ?? "");
+  const [description, setDescription] = useState(
+    initialData?.description ?? "",
+  );
+  const [targetAmount, setTargetAmount] = useState(
+    initialData?.targetAmount ?? "10000000",
+  );
+  const [startDate, setStartDate] = useState(
+    () => initialData?.startDate ?? formatJakartaDateInput(new Date()),
+  );
+  const [endDate, setEndDate] = useState(initialData?.endDate ?? "");
+  const [supportingDocUrl, setSupportingDocUrl] = useState(
+    initialData?.supportingDocUrl ?? "",
+  );
+
   useEffect(() => {
     if (state.status === "success" && state.message) {
       showToast({ message: state.message, variant: "success" });
@@ -69,8 +89,6 @@ export function OrganizerProgramForm({
       showToast({ message: state.message, variant: "error" });
     }
   }, [state, mode, router, showToast]);
-
-  const todayStr = new Date().toISOString().slice(0, 10);
 
   return (
     <Card className="space-y-4 p-4">
@@ -94,7 +112,8 @@ export function OrganizerProgramForm({
           required
           minLength={10}
           maxLength={120}
-          defaultValue={initialData?.title ?? ""}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
           error={state.fieldErrors?.title}
           placeholder="Minimal 10 karakter"
         />
@@ -103,7 +122,8 @@ export function OrganizerProgramForm({
           label="Kategori Program"
           name="categoryId"
           required
-          defaultValue={initialData?.categoryId ?? categories[0]?.id ?? ""}
+          value={categoryId}
+          onChange={(e) => setCategoryId(e.target.value)}
           error={state.fieldErrors?.categoryId}
           options={categories.map((cat) => ({
             value: cat.id,
@@ -118,7 +138,8 @@ export function OrganizerProgramForm({
           required
           minLength={20}
           maxLength={200}
-          defaultValue={initialData?.summary ?? ""}
+          value={summary}
+          onChange={(e) => setSummary(e.target.value)}
           error={state.fieldErrors?.summary}
           placeholder="Ringkasan program untuk kartu daftar program (20–200 karakter)"
         />
@@ -126,7 +147,8 @@ export function OrganizerProgramForm({
         <RichTextField
           label="Deskripsi Lengkap Program"
           name="description"
-          initialValue={initialData?.description ?? ""}
+          value={description}
+          onChange={setDescription}
           error={state.fieldErrors?.description}
           placeholder="<p>Jelaskan latar belakang, tujuan, dan rencana penyaluran dana (min. 100 karakter)...</p>"
         />
@@ -139,7 +161,8 @@ export function OrganizerProgramForm({
           min={PROGRAM_MIN_TARGET}
           max={PROGRAM_MAX_TARGET}
           step={1}
-          defaultValue={initialData?.targetAmount ?? "10000000"}
+          value={targetAmount}
+          onChange={(e) => setTargetAmount(e.target.value)}
           error={state.fieldErrors?.targetAmount}
         />
 
@@ -149,14 +172,16 @@ export function OrganizerProgramForm({
             name="startDate"
             type="date"
             required
-            defaultValue={initialData?.startDate ?? todayStr}
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
             error={state.fieldErrors?.startDate}
           />
           <Input
             label="Tanggal Selesai (Opsional)"
             name="endDate"
             type="date"
-            defaultValue={initialData?.endDate ?? ""}
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
             error={state.fieldErrors?.endDate}
           />
         </div>
@@ -195,7 +220,8 @@ export function OrganizerProgramForm({
           label="Tautan Dokumen Pendukung (Opsional)"
           name="supportingDocUrl"
           type="url"
-          defaultValue={initialData?.supportingDocUrl ?? ""}
+          value={supportingDocUrl}
+          onChange={(e) => setSupportingDocUrl(e.target.value)}
           error={state.fieldErrors?.supportingDocUrl}
           placeholder="https://..."
         />

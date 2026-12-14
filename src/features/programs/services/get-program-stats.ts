@@ -2,6 +2,7 @@ import "server-only";
 import { DonationStatus, ProgramStatus } from "@prisma/client";
 import { getPrayerAuthorName } from "@/features/programs/utils/program-metrics";
 import { prisma } from "@/lib/db/prisma";
+import { formatJakartaDateInput } from "@/lib/utils/format";
 
 export interface DailyDonationBucket {
   dateKey: string;
@@ -17,7 +18,26 @@ export interface OrganizerProgramDonorItem {
   createdAt: Date;
 }
 
-export interface OrganizerProgramDetailStats {
+export interface OwnedProgramRecord {
+  id: string;
+  slug: string;
+  title: string;
+  summary: string;
+  description: string;
+  coverImageUrl: string;
+  categoryId: string;
+  categoryName: string;
+  status: ProgramStatus;
+  rejectionReason: string | null;
+  supportingDocUrl: string | null;
+  targetAmount: { toString(): string };
+  collectedAmount: { toString(): string };
+  donorCount: number;
+  startDate: Date;
+  endDate: Date | null;
+}
+
+export interface OrganizerProgramEditData {
   id: string;
   slug: string;
   title: string;
@@ -30,10 +50,13 @@ export interface OrganizerProgramDetailStats {
   rejectionReason: string | null;
   supportingDocUrl: string | null;
   targetAmount: string;
-  startDate: Date;
-  endDate: Date | null;
   collectedAmount: string;
   donorCount: number;
+  startDate: Date;
+  endDate: Date | null;
+}
+
+export interface OrganizerProgramDetailStats extends OrganizerProgramEditData {
   fundraiserAttributedAmount: string;
   fundraiserAttributedCount: number;
   dailyDonations: DailyDonationBucket[];
@@ -44,25 +67,15 @@ export interface ProgramStatsRepository {
   findOwnedProgram(
     organizerId: string,
     programId: string,
-  ): Promise<{
-    id: string;
-    slug: string;
-    title: string;
-    summary: string;
-    description: string;
-    coverImageUrl: string;
-    categoryId: string;
-    categoryName: string;
-    status: ProgramStatus;
-    rejectionReason: string | null;
-    supportingDocUrl: string | null;
-    targetAmount: { toString(): string };
-    startDate: Date;
-    endDate: Date | null;
-  } | null>;
-  listPaidDonationsForProgram(
+  ): Promise<OwnedProgramRecord | null>;
+  aggregateFundraiserPaid(
     organizerId: string,
     programId: string,
+  ): Promise<{ amount: string; count: number }>;
+  listRecentPaidDonations(
+    organizerId: string,
+    programId: string,
+    take: number,
   ): Promise<
     Array<{
       id: string;
@@ -71,7 +84,17 @@ export interface ProgramStatsRepository {
       amount: { toString(): string };
       paidAt: Date | null;
       createdAt: Date;
-      hasFundraiserAttribution: boolean;
+    }>
+  >;
+  listPaidDonationsSince(
+    organizerId: string,
+    programId: string,
+    since: Date,
+  ): Promise<
+    Array<{
+      amount: { toString(): string };
+      paidAt: Date | null;
+      createdAt: Date;
     }>
   >;
 }
@@ -92,6 +115,8 @@ const prismaRepo: ProgramStatsRepository = {
         rejectionReason: true,
         supportingDocUrl: true,
         targetAmount: true,
+        collectedAmount: true,
+        donorCount: true,
         startDate: true,
         endDate: true,
         category: { select: { name: true } },
@@ -103,14 +128,31 @@ const prismaRepo: ProgramStatsRepository = {
       categoryName: program.category.name,
     };
   },
-  listPaidDonationsForProgram: async (organizerId, programId) => {
-    const rows = await prisma.donation.findMany({
+  aggregateFundraiserPaid: async (organizerId, programId) => {
+    const agg = await prisma.donation.aggregate({
+      where: {
+        programId,
+        status: DonationStatus.PAID,
+        program: { organizerId },
+        fundraiserAttribution: { isNot: null },
+      },
+      _sum: { amount: true },
+      _count: { _all: true },
+    });
+    return {
+      amount: agg._sum.amount?.toString() ?? "0",
+      count: agg._count._all,
+    };
+  },
+  listRecentPaidDonations: (organizerId, programId, take) =>
+    prisma.donation.findMany({
       where: {
         programId,
         status: DonationStatus.PAID,
         program: { organizerId },
       },
       orderBy: [{ paidAt: "desc" }, { createdAt: "desc" }],
+      take,
       select: {
         id: true,
         donorName: true,
@@ -118,30 +160,26 @@ const prismaRepo: ProgramStatsRepository = {
         amount: true,
         paidAt: true,
         createdAt: true,
-        fundraiserAttribution: { select: { id: true } },
       },
-    });
-
-    return rows.map((row) => ({
-      id: row.id,
-      donorName: row.donorName,
-      isAnonymous: row.isAnonymous,
-      amount: row.amount,
-      paidAt: row.paidAt,
-      createdAt: row.createdAt,
-      hasFundraiserAttribution: Boolean(row.fundraiserAttribution),
-    }));
-  },
+    }),
+  listPaidDonationsSince: (organizerId, programId, since) =>
+    prisma.donation.findMany({
+      where: {
+        programId,
+        status: DonationStatus.PAID,
+        program: { organizerId },
+        OR: [
+          { paidAt: { gte: since } },
+          { paidAt: null, createdAt: { gte: since } },
+        ],
+      },
+      select: {
+        amount: true,
+        paidAt: true,
+        createdAt: true,
+      },
+    }),
 };
-
-function toJakartaDateKey(date: Date): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Jakarta",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(date);
-}
 
 function toJakartaShortLabel(date: Date): string {
   return new Intl.DateTimeFormat("id-ID", {
@@ -151,13 +189,33 @@ function toJakartaShortLabel(date: Date): string {
   }).format(date);
 }
 
-function sumIntegerStrings(values: string[]): string {
-  let total = 0n;
-  for (const val of values) {
-    const [intPart = "0"] = val.split(".");
-    total += BigInt(intPart || "0");
-  }
-  return total.toString();
+export async function getOwnedProgramForEdit(
+  organizerId: string,
+  programId: string,
+  deps: { repo?: Pick<ProgramStatsRepository, "findOwnedProgram"> } = {},
+): Promise<OrganizerProgramEditData | null> {
+  const repo = deps.repo ?? prismaRepo;
+  const program = await repo.findOwnedProgram(organizerId, programId);
+  if (!program) return null;
+
+  return {
+    id: program.id,
+    slug: program.slug,
+    title: program.title,
+    summary: program.summary,
+    description: program.description,
+    coverImageUrl: program.coverImageUrl,
+    categoryId: program.categoryId,
+    categoryName: program.categoryName,
+    status: program.status,
+    rejectionReason: program.rejectionReason,
+    supportingDocUrl: program.supportingDocUrl,
+    targetAmount: program.targetAmount.toString(),
+    collectedAmount: program.collectedAmount.toString(),
+    donorCount: program.donorCount,
+    startDate: program.startDate,
+    endDate: program.endDate,
+  };
 }
 
 export async function getOrganizerProgramStats(
@@ -169,18 +227,22 @@ export async function getOrganizerProgramStats(
   const program = await repo.findOwnedProgram(organizerId, programId);
   if (!program) return null;
 
-  const donations = await repo.listPaidDonationsForProgram(
-    organizerId,
-    program.id,
-  );
-
   const now = (deps.now ?? (() => new Date()))();
+  const since = new Date(now.getTime() - 31 * 24 * 60 * 60 * 1000);
+
+  const [fundraiserAgg, recentDonations, recentPeriodDonations] =
+    await Promise.all([
+      repo.aggregateFundraiserPaid(organizerId, program.id),
+      repo.listRecentPaidDonations(organizerId, program.id, 20),
+      repo.listPaidDonationsSince(organizerId, program.id, since),
+    ]);
+
   const buckets = new Map<string, DailyDonationBucket>();
   const orderedKeys: string[] = [];
 
   for (let offset = 29; offset >= 0; offset -= 1) {
     const d = new Date(now.getTime() - offset * 24 * 60 * 60 * 1000);
-    const key = toJakartaDateKey(d);
+    const key = formatJakartaDateInput(d);
     if (!buckets.has(key)) {
       orderedKeys.push(key);
       buckets.set(key, {
@@ -192,19 +254,11 @@ export async function getOrganizerProgramStats(
     }
   }
 
-  const allAmounts: string[] = [];
-  const fundraiserAmounts: string[] = [];
-
-  for (const donation of donations) {
-    const amountStr = donation.amount.toString();
-    allAmounts.push(amountStr);
-    if (donation.hasFundraiserAttribution) {
-      fundraiserAmounts.push(amountStr);
-    }
+  for (const donation of recentPeriodDonations) {
     const eventDate = donation.paidAt ?? donation.createdAt;
-    const bucket = buckets.get(toJakartaDateKey(eventDate));
+    const bucket = buckets.get(formatJakartaDateInput(eventDate));
     if (bucket) {
-      bucket.amount += Number(amountStr);
+      bucket.amount += Number(donation.amount.toString());
       bucket.count += 1;
     }
   }
@@ -224,12 +278,12 @@ export async function getOrganizerProgramStats(
     targetAmount: program.targetAmount.toString(),
     startDate: program.startDate,
     endDate: program.endDate,
-    collectedAmount: sumIntegerStrings(allAmounts),
-    donorCount: donations.length,
-    fundraiserAttributedAmount: sumIntegerStrings(fundraiserAmounts),
-    fundraiserAttributedCount: fundraiserAmounts.length,
+    collectedAmount: program.collectedAmount.toString(),
+    donorCount: program.donorCount,
+    fundraiserAttributedAmount: fundraiserAgg.amount,
+    fundraiserAttributedCount: fundraiserAgg.count,
     dailyDonations: orderedKeys.map((key) => buckets.get(key)!),
-    recentDonors: donations.slice(0, 20).map((donation) => ({
+    recentDonors: recentDonations.map((donation) => ({
       id: donation.id,
       donorName: getPrayerAuthorName(donation.donorName, donation.isAnonymous),
       amount: donation.amount.toString(),

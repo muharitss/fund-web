@@ -9,6 +9,7 @@ import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { CLOUDINARY_FOLDERS } from "@/lib/cloudinary/folders";
 import {
+  deleteCloudinaryAsset,
   isCloudinaryConfigured,
   uploadImageToCloudinary,
   validateImageFile,
@@ -17,6 +18,7 @@ import {
 import { prisma } from "@/lib/db/prisma";
 import { sanitizeHtml } from "@/lib/utils/sanitize";
 import { programUpdateSchema } from "@/lib/validations/program-update";
+import { extractZodFieldErrors } from "./program-helpers";
 
 export interface UpdateImageInput {
   type: string;
@@ -111,6 +113,7 @@ export async function createProgramUpdate(
       mimeType: string;
       folder: string;
     }) => Promise<CloudinaryUploadResult>;
+    deleteAsset?: (publicId: string) => Promise<void>;
     now?: () => Date;
   } = {},
 ): Promise<CreateProgramUpdateResult> {
@@ -145,18 +148,11 @@ export async function createProgramUpdate(
 
   const parsed = programUpdateSchema.safeParse(rawInput);
   if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const key = String(issue.path[0] ?? "");
-      if (key && !fieldErrors[key]) {
-        fieldErrors[key] = issue.message;
-      }
-    }
     return {
       ok: false,
       statusCode: 400,
       message: "Data kabar terbaru belum valid.",
-      fieldErrors,
+      fieldErrors: extractZodFieldErrors(parsed.error),
     };
   }
 
@@ -194,29 +190,40 @@ export async function createProgramUpdate(
     }
 
     const uploadFn = deps.uploadImage ?? uploadImageToCloudinary;
-    for (const item of validatedImages) {
-      const uploaded = await uploadFn({
-        bytes: item.bytes,
-        mimeType: item.mimeType,
-        folder: `${CLOUDINARY_FOLDERS.updates}/${program.id}`,
-      });
+    const uploadedItems = await Promise.all(
+      validatedImages.map((item) =>
+        uploadFn({
+          bytes: item.bytes,
+          mimeType: item.mimeType,
+          folder: `${CLOUDINARY_FOLDERS.updates}/${program.id}`,
+        }),
+      ),
+    );
+    for (const uploaded of uploadedItems) {
       imageUrls.push(uploaded.secureUrl);
       imagePublicIds.push(uploaded.publicId);
     }
   }
 
-  const created = await repo.createUpdateInTx({
-    programId: program.id,
-    userId: organizer.userId,
-    title: parsed.data.title,
-    content: sanitizeHtml(parsed.data.content),
-    imageUrls,
-    imagePublicIds,
-    publishedAt: parsed.data.publishedAt
-      ? new Date(parsed.data.publishedAt)
-      : now,
-    ip: context.ip,
-  });
+  let created: { id: string };
+  try {
+    created = await repo.createUpdateInTx({
+      programId: program.id,
+      userId: organizer.userId,
+      title: parsed.data.title,
+      content: sanitizeHtml(parsed.data.content),
+      imageUrls,
+      imagePublicIds,
+      publishedAt: now,
+      ip: context.ip,
+    });
+  } catch (error) {
+    if (imagePublicIds.length > 0) {
+      const delFn = deps.deleteAsset ?? ((id) => deleteCloudinaryAsset(id));
+      await Promise.allSettled(imagePublicIds.map((publicId) => delFn(publicId)));
+    }
+    throw error;
+  }
 
   return { ok: true, updateId: created.id };
 }

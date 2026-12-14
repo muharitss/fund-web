@@ -5,21 +5,27 @@ import {
   Role,
   VerificationStatus,
 } from "@prisma/client";
-import { PROGRAM_COVER_MAX_BYTES } from "@/config/program";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { isVerifiedOrganizerUser } from "@/features/organizers/services/organizer-profile";
-import { CLOUDINARY_FOLDERS } from "@/lib/cloudinary/folders";
 import {
-  isCloudinaryConfigured,
-  uploadImageToCloudinary,
-  validateImageFile,
+  deleteCloudinaryAsset,
   type CloudinaryUploadResult,
 } from "@/lib/cloudinary/upload";
 import { prisma } from "@/lib/db/prisma";
+import { parseJakartaDateBoundary } from "@/lib/utils/format";
 import { sanitizeHtml } from "@/lib/utils/sanitize";
 import { generateUniqueSlug } from "@/lib/utils/slug";
 import { saveProgramSchema } from "@/lib/validations/program";
+import {
+  extractZodFieldErrors,
+  findVerifiedOrganizerByUserId,
+  isPrismaUniqueViolation,
+  uploadProgramCover,
+  type CoverUploadInput,
+} from "./program-helpers";
+
+export type { CoverUploadInput };
 
 export interface CreateProgramRepository {
   findVerifiedOrganizerByUserId(userId: string): Promise<{
@@ -48,23 +54,7 @@ export interface CreateProgramRepository {
 }
 
 const prismaRepo: CreateProgramRepository = {
-  findVerifiedOrganizerByUserId: async (userId) => {
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: {
-        role: true,
-        organizerProfile: {
-          select: { id: true, verificationStatus: true },
-        },
-      },
-    });
-    if (!user?.organizerProfile) return null;
-    return {
-      id: user.organizerProfile.id,
-      userRole: user.role,
-      verificationStatus: user.organizerProfile.verificationStatus,
-    };
-  },
+  findVerifiedOrganizerByUserId,
   categoryExists: async (categoryId) => {
     const found = await prisma.programCategory.findUnique({
       where: { id: categoryId },
@@ -119,12 +109,6 @@ const prismaRepo: CreateProgramRepository = {
     }),
 };
 
-export interface CoverUploadInput {
-  type: string;
-  size: number;
-  bytes: Uint8Array;
-}
-
 export type CreateProgramResult =
   | { ok: true; programId: string; slug: string }
   | {
@@ -147,6 +131,7 @@ export async function createOrganizerProgram(
       mimeType: string;
       folder: string;
     }) => Promise<CloudinaryUploadResult>;
+    deleteCover?: (publicId: string) => Promise<void>;
   } = {},
 ): Promise<CreateProgramResult> {
   const repo = deps.repo ?? prismaRepo;
@@ -164,18 +149,11 @@ export async function createOrganizerProgram(
 
   const parsed = saveProgramSchema.safeParse(rawInput);
   if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const key = String(issue.path[0] ?? "");
-      if (key && !fieldErrors[key]) {
-        fieldErrors[key] = issue.message;
-      }
-    }
     return {
       ok: false,
       statusCode: 400,
       message: "Data program belum lengkap atau tidak valid.",
-      fieldErrors,
+      fieldErrors: extractZodFieldErrors(parsed.error),
     };
   }
 
@@ -192,57 +170,62 @@ export async function createOrganizerProgram(
   let coverImageUrl = "";
   let coverImagePublicId: string | null = null;
   if (coverFile) {
-    if (!(deps.isStorageConfigured ?? isCloudinaryConfigured)()) {
-      return {
-        ok: false,
-        statusCode: 503,
-        message: "Layanan unggah gambar belum dikonfigurasi.",
-      };
+    const uploaded = await uploadProgramCover(coverFile, organizer.id, deps);
+    if (!uploaded.ok) {
+      return uploaded;
     }
-    const imgCheck = validateImageFile(
-      coverFile,
-      PROGRAM_COVER_MAX_BYTES,
-      "gambar sampul",
-    );
-    if (!imgCheck.ok) {
-      return {
-        ok: false,
-        statusCode: 400,
-        message: imgCheck.message,
-        fieldErrors: { cover: imgCheck.message },
-      };
-    }
-    const uploadFn = deps.uploadCover ?? uploadImageToCloudinary;
-    const uploaded = await uploadFn({
-      bytes: coverFile.bytes,
-      mimeType: imgCheck.mimeType,
-      folder: `${CLOUDINARY_FOLDERS.programs}/${organizer.id}`,
-    });
     coverImageUrl = uploaded.secureUrl;
     coverImagePublicId = uploaded.publicId;
   }
 
-  const slug = await generateUniqueSlug(parsed.data.title, (candidate) =>
-    repo.slugExists(candidate),
-  );
   const sanitizedDescription = sanitizeHtml(parsed.data.description);
+  const startDate = parseJakartaDateBoundary(parsed.data.startDate, "start");
+  const endDate = parsed.data.endDate
+    ? parseJakartaDateBoundary(parsed.data.endDate, "end")
+    : null;
 
-  const created = await repo.createDraftProgram({
-    organizerId: organizer.id,
-    userId,
-    slug,
-    title: parsed.data.title,
-    categoryId: parsed.data.categoryId,
-    summary: parsed.data.summary,
-    description: sanitizedDescription,
-    coverImageUrl,
-    coverImagePublicId,
-    targetAmount: parsed.data.targetAmount,
-    startDate: new Date(parsed.data.startDate),
-    endDate: parsed.data.endDate ? new Date(parsed.data.endDate) : null,
-    supportingDocUrl: parsed.data.supportingDocUrl ?? null,
-    ip: context.ip,
-  });
+  try {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const slug = await generateUniqueSlug(parsed.data.title, (candidate) =>
+        repo.slugExists(candidate),
+      );
+      try {
+        const created = await repo.createDraftProgram({
+          organizerId: organizer.id,
+          userId,
+          slug,
+          title: parsed.data.title,
+          categoryId: parsed.data.categoryId,
+          summary: parsed.data.summary,
+          description: sanitizedDescription,
+          coverImageUrl,
+          coverImagePublicId,
+          targetAmount: parsed.data.targetAmount,
+          startDate,
+          endDate,
+          supportingDocUrl: parsed.data.supportingDocUrl ?? null,
+          ip: context.ip,
+        });
+        return { ok: true, programId: created.id, slug: created.slug };
+      } catch (error) {
+        if (isPrismaUniqueViolation(error, "slug") && attempt < 2) {
+          continue;
+        }
+        throw error;
+      }
+    }
+  } catch (error) {
+    if (coverImagePublicId) {
+      try {
+        await (deps.deleteCover ?? ((id) => deleteCloudinaryAsset(id)))(
+          coverImagePublicId,
+        );
+      } catch {
+        // Abaikan kegagalan cleanup gambar yatim di Cloudinary.
+      }
+    }
+    throw error;
+  }
 
-  return { ok: true, programId: created.id, slug: created.slug };
+  throw new Error("Gagal membuat slug program yang unik.");
 }

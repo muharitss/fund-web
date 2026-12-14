@@ -48,7 +48,8 @@ export function SafeImage({
       : buildOptimizedCloudinaryUrl(rawSrc, {
           width: Number.isFinite(numericWidth) ? numericWidth : undefined,
         });
-  const [imgSrc, setImgSrc] = useState(initialSrc);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const imgSrc = failedSrc === initialSrc ? fallbackSrc : initialSrc;
 
   const shouldDisableOptimization =
     unoptimized ?? !isAllowedOptimizedSrc(imgSrc);
@@ -62,7 +63,7 @@ export function SafeImage({
       unoptimized={shouldDisableOptimization}
       onError={() => {
         if (imgSrc !== fallbackSrc) {
-          setImgSrc(fallbackSrc);
+          setFailedSrc(initialSrc);
         }
       }}
     />

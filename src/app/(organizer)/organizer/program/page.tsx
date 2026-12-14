@@ -23,9 +23,11 @@ const FILTER_STATUSES: Array<{ value: string; label: string }> = [
   { value: "", label: "Semua" },
   { value: ProgramStatus.DRAFT, label: PROGRAM_STATUS_META.DRAFT.label },
   { value: ProgramStatus.PENDING, label: PROGRAM_STATUS_META.PENDING.label },
+  { value: ProgramStatus.APPROVED, label: PROGRAM_STATUS_META.APPROVED.label },
   { value: ProgramStatus.ACTIVE, label: PROGRAM_STATUS_META.ACTIVE.label },
   { value: ProgramStatus.COMPLETED, label: PROGRAM_STATUS_META.COMPLETED.label },
   { value: ProgramStatus.REJECTED, label: PROGRAM_STATUS_META.REJECTED.label },
+  { value: ProgramStatus.SUSPENDED, label: PROGRAM_STATUS_META.SUSPENDED.label },
 ];
 
 export default async function OrganizerProgramsPage({

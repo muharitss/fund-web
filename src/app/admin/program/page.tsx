@@ -6,7 +6,7 @@ import { DataTable, type DataTableColumn } from "@/components/admin/data-table";
 import { FilterBar } from "@/components/admin/filter-bar";
 import { PageHeader } from "@/components/admin/page-header";
 import { StatusBadge } from "@/components/admin/status-badge";
-import { listAdminPrograms } from "@/features/programs/services/change-program-status";
+import { listAdminPrograms } from "@/features/programs/services/admin-program-queries";
 import { requirePageRole } from "@/lib/auth/guards";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
 

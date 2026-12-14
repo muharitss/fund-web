@@ -6,6 +6,7 @@ import { isVerifiedOrganizerUser } from "@/features/organizers/services/organize
 import { createOrganizerProgram } from "@/features/programs/services/create-program";
 import { createProgramUpdate } from "@/features/programs/services/create-update";
 import { deleteProgramUpdate } from "@/features/programs/services/delete-update";
+import { findVerifiedOrganizerByUserId } from "@/features/programs/services/program-helpers";
 import {
   reopenRejectedProgram,
   submitProgramForReview,
@@ -13,7 +14,6 @@ import {
 import { updateOrganizerProgram } from "@/features/programs/services/update-program";
 import { updateProgramUpdate } from "@/features/programs/services/update-update";
 import { requireUser } from "@/lib/auth/guards";
-import { prisma } from "@/lib/db/prisma";
 import { extractClientIp } from "@/lib/utils/rate-limit";
 
 export interface OrganizerProgramActionState {
@@ -24,31 +24,17 @@ export interface OrganizerProgramActionState {
 }
 
 async function resolveVerifiedOrganizer(userId: string) {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: {
-      role: true,
-      organizerProfile: {
-        select: { id: true, verificationStatus: true },
-      },
-    },
-  });
+  const organizer = await findVerifiedOrganizerByUserId(userId);
   if (
-    !user?.organizerProfile ||
-    !isVerifiedOrganizerUser(user.role, user.organizerProfile.verificationStatus)
+    !organizer ||
+    !isVerifiedOrganizerUser(organizer.userRole, organizer.verificationStatus)
   ) {
     return null;
   }
-  return { id: user.organizerProfile.id, userId };
+  return { id: organizer.id, userId };
 }
 
-export async function createProgramAction(
-  _prev: OrganizerProgramActionState,
-  formData: FormData,
-): Promise<OrganizerProgramActionState> {
-  const [user, hdrs] = await Promise.all([requireUser(), headers()]);
-  const ip = extractClientIp(hdrs);
-
+async function parseProgramFormData(formData: FormData) {
   const coverEntry = formData.get("cover");
   const coverFile =
     coverEntry instanceof File && coverEntry.size > 0
@@ -59,19 +45,33 @@ export async function createProgramAction(
         }
       : null;
 
+  return {
+    input: {
+      title: formData.get("title"),
+      categoryId: formData.get("categoryId"),
+      summary: formData.get("summary"),
+      description: formData.get("description"),
+      targetAmount: formData.get("targetAmount"),
+      startDate: formData.get("startDate"),
+      endDate: formData.get("endDate") ?? undefined,
+      supportingDocUrl: formData.get("supportingDocUrl") ?? undefined,
+    },
+    coverFile,
+  };
+}
+
+export async function createProgramAction(
+  _prev: OrganizerProgramActionState,
+  formData: FormData,
+): Promise<OrganizerProgramActionState> {
+  const [user, hdrs] = await Promise.all([requireUser(), headers()]);
+  const ip = extractClientIp(hdrs);
+  const { input, coverFile } = await parseProgramFormData(formData);
+
   try {
     const result = await createOrganizerProgram(
       user.id,
-      {
-        title: formData.get("title"),
-        categoryId: formData.get("categoryId"),
-        summary: formData.get("summary"),
-        description: formData.get("description"),
-        targetAmount: formData.get("targetAmount"),
-        startDate: formData.get("startDate"),
-        endDate: formData.get("endDate") ?? undefined,
-        supportingDocUrl: formData.get("supportingDocUrl") ?? undefined,
-      },
+      input,
       coverFile,
       { ip },
     );
@@ -108,30 +108,13 @@ export async function updateProgramAction(
   }
 
   const programId = String(formData.get("programId") ?? "").trim();
-  const coverEntry = formData.get("cover");
-  const coverFile =
-    coverEntry instanceof File && coverEntry.size > 0
-      ? {
-          type: coverEntry.type,
-          size: coverEntry.size,
-          bytes: new Uint8Array(await coverEntry.arrayBuffer()),
-        }
-      : null;
+  const { input, coverFile } = await parseProgramFormData(formData);
 
   try {
     const result = await updateOrganizerProgram(
       organizer,
       programId,
-      {
-        title: formData.get("title"),
-        categoryId: formData.get("categoryId"),
-        summary: formData.get("summary"),
-        description: formData.get("description"),
-        targetAmount: formData.get("targetAmount"),
-        startDate: formData.get("startDate"),
-        endDate: formData.get("endDate") ?? undefined,
-        supportingDocUrl: formData.get("supportingDocUrl") ?? undefined,
-      },
+      input,
       coverFile,
       { ip: extractClientIp(hdrs) },
     );

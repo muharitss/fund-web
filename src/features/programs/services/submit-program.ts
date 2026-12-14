@@ -2,6 +2,7 @@ import "server-only";
 import { AuditActorType, ProgramStatus } from "@prisma/client";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
+import { ProgramStatusConflictError } from "@/features/programs/services/program-helpers";
 import { prisma } from "@/lib/db/prisma";
 import { validateProgramForSubmission } from "@/lib/validations/program";
 
@@ -41,14 +42,17 @@ const prismaRepo: SubmitProgramRepository = {
     }),
   transitionStatus: (input) =>
     prisma.$transaction(async (tx) => {
-      await tx.program.update({
-        where: { id: input.programId },
+      const updated = await tx.program.updateMany({
+        where: { id: input.programId, status: input.fromStatus },
         data: {
           status: input.toStatus,
           rejectionReason:
             input.toStatus === ProgramStatus.DRAFT ? null : undefined,
         },
       });
+      if (updated.count === 0) {
+        throw new ProgramStatusConflictError();
+      }
       await writeAuditLog(tx, {
         actorId: input.userId,
         actorType: AuditActorType.USER,
@@ -110,14 +114,25 @@ export async function submitProgramForReview(
     };
   }
 
-  await repo.transitionStatus({
-    programId: program.id,
-    userId: organizer.userId,
-    fromStatus: ProgramStatus.DRAFT,
-    toStatus: ProgramStatus.PENDING,
-    action: AUDIT_ACTIONS.PROGRAM_SUBMITTED,
-    ip: context.ip,
-  });
+  try {
+    await repo.transitionStatus({
+      programId: program.id,
+      userId: organizer.userId,
+      fromStatus: ProgramStatus.DRAFT,
+      toStatus: ProgramStatus.PENDING,
+      action: AUDIT_ACTIONS.PROGRAM_SUBMITTED,
+      ip: context.ip,
+    });
+  } catch (error) {
+    if (error instanceof ProgramStatusConflictError) {
+      return {
+        ok: false,
+        statusCode: 409,
+        message: "Status program sudah berubah. Muat ulang halaman dan coba lagi.",
+      };
+    }
+    throw error;
+  }
 
   return { ok: true };
 }
@@ -148,14 +163,25 @@ export async function reopenRejectedProgram(
     };
   }
 
-  await repo.transitionStatus({
-    programId: program.id,
-    userId: organizer.userId,
-    fromStatus: ProgramStatus.REJECTED,
-    toStatus: ProgramStatus.DRAFT,
-    action: AUDIT_ACTIONS.PROGRAM_REOPENED_TO_DRAFT,
-    ip: context.ip,
-  });
+  try {
+    await repo.transitionStatus({
+      programId: program.id,
+      userId: organizer.userId,
+      fromStatus: ProgramStatus.REJECTED,
+      toStatus: ProgramStatus.DRAFT,
+      action: AUDIT_ACTIONS.PROGRAM_REOPENED_TO_DRAFT,
+      ip: context.ip,
+    });
+  } catch (error) {
+    if (error instanceof ProgramStatusConflictError) {
+      return {
+        ok: false,
+        statusCode: 409,
+        message: "Status program sudah berubah. Muat ulang halaman dan coba lagi.",
+      };
+    }
+    throw error;
+  }
 
   return { ok: true };
 }

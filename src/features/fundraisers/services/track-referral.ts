@@ -197,3 +197,33 @@ export async function trackReferralClick(
 
   return { valid: true, code: referral.code, counted: !alreadyTracked };
 }
+
+const VERIFIED_REF_CODE_PATTERN = /^[A-Z0-9_-]{4,40}$/;
+
+export async function findVerifiedProgramReferral(
+  rawCode: string,
+  programId: string,
+): Promise<{ code: string; displayName: string } | null> {
+  const code = rawCode.trim().toUpperCase();
+  if (!VERIFIED_REF_CODE_PATTERN.test(code) || !programId) {
+    return null;
+  }
+
+  const row = await prisma.fundraiserReferral.findUnique({
+    where: { code },
+    select: {
+      code: true,
+      programId: true,
+      fundraiser: { select: { displayName: true, isActive: true } },
+    },
+  });
+
+  if (!row || row.programId !== programId || !row.fundraiser.isActive) {
+    return null;
+  }
+
+  return {
+    code: row.code,
+    displayName: row.fundraiser.displayName,
+  };
+}

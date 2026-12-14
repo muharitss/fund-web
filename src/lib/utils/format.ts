@@ -86,3 +86,24 @@ export function formatRelativeTime(
   const diffYears = Math.floor(diffMonths / 12);
   return `${diffYears} tahun lalu`;
 }
+
+export function formatJakartaDateInput(date: Date): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
+export function parseJakartaDateBoundary(
+  value: string,
+  boundary: "start" | "end",
+): Date {
+  const trimmed = value.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    const time = boundary === "start" ? "00:00:00.000" : "23:59:59.999";
+    return new Date(`${trimmed}T${time}+07:00`);
+  }
+  return new Date(trimmed);
+}

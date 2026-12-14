@@ -13,6 +13,7 @@ import { Card } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { getProgramDetailBySlug } from "@/features/programs/services/get-program-detail";
 import { getPublicProgramDistributionSummary } from "@/features/distributions/services/get-program-distributions";
+import { findVerifiedProgramReferral } from "@/features/fundraisers/services/track-referral";
 import {
   calculateProgramProgress,
   canDonateToProgram,
@@ -60,10 +61,12 @@ export default async function ProgramDetailPage({
     notFound();
   }
 
-  const distributionSummary = await getPublicProgramDistributionSummary(
-    program.id,
-    program.collectedAmount,
-  );
+  const [distributionSummary, verifiedReferral] = await Promise.all([
+    getPublicProgramDistributionSummary(program.id, program.collectedAmount),
+    refParam
+      ? findVerifiedProgramReferral(refParam, program.id)
+      : Promise.resolve(null),
+  ]);
 
   const progress = calculateProgramProgress(
     program.collectedAmount,
@@ -75,7 +78,10 @@ export default async function ProgramDetailPage({
 
   return (
     <div className="space-y-4 pb-20">
-      <ReferralTracker referralCode={refParam} programSlug={program.slug} />
+      <ReferralTracker
+        referralCode={verifiedReferral?.code}
+        programSlug={program.slug}
+      />
 
       <div className="relative aspect-[16/10] w-full bg-slate-100">
         <SafeImage
@@ -158,9 +164,9 @@ export default async function ProgramDetailPage({
               {program.organizerName ??
                 (program.organizerId ? "Mitra Pengelola Program" : "Pengelola Platform")}
             </p>
-            {refParam && (
+            {verifiedReferral && (
               <p className="truncate text-[11px] text-primary">
-                Didukung lewat referral: {refParam}
+                Didukung lewat referral: {verifiedReferral.displayName}
               </p>
             )}
           </div>

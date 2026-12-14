@@ -2,6 +2,7 @@ import { ProgramStatus } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
 import {
   getOrganizerProgramStats,
+  getOwnedProgramForEdit,
   type ProgramStatsRepository,
 } from "@/features/programs/services/get-program-stats";
 import {
@@ -35,6 +36,41 @@ describe("organizer program dashboard & stats (IDOR + PAID + anonymity)", () => 
   });
 
   it("blocks IDOR access to another organizer program and hides donor PII/anonymous names", async () => {
+    const aggregateFundraiserPaid = vi.fn(async () => ({
+      amount: "150000",
+      count: 1,
+    }));
+    const listRecentPaidDonations = vi.fn(async () => [
+      {
+        id: "d1",
+        donorName: "Siti Rahma",
+        isAnonymous: true,
+        amount: { toString: () => "150000" },
+        paidAt: new Date("2026-12-12T05:00:00Z"),
+        createdAt: new Date("2026-12-12T05:00:00Z"),
+      },
+      {
+        id: "d2",
+        donorName: "Ahmad",
+        isAnonymous: false,
+        amount: { toString: () => "100000" },
+        paidAt: new Date("2026-12-11T05:00:00Z"),
+        createdAt: new Date("2026-12-11T05:00:00Z"),
+      },
+    ]);
+    const listPaidDonationsSince = vi.fn(async () => [
+      {
+        amount: { toString: () => "150000" },
+        paidAt: new Date("2026-12-12T05:00:00Z"),
+        createdAt: new Date("2026-12-12T05:00:00Z"),
+      },
+      {
+        amount: { toString: () => "100000" },
+        paidAt: new Date("2026-12-11T05:00:00Z"),
+        createdAt: new Date("2026-12-11T05:00:00Z"),
+      },
+    ]);
+
     const repo: ProgramStatsRepository = {
       findOwnedProgram: async (organizerId, programId) => {
         if (organizerId !== "org_owner" || programId !== "prog_1") return null;
@@ -51,36 +87,29 @@ describe("organizer program dashboard & stats (IDOR + PAID + anonymity)", () => 
           rejectionReason: null,
           supportingDocUrl: null,
           targetAmount: { toString: () => "1000000" },
+          collectedAmount: { toString: () => "250000" },
+          donorCount: 2,
           startDate: new Date("2026-12-01T00:00:00Z"),
           endDate: null,
         };
       },
-      listPaidDonationsForProgram: async () => [
-        {
-          id: "d1",
-          donorName: "Siti Rahma",
-          isAnonymous: true,
-          amount: { toString: () => "150000" },
-          paidAt: new Date("2026-12-12T05:00:00Z"),
-          createdAt: new Date("2026-12-12T05:00:00Z"),
-          hasFundraiserAttribution: true,
-        },
-        {
-          id: "d2",
-          donorName: "Ahmad",
-          isAnonymous: false,
-          amount: { toString: () => "100000" },
-          paidAt: new Date("2026-12-11T05:00:00Z"),
-          createdAt: new Date("2026-12-11T05:00:00Z"),
-          hasFundraiserAttribution: false,
-        },
-      ],
+      aggregateFundraiserPaid,
+      listRecentPaidDonations,
+      listPaidDonationsSince,
     };
 
     const idorResult = await getOrganizerProgramStats("org_intruder", "prog_1", {
       repo,
     });
     expect(idorResult).toBeNull();
+    expect(aggregateFundraiserPaid).not.toHaveBeenCalled();
+
+    const editData = await getOwnedProgramForEdit("org_owner", "prog_1", {
+      repo,
+    });
+    expect(editData).not.toBeNull();
+    expect(editData!.title).toBe("Wakaf Al-Quran");
+    expect(aggregateFundraiserPaid).not.toHaveBeenCalled();
 
     const stats = await getOrganizerProgramStats("org_owner", "prog_1", {
       repo,
@@ -94,5 +123,6 @@ describe("organizer program dashboard & stats (IDOR + PAID + anonymity)", () => 
     expect(stats!.recentDonors[0]?.donorName).toBe("Hamba Allah");
     expect(stats!.recentDonors[1]?.donorName).toBe("Ahmad");
     expect(stats!.dailyDonations).toHaveLength(30);
+    expect(listRecentPaidDonations).toHaveBeenCalledWith("org_owner", "prog_1", 20);
   });
 });

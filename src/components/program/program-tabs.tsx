@@ -72,7 +72,7 @@ export function ProgramTabs({
                     {update.title}
                   </h3>
                 </div>
-                {(update.imageUrls.length > 0 || update.imageUrl) && (
+                {update.imageUrls.length > 0 && (
                   <div
                     className={
                       update.imageUrls.length > 1
@@ -80,12 +80,7 @@ export function ProgramTabs({
                         : "space-y-2"
                     }
                   >
-                    {(update.imageUrls.length > 0
-                      ? update.imageUrls
-                      : update.imageUrl
-                        ? [update.imageUrl]
-                        : []
-                    ).map((imgSrc, idx) => (
+                    {update.imageUrls.map((imgSrc, idx) => (
                       <div
                         key={`${update.id}-img-${idx}`}
                         className="relative aspect-video w-full overflow-hidden rounded-lg bg-slate-100"

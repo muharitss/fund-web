@@ -5,6 +5,7 @@ import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { createNotification } from "@/features/notifications/services/notifications";
 import { canTransitionProgramStatus } from "@/features/programs/program-status";
+import { ProgramStatusConflictError } from "@/features/programs/services/program-helpers";
 import type { CurrentUser } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db/prisma";
 
@@ -61,14 +62,17 @@ const prismaRepo: ReviewProgramRepository = {
   },
   applyReviewInTx: (input) =>
     prisma.$transaction(async (tx) => {
-      await tx.program.update({
-        where: { id: input.programId },
+      const updated = await tx.program.updateMany({
+        where: { id: input.programId, status: input.fromStatus },
         data: {
           status: input.toStatus,
           rejectionReason: input.rejectionReason,
           ...(input.publishedAt ? { publishedAt: input.publishedAt } : {}),
         },
       });
+      if (updated.count === 0) {
+        throw new ProgramStatusConflictError();
+      }
 
       await writeAuditLog(tx, {
         actorId: input.actorId,
@@ -128,30 +132,41 @@ export async function approveProgram(
     ? ProgramStatus.ACTIVE
     : ProgramStatus.APPROVED;
 
-  await repo.applyReviewInTx({
-    programId: program.id,
-    fromStatus: program.status,
-    toStatus,
-    rejectionReason: null,
-    publishedAt: options.activateImmediately
-      ? (program.publishedAt ?? now)
-      : null,
-    action: options.activateImmediately
-      ? AUDIT_ACTIONS.PROGRAM_ACTIVATED
-      : AUDIT_ACTIONS.PROGRAM_APPROVED,
-    actorId: actor.id,
-    organizerUserId: program.organizerUserId,
-    notification: {
-      type: options.activateImmediately ? "PROGRAM_ACTIVATED" : "PROGRAM_APPROVED",
-      title: options.activateImmediately
-        ? "Program Disetujui & Diaktifkan"
-        : "Program Disetujui",
-      body: options.activateImmediately
-        ? `Program "${program.title}" telah disetujui dan kini aktif menerima donasi.`
-        : `Program "${program.title}" telah disetujui dan siap diaktifkan oleh admin.`,
-    },
-    ip: options.ip,
-  });
+  try {
+    await repo.applyReviewInTx({
+      programId: program.id,
+      fromStatus: program.status,
+      toStatus,
+      rejectionReason: null,
+      publishedAt: options.activateImmediately
+        ? (program.publishedAt ?? now)
+        : null,
+      action: options.activateImmediately
+        ? AUDIT_ACTIONS.PROGRAM_ACTIVATED
+        : AUDIT_ACTIONS.PROGRAM_APPROVED,
+      actorId: actor.id,
+      organizerUserId: program.organizerUserId,
+      notification: {
+        type: options.activateImmediately ? "PROGRAM_ACTIVATED" : "PROGRAM_APPROVED",
+        title: options.activateImmediately
+          ? "Program Disetujui & Diaktifkan"
+          : "Program Disetujui",
+        body: options.activateImmediately
+          ? `Program "${program.title}" telah disetujui dan kini aktif menerima donasi.`
+          : `Program "${program.title}" telah disetujui dan siap diaktifkan oleh admin.`,
+      },
+      ip: options.ip,
+    });
+  } catch (error) {
+    if (error instanceof ProgramStatusConflictError) {
+      return {
+        ok: false,
+        statusCode: 409,
+        message: "Status program sudah berubah. Muat ulang halaman dan coba lagi.",
+      };
+    }
+    throw error;
+  }
 
   return { ok: true, status: toStatus };
 }
@@ -191,22 +206,33 @@ export async function rejectProgram(
     };
   }
 
-  await repo.applyReviewInTx({
-    programId: program.id,
-    fromStatus: program.status,
-    toStatus: ProgramStatus.REJECTED,
-    rejectionReason: parsedReason.data,
-    publishedAt: null,
-    action: AUDIT_ACTIONS.PROGRAM_REJECTED,
-    actorId: actor.id,
-    organizerUserId: program.organizerUserId,
-    notification: {
-      type: "PROGRAM_REJECTED",
-      title: "Program Perlu Revisi",
-      body: `Program "${program.title}" ditolak dengan catatan: ${parsedReason.data}`,
-    },
-    ip: options.ip,
-  });
+  try {
+    await repo.applyReviewInTx({
+      programId: program.id,
+      fromStatus: program.status,
+      toStatus: ProgramStatus.REJECTED,
+      rejectionReason: parsedReason.data,
+      publishedAt: null,
+      action: AUDIT_ACTIONS.PROGRAM_REJECTED,
+      actorId: actor.id,
+      organizerUserId: program.organizerUserId,
+      notification: {
+        type: "PROGRAM_REJECTED",
+        title: "Program Perlu Revisi",
+        body: `Program "${program.title}" ditolak dengan catatan: ${parsedReason.data}`,
+      },
+      ip: options.ip,
+    });
+  } catch (error) {
+    if (error instanceof ProgramStatusConflictError) {
+      return {
+        ok: false,
+        statusCode: 409,
+        message: "Status program sudah berubah. Muat ulang halaman dan coba lagi.",
+      };
+    }
+    throw error;
+  }
 
   return { ok: true, status: ProgramStatus.REJECTED };
 }
