@@ -26,9 +26,12 @@ test("AI Assistant menjawab pertanyaan domain dan menolak di luar domain (mock)"
   });
 
   await page.goto("/");
-  const fab = page.getByRole("button", { name: /Buka Asisten AI/i });
+  const fab = page.getByRole("button", { name: /Buka pilihan Tanya AI atau WhatsApp/i });
   if (await fab.count()) {
     await fab.click();
+    const waLink = page.getByRole("menuitem", { name: /Chat WhatsApp/i });
+    await expect(waLink).toHaveAttribute("href", /https:\/\/wa\.me\/6283132212944/);
+    await page.getByRole("menuitem", { name: /Tanya AI/i }).click();
     await page.getByRole("textbox").fill("Bagaimana cara donasi?");
     await page.getByRole("button", { name: /Kirim/i }).click();
     await expect(page.getByText(/berdonasi tanpa login/i)).toBeVisible();
