@@ -119,7 +119,7 @@ export default async function ArticleDetailPage({
           >
             Artikel Terkait
           </h2>
-          <div className="space-y-3">
+          <div className="divide-y divide-border-subtle">
             {article.related.map((item) => (
               <ArticleCard key={item.id} article={item} />
             ))}

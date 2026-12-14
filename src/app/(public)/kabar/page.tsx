@@ -52,7 +52,7 @@ async function KabarContent({
           )}
 
           {result.items.length > 0 && (
-            <div className="space-y-3">
+            <div className="divide-y divide-border-subtle">
               {result.items.map((article) => (
                 <ArticleCard key={article.id} article={article} />
               ))}

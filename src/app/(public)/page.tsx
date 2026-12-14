@@ -63,7 +63,7 @@ async function LatestArticlesSection() {
     );
   }
   return (
-    <div className="space-y-3">
+    <div className="divide-y divide-border-subtle">
       {articles.map((article) => (
         <ArticleCard key={article.id} article={article} />
       ))}
