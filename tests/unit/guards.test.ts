@@ -54,6 +54,29 @@ describe("auth guards & callbackUrl sanitization", () => {
     await expect(requireUser()).rejects.toBeInstanceOf(UnauthorizedError);
   });
 
+  it("rejects stale JWT sessions whose tokenVersion no longer matches DB", async () => {
+    mockAuth.mockResolvedValue({
+      user: {
+        id: "u1",
+        role: Role.ADMIN,
+        tokenVersion: 0,
+        name: "Admin",
+        email: "a@example.com",
+      },
+    });
+    mockFindUnique.mockResolvedValue({
+      id: "u1",
+      role: Role.ADMIN,
+      isActive: true,
+      tokenVersion: 1,
+      name: "Admin",
+      email: "a@example.com",
+    });
+
+    await expect(getCurrentUser()).resolves.toBeNull();
+    await expect(requireUser()).rejects.toBeInstanceOf(UnauthorizedError);
+  });
+
   it("enforces fresh DB roles via requireRole(...roles)", async () => {
     const sessionUser = {
       id: "u1",

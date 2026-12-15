@@ -1,5 +1,9 @@
 import { z } from "zod";
 import {
+  isWithinPasswordByteLimit,
+  MAX_PASSWORD_BYTES,
+} from "@/lib/validations/auth";
+import {
   INDONESIAN_PHONE_REGEX,
   normalizeIndonesianPhone,
   sanitizePlainText,
@@ -54,15 +58,35 @@ export const changePasswordSchema = z
   .object({
     currentPassword: z
       .string({ required_error: "Password saat ini wajib diisi" })
-      .min(1, "Password saat ini wajib diisi"),
+      .min(1, "Password saat ini wajib diisi")
+      .max(
+        MAX_PASSWORD_BYTES,
+        `Password maksimal ${MAX_PASSWORD_BYTES} karakter`,
+      )
+      .refine(
+        isWithinPasswordByteLimit,
+        `Password maksimal ${MAX_PASSWORD_BYTES} byte`,
+      ),
     newPassword: z
       .string({ required_error: "Password baru wajib diisi" })
       .min(8, "Password baru minimal 8 karakter")
+      .max(
+        MAX_PASSWORD_BYTES,
+        `Password baru maksimal ${MAX_PASSWORD_BYTES} karakter`,
+      )
       .regex(/[A-Za-z]/, "Password baru harus mengandung huruf")
-      .regex(/[0-9]/, "Password baru harus mengandung angka"),
+      .regex(/[0-9]/, "Password baru harus mengandung angka")
+      .refine(
+        isWithinPasswordByteLimit,
+        `Password baru maksimal ${MAX_PASSWORD_BYTES} byte`,
+      ),
     confirmNewPassword: z
       .string({ required_error: "Konfirmasi password baru wajib diisi" })
-      .min(1, "Konfirmasi password baru wajib diisi"),
+      .min(1, "Konfirmasi password baru wajib diisi")
+      .max(
+        MAX_PASSWORD_BYTES,
+        `Konfirmasi password baru maksimal ${MAX_PASSWORD_BYTES} karakter`,
+      ),
   })
   .refine((data) => data.newPassword === data.confirmNewPassword, {
     message: "Konfirmasi password baru tidak cocok",

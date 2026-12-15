@@ -6,8 +6,8 @@ import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { prisma } from "@/lib/db/prisma";
 import {
   checkChangePasswordRateLimit,
-  defaultRateLimitStore,
-  type RateLimitStore,
+  getDefaultAuthRateLimitStore,
+  type AnyRateLimitStore,
 } from "@/lib/utils/rate-limit";
 import { changePasswordSchema } from "@/lib/validations/profile";
 
@@ -34,10 +34,11 @@ const prismaRepo: ChangePasswordRepository = {
     await prisma.$transaction(async (tx) => {
       await tx.user.update({
         where: { id: userId },
-        data: { passwordHash: newPasswordHash },
+        data: {
+          passwordHash: newPasswordHash,
+          tokenVersion: { increment: 1 },
+        },
       });
-      // shortcut: strategi sesi saat ini memakai JWT stateless sehingga session DB hanya dihapus jika ada; aktifkan tokenVersion/DB session untuk pencabutan instan di seluruh perangkat.
-      await tx.session.deleteMany({ where: { userId } });
       await writeAuditLog(tx, {
         actorId: userId,
         actorType: AuditActorType.USER,
@@ -65,13 +66,13 @@ export async function changeUserPassword(
   clientIp: string,
   deps: {
     repo?: ChangePasswordRepository;
-    rateLimitStore?: RateLimitStore;
+    rateLimitStore?: AnyRateLimitStore;
   } = {},
 ): Promise<ChangePasswordResult> {
   const repo = deps.repo ?? prismaRepo;
-  const store = deps.rateLimitStore ?? defaultRateLimitStore;
+  const store = deps.rateLimitStore ?? getDefaultAuthRateLimitStore();
 
-  const limit = checkChangePasswordRateLimit(userId, clientIp, store);
+  const limit = await checkChangePasswordRateLimit(userId, clientIp, store);
   if (!limit.allowed) {
     return {
       ok: false,

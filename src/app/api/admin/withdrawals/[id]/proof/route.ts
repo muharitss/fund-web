@@ -17,6 +17,7 @@ import {
   validateDocumentFile,
 } from "@/lib/cloudinary/upload";
 import { prisma } from "@/lib/db/prisma";
+import { isAllowedRequestOrigin } from "@/lib/security/origin";
 import { extractClientIp } from "@/lib/utils/rate-limit";
 
 export async function GET(
@@ -100,6 +101,13 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
+  if (!isAllowedRequestOrigin(request)) {
+    return NextResponse.json(
+      { error: "Origin permintaan tidak diizinkan." },
+      { status: 403 },
+    );
+  }
+
   try {
     const admin = await requireRole(Role.ADMIN);
     const { id } = await context.params;

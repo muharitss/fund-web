@@ -4,6 +4,7 @@ import {
   getOrganizerDocumentSignedUrl,
 } from "@/features/organizers/services/organizer-profile";
 import { requireUser, UnauthorizedError } from "@/lib/auth/guards";
+import { isAllowedRequestOrigin } from "@/lib/security/origin";
 import { extractClientIp } from "@/lib/utils/rate-limit";
 
 export async function GET(
@@ -44,6 +45,13 @@ export async function DELETE(
   request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
+  if (!isAllowedRequestOrigin(request)) {
+    return NextResponse.json(
+      { error: "Origin permintaan tidak diizinkan." },
+      { status: 403 },
+    );
+  }
+
   try {
     const user = await requireUser();
     const { id } = await context.params;

@@ -32,6 +32,36 @@ describe("validasi autentikasi & callbackUrl", () => {
     ).toBe(false);
   });
 
+  it("menolak password melebihi 72 karakter atau 72 byte UTF-8", () => {
+    const tooLongAscii = `${"a".repeat(72)}1`;
+    expect(
+      registerSchema.safeParse({
+        name: "Ahmad Demo",
+        email: "ahmad@demo.test",
+        password: tooLongAscii,
+        confirmPassword: tooLongAscii,
+      }).success,
+    ).toBe(false);
+
+    expect(
+      loginSchema.safeParse({
+        email: "ahmad@demo.test",
+        password: tooLongAscii,
+      }).success,
+    ).toBe(false);
+
+    // 36 karakter emoji/non-ASCII (> 72 byte meski < 72 karakter UTF-16)
+    const multiByte72 = `${"é".repeat(36)}a1`;
+    expect(
+      registerSchema.safeParse({
+        name: "Ahmad Demo",
+        email: "ahmad@demo.test",
+        password: multiByte72,
+        confirmPassword: multiByte72,
+      }).success,
+    ).toBe(false);
+  });
+
   it("menolak open redirect pada callbackUrl dan hanya mengizinkan path relatif aman", () => {
     expect(sanitizeCallbackUrl("/akun/riwayat?tab=zakat")).toBe(
       "/akun/riwayat?tab=zakat",

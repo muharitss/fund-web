@@ -53,6 +53,7 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
           label="Password"
           placeholder="Masukkan password"
           autoComplete="current-password"
+          maxLength={72}
           required
         />
         <div className="flex justify-end">

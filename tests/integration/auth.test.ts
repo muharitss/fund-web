@@ -141,7 +141,70 @@ describe("auth service integration", () => {
         name: "Aktif",
         email: "aktif@example.com",
         role: Role.USER,
+        tokenVersion: 0,
       },
     });
+  });
+
+  it("handles P2002 race condition, keeps register quota intact on invalid input, and caps login per IP", async () => {
+    const store = new MemoryRateLimitStore();
+    const raceRepo: AuthRepository = {
+      findUserByEmail: async () => null,
+      createUser: async () => {
+        const err = new Error("Unique constraint failed") as Error & { code: string };
+        err.code = "P2002";
+        throw err;
+      },
+    };
+
+    for (let i = 0; i < 4; i++) {
+      const invalidInput = await registerUser(
+        {
+          name: "A",
+          email: "bad",
+          password: "short",
+          confirmPassword: "diff",
+        },
+        "10.0.0.50",
+        { repo: raceRepo, rateLimitStore: store },
+      );
+      expect(invalidInput.ok).toBe(false);
+    }
+
+    const raceResult = await registerUser(
+      {
+        name: "Budi Race",
+        email: "race@example.com",
+        password: "Password1",
+        confirmPassword: "Password1",
+      },
+      "10.0.0.50",
+      { repo: raceRepo, rateLimitStore: store },
+    );
+    expect(raceResult).toEqual({
+      ok: false,
+      message: "Pendaftaran tidak dapat diproses dengan email tersebut.",
+    });
+
+    vi.stubEnv("RATE_LIMIT_LOGIN_IP_MAX", "4");
+    const emptyRepo = createInMemoryRepo();
+    try {
+      for (let i = 0; i < 4; i++) {
+        const res = await authenticateCredentials(
+          { email: `user${i}@example.com`, password: "Password1" },
+          "10.0.0.99",
+          { repo: emptyRepo, rateLimitStore: store },
+        );
+        expect(res).toEqual({ ok: false, reason: "INVALID_CREDENTIALS" });
+      }
+      const sprayed = await authenticateCredentials(
+        { email: "another@example.com", password: "Password1" },
+        "10.0.0.99",
+        { repo: emptyRepo, rateLimitStore: store },
+      );
+      expect(sprayed).toEqual({ ok: false, reason: "RATE_LIMITED" });
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

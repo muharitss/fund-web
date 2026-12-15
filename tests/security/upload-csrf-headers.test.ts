@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
+import { POST as uploadCoverPost } from "@/app/api/admin/articles/upload-cover/route";
+import { POST as uploadLogoPost } from "@/app/api/admin/settings/upload-logo/route";
+import { POST as withdrawalProofPost } from "@/app/api/admin/withdrawals/[id]/proof/route";
 import { POST as donationsPost } from "@/app/api/donations/route";
+import { DELETE as organizerDocDelete } from "@/app/api/organizer/documents/[id]/route";
 import { POST as zakatPost } from "@/app/api/zakat/route";
 import { handleAiChatRequest } from "@/features/ai-assistant/services/handle-chat-request";
 import {
@@ -90,6 +94,57 @@ describe("keamanan upload, CSRF origin, header keamanan, dan error handling", ()
       }),
     );
     expect(aiRes.status).toBe(403);
+
+    const crossOriginHeaders = {
+      origin: "https://attacker.example",
+      host: "localhost:3000",
+    };
+
+    expect(
+      (
+        await uploadLogoPost(
+          new Request("http://localhost:3000/api/admin/settings/upload-logo", {
+            method: "POST",
+            headers: crossOriginHeaders,
+          }),
+        )
+      ).status,
+    ).toBe(403);
+
+    expect(
+      (
+        await uploadCoverPost(
+          new Request("http://localhost:3000/api/admin/articles/upload-cover", {
+            method: "POST",
+            headers: crossOriginHeaders,
+          }),
+        )
+      ).status,
+    ).toBe(403);
+
+    expect(
+      (
+        await withdrawalProofPost(
+          new Request("http://localhost:3000/api/admin/withdrawals/wd_1/proof", {
+            method: "POST",
+            headers: crossOriginHeaders,
+          }),
+          { params: Promise.resolve({ id: "wd_1" }) },
+        )
+      ).status,
+    ).toBe(403);
+
+    expect(
+      (
+        await organizerDocDelete(
+          new Request("http://localhost:3000/api/organizer/documents/doc_1", {
+            method: "DELETE",
+            headers: crossOriginHeaders,
+          }),
+          { params: Promise.resolve({ id: "doc_1" }) },
+        )
+      ).status,
+    ).toBe(403);
   });
 
   it("menetapkan header keamanan termasuk CSP untuk Midtrans/Cloudinary dan HSTS hanya di production", () => {

@@ -52,12 +52,10 @@ const prismaRepo: SetActiveRepository = {
 
       await tx.user.update({
         where: { id: input.targetId },
-        data: { isActive: input.nextActive },
+        data: input.nextActive
+          ? { isActive: true }
+          : { isActive: false, tokenVersion: { increment: 1 } },
       });
-
-      if (!input.nextActive) {
-        await tx.session.deleteMany({ where: { userId: input.targetId } });
-      }
 
       await writeAuditLog(tx, {
         actorId: input.actorId,

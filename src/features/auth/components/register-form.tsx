@@ -63,7 +63,8 @@ export function RegisterForm({ callbackUrl }: { callbackUrl: string }) {
           label="Password"
           placeholder="Minimal 8 karakter (huruf & angka)"
           autoComplete="new-password"
-          hint="Minimal 8 karakter, kombinasi huruf dan angka."
+          hint="Minimal 8 karakter, maksimal 72 karakter, kombinasi huruf dan angka."
+          maxLength={72}
           error={state.fieldErrors?.password}
           required
         />
@@ -73,6 +74,7 @@ export function RegisterForm({ callbackUrl }: { callbackUrl: string }) {
           label="Konfirmasi Password"
           placeholder="Ulangi password"
           autoComplete="new-password"
+          maxLength={72}
           error={state.fieldErrors?.confirmPassword}
           required
         />

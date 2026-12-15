@@ -13,6 +13,7 @@ import {
   HeartHandshake,
   History,
   LayoutDashboard,
+  LogOut,
   Megaphone,
   Menu,
   MessageSquareHeart,
@@ -29,6 +30,7 @@ import {
   type AdminBreadcrumb,
   type AdminNavIconKey,
 } from "@/config/admin-navigation";
+import { logoutAction } from "@/features/auth/actions/auth-actions";
 import { cn } from "@/lib/utils/cn";
 import { Breadcrumbs } from "./breadcrumbs";
 
@@ -193,11 +195,23 @@ export function AdminShell({
               {resolvedTitle}
             </h1>
           </div>
-          {userName && (
-            <span className="truncate text-xs font-medium text-ink-500">
-              {userName}
-            </span>
-          )}
+          <div className="flex items-center gap-3">
+            {userName && (
+              <span className="hidden truncate text-xs font-medium text-ink-500 sm:inline">
+                {userName}
+              </span>
+            )}
+            <form action={logoutAction}>
+              <button
+                type="submit"
+                aria-label="Keluar dari akun"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-border-subtle bg-white px-3 text-xs font-semibold text-ink-700 transition-colors hover:bg-slate-50 hover:text-danger"
+              >
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                <span>Keluar</span>
+              </button>
+            </form>
+          </div>
         </header>
 
         <div className="border-b border-border-subtle bg-white/60 px-4 py-2 lg:px-6">

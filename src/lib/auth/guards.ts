@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import type { Role } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
@@ -11,30 +12,6 @@ export interface CurrentUser {
   name?: string | null;
   email?: string | null;
 }
-
-export interface CurrentUserLookup {
-  findUserById: (id: string) => Promise<{
-    id: string;
-    role: Role;
-    isActive: boolean;
-    name: string | null;
-    email: string | null;
-  } | null>;
-}
-
-const defaultUserLookup: CurrentUserLookup = {
-  findUserById: (id) =>
-    prisma.user.findUnique({
-      where: { id },
-      select: {
-        id: true,
-        role: true,
-        isActive: true,
-        name: true,
-        email: true,
-      },
-    }),
-};
 
 export class UnauthorizedError extends Error {
   readonly statusCode = 401;
@@ -52,15 +29,31 @@ export class ForbiddenError extends Error {
   }
 }
 
-export async function getCurrentUser(
-  deps: CurrentUserLookup = defaultUserLookup,
-): Promise<CurrentUser | null> {
+const loadCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const session = await auth();
   const user = session?.user;
   if (!user?.id || !user.role) return null;
 
-  const dbUser = await deps.findUserById(user.id);
+  const dbUser = await prisma.user.findUnique({
+    where: { id: user.id },
+    select: {
+      id: true,
+      role: true,
+      isActive: true,
+      tokenVersion: true,
+      name: true,
+      email: true,
+    },
+  });
   if (!dbUser || !dbUser.isActive) {
+    return null;
+  }
+
+  const sessionTokenVersion =
+    typeof user.tokenVersion === "number" ? user.tokenVersion : 0;
+  const dbTokenVersion =
+    typeof dbUser.tokenVersion === "number" ? dbUser.tokenVersion : 0;
+  if (sessionTokenVersion !== dbTokenVersion) {
     return null;
   }
 
@@ -70,6 +63,10 @@ export async function getCurrentUser(
     name: dbUser.name ?? null,
     email: dbUser.email ?? null,
   };
+});
+
+export async function getCurrentUser(): Promise<CurrentUser | null> {
+  return loadCurrentUser();
 }
 
 export async function requireUser(): Promise<CurrentUser> {

@@ -69,9 +69,6 @@ const TABLES_TO_TRUNCATE = [
   "ai_faqs",
   "site_settings",
   "user_profiles",
-  "accounts",
-  "sessions",
-  "verification_tokens",
   "users",
 ];
 

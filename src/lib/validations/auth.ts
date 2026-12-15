@@ -1,5 +1,13 @@
 import { z } from "zod";
 
+export const MAX_PASSWORD_BYTES = 72;
+
+const textEncoder = new TextEncoder();
+
+export function isWithinPasswordByteLimit(password: string): boolean {
+  return textEncoder.encode(password).length <= MAX_PASSWORD_BYTES;
+}
+
 export const registerSchema = z
   .object({
     name: z
@@ -15,9 +23,20 @@ export const registerSchema = z
     password: z
       .string()
       .min(8, "Password minimal 8 karakter")
+      .max(MAX_PASSWORD_BYTES, `Password maksimal ${MAX_PASSWORD_BYTES} karakter`)
       .regex(/[A-Za-z]/, "Password harus mengandung huruf")
-      .regex(/[0-9]/, "Password harus mengandung angka"),
-    confirmPassword: z.string().min(1, "Konfirmasi password wajib diisi"),
+      .regex(/[0-9]/, "Password harus mengandung angka")
+      .refine(
+        isWithinPasswordByteLimit,
+        `Password maksimal ${MAX_PASSWORD_BYTES} byte`,
+      ),
+    confirmPassword: z
+      .string()
+      .min(1, "Konfirmasi password wajib diisi")
+      .max(
+        MAX_PASSWORD_BYTES,
+        `Konfirmasi password maksimal ${MAX_PASSWORD_BYTES} karakter`,
+      ),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Konfirmasi password tidak cocok",
@@ -30,11 +49,15 @@ export const loginSchema = z.object({
     .trim()
     .toLowerCase()
     .email("Format email tidak valid"),
-  password: z.string().min(1, "Password wajib diisi"),
+  password: z
+    .string()
+    .min(1, "Password wajib diisi")
+    .max(MAX_PASSWORD_BYTES, `Password maksimal ${MAX_PASSWORD_BYTES} karakter`)
+    .refine(
+      isWithinPasswordByteLimit,
+      `Password maksimal ${MAX_PASSWORD_BYTES} byte`,
+    ),
 });
-
-export type RegisterInput = z.infer<typeof registerSchema>;
-export type LoginInput = z.infer<typeof loginSchema>;
 
 /** Hanya izinkan path internal relatif untuk mencegah open redirect. */
 export function sanitizeCallbackUrl(

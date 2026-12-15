@@ -15,7 +15,7 @@ const changeRoleSchema = z.object({
     .trim()
     .min(10, "Alasan perubahan role minimal 10 karakter.")
     .max(500, "Alasan maksimal 500 karakter."),
-  adminPassword: z.string().optional(),
+  adminPassword: z.string().max(72).optional(),
 });
 
 export interface ChangeRoleTarget {

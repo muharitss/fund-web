@@ -1,5 +1,6 @@
 "use server";
 
+import { AuthError } from "next-auth";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { changeUserPassword } from "@/features/users/services/change-password";
@@ -7,6 +8,7 @@ import {
   updateUserAvatar,
   updateUserProfile,
 } from "@/features/users/services/update-profile";
+import { signIn } from "@/lib/auth";
 import { requireUser } from "@/lib/auth/guards";
 import { extractClientIp } from "@/lib/utils/rate-limit";
 
@@ -125,9 +127,27 @@ export async function changePasswordAction(
       };
     }
 
+    if (user.email) {
+      try {
+        await signIn("credentials", {
+          email: user.email,
+          password: String(formData.get("newPassword") ?? ""),
+          redirect: false,
+        });
+        return {
+          status: "success",
+          message: "Password berhasil diubah dan sesi perangkat lain telah dicabut.",
+        };
+      } catch (signInError) {
+        if (!(signInError instanceof AuthError)) {
+          throw signInError;
+        }
+      }
+    }
+
     return {
       status: "success",
-      message: "Password berhasil diubah.",
+      message: "Password berhasil diubah. Silakan masuk kembali dengan password baru.",
     };
   } catch (error) {
     console.error("[akun/profil] Gagal mengubah password", error);

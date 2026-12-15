@@ -13,17 +13,14 @@ export default async function OrganizerLayout({
   children: ReactNode;
 }) {
   const user = await requirePageUser("/organizer");
-  const dbUser = await prisma.user.findUnique({
-    where: { id: user.id },
-    select: {
-      role: true,
-      organizerProfile: { select: { verificationStatus: true } },
-    },
+  const organizerProfile = await prisma.organizerProfile.findUnique({
+    where: { userId: user.id },
+    select: { verificationStatus: true },
   });
 
   const isVerifiedOrganizer = isVerifiedOrganizerUser(
-    dbUser?.role,
-    dbUser?.organizerProfile?.verificationStatus,
+    user.role,
+    organizerProfile?.verificationStatus,
   );
 
   return (

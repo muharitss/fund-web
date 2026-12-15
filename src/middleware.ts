@@ -20,13 +20,6 @@ function isAdminApiPath(pathname: string): boolean {
   return pathname === "/api/admin" || pathname.startsWith("/api/admin/");
 }
 
-function isSharedWithdrawalProofGet(pathname: string, method: string): boolean {
-  return (
-    method.toUpperCase() === "GET" &&
-    /^\/api\/admin\/withdrawals\/[^/]+\/proof$/.test(pathname)
-  );
-}
-
 export interface MiddlewareRequestLike {
   method: string;
   nextUrl: { pathname: string; search: string; origin: string };
@@ -52,15 +45,6 @@ export function evaluateMiddleware(
         { status: 401 },
       );
     }
-    if (isSharedWithdrawalProofGet(pathname, req.method)) {
-      return NextResponse.next();
-    }
-    if (user.role !== "ADMIN") {
-      return NextResponse.json(
-        { error: "Akses ditolak" },
-        { status: 403 },
-      );
-    }
     return NextResponse.next();
   }
 
@@ -77,10 +61,6 @@ export function evaluateMiddleware(
     const loginUrl = new URL("/masuk", req.nextUrl.origin);
     loginUrl.searchParams.set("callbackUrl", `${pathname}${search}`);
     return NextResponse.redirect(loginUrl);
-  }
-
-  if (isAdminPath(pathname) && user.role !== "ADMIN") {
-    return new NextResponse("Akses ditolak", { status: 403 });
   }
 
   return NextResponse.next();

@@ -1,12 +1,15 @@
 import type { Role } from "@prisma/client";
 import type { NextAuthConfig } from "next-auth";
 
+const SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
+
 export const authConfig = {
   pages: {
     signIn: "/masuk",
   },
   session: {
     strategy: "jwt",
+    maxAge: SESSION_MAX_AGE_SECONDS,
   },
   providers: [],
   callbacks: {
@@ -14,6 +17,9 @@ export const authConfig = {
       if (user) {
         if (user.id) token.id = user.id;
         if (user.role) token.role = user.role;
+        if (typeof user.tokenVersion === "number") {
+          token.tokenVersion = user.tokenVersion;
+        }
       }
       return token;
     },
@@ -25,6 +31,8 @@ export const authConfig = {
         if (typeof token.role === "string") {
           session.user.role = token.role as Role;
         }
+        session.user.tokenVersion =
+          typeof token.tokenVersion === "number" ? token.tokenVersion : 0;
       }
       return session;
     },

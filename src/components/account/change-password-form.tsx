@@ -46,6 +46,7 @@ export function ChangePasswordForm() {
           name="currentPassword"
           type="password"
           autoComplete="current-password"
+          maxLength={72}
           required
           error={state.fieldErrors?.currentPassword}
         />
@@ -57,6 +58,7 @@ export function ChangePasswordForm() {
           autoComplete="new-password"
           required
           minLength={8}
+          maxLength={72}
           error={state.fieldErrors?.newPassword}
         />
 
@@ -67,6 +69,7 @@ export function ChangePasswordForm() {
           autoComplete="new-password"
           required
           minLength={8}
+          maxLength={72}
           error={state.fieldErrors?.confirmNewPassword}
         />
 

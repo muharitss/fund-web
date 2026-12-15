@@ -38,7 +38,7 @@ describe("middleware path and role rules", () => {
     expect(isPassThrough(evaluateMiddleware(makeReq("/dev/ui"), false))).toBe(true);
   });
 
-  it("allows authenticated ORGANIZER and ADMIN on GET /api/admin/withdrawals/:id/proof but blocks POST for non-admin", () => {
+  it("allows authenticated users on /api/admin/* to reach DB role guards while rejecting unauthenticated requests", () => {
     expect(
       evaluateMiddleware(makeReq("/api/admin/withdrawals/wd_1/proof", { method: "GET" }))
         .status,
@@ -65,50 +65,20 @@ describe("middleware path and role rules", () => {
         ),
       ),
     ).toBe(true);
-
-    expect(
-      evaluateMiddleware(
-        makeReq("/api/admin/withdrawals/wd_1/proof", {
-          method: "POST",
-          user: { id: "org_1", role: "ORGANIZER" },
-        }),
-      ).status,
-    ).toBe(403);
-
-    expect(
-      isPassThrough(
-        evaluateMiddleware(
-          makeReq("/api/admin/withdrawals/wd_1/proof", {
-            method: "POST",
-            user: { id: "adm_1", role: "ADMIN" },
-          }),
-        ),
-      ),
-    ).toBe(true);
   });
 
-  it("enforces auth and ADMIN role on /api/admin/* endpoints", () => {
+  it("enforces authentication on /api/admin/* and delegates role checks to DB guards", () => {
     expect(evaluateMiddleware(makeReq("/api/admin/reconcile", { method: "POST" })).status).toBe(
       401,
     );
 
-    for (const role of ["USER", "ORGANIZER", "FUNDRAISER"]) {
-      expect(
-        evaluateMiddleware(
-          makeReq("/api/admin/reconcile", {
-            method: "POST",
-            user: { id: `u_${role}`, role },
-          }),
-        ).status,
-      ).toBe(403);
-    }
-
+    // Role baru yang baru dipromosikan di DB tidak diblokir oleh JWT lama di middleware.
     expect(
       isPassThrough(
         evaluateMiddleware(
           makeReq("/api/admin/reconcile", {
             method: "POST",
-            user: { id: "adm_1", role: "ADMIN" },
+            user: { id: "u_promoted", role: "USER" },
           }),
         ),
       ),
@@ -125,10 +95,12 @@ describe("middleware path and role rules", () => {
     }
 
     expect(
-      evaluateMiddleware(
-        makeReq("/admin/donasi", { user: { id: "u1", role: "USER" } }),
-      ).status,
-    ).toBe(403);
+      isPassThrough(
+        evaluateMiddleware(
+          makeReq("/admin/donasi", { user: { id: "u_promoted", role: "USER" } }),
+        ),
+      ),
+    ).toBe(true);
 
     expect(
       isPassThrough(

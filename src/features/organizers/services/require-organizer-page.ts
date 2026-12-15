@@ -23,39 +23,26 @@ export interface VerifiedOrganizerContext {
 export async function requireVerifiedOrganizerPage(
   callbackUrl: string,
 ): Promise<VerifiedOrganizerContext> {
-  const sessionUser = await requirePageUser(callbackUrl);
-  const dbUser = await prisma.user.findUnique({
-    where: { id: sessionUser.id },
+  const user = await requirePageUser(callbackUrl);
+  const organizerProfile = await prisma.organizerProfile.findUnique({
+    where: { userId: user.id },
     select: {
       id: true,
-      role: true,
       name: true,
-      email: true,
-      isActive: true,
-      organizerProfile: {
-        select: {
-          id: true,
-          name: true,
-          verificationStatus: true,
-        },
-      },
+      verificationStatus: true,
     },
   });
 
-  if (!dbUser || !dbUser.isActive) {
-    redirect(`/masuk?callbackUrl=${encodeURIComponent(callbackUrl)}`);
-  }
-
   const verified = isVerifiedOrganizerUser(
-    dbUser.role,
-    dbUser.organizerProfile?.verificationStatus,
+    user.role,
+    organizerProfile?.verificationStatus,
   );
 
-  if (dbUser.role === Role.ADMIN && !verified) {
+  if (user.role === Role.ADMIN && !verified) {
     redirect("/admin/organizer");
   }
 
-  if (!dbUser.organizerProfile) {
+  if (!organizerProfile) {
     redirect("/organizer/daftar");
   }
 
@@ -64,12 +51,7 @@ export async function requireVerifiedOrganizerPage(
   }
 
   return {
-    user: {
-      id: dbUser.id,
-      role: dbUser.role,
-      name: dbUser.name,
-      email: dbUser.email,
-    },
-    organizer: dbUser.organizerProfile,
+    user,
+    organizer: organizerProfile,
   };
 }

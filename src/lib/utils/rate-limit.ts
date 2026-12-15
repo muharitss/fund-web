@@ -1,3 +1,5 @@
+import { UpstashRedisRateLimitStore } from "./rate-limit-redis";
+
 export interface RateLimitResult {
   allowed: boolean;
   remaining: number;
@@ -8,6 +10,13 @@ export interface RateLimitStore {
   increment(key: string, windowMs: number, max: number): RateLimitResult;
   reset(key: string): void;
 }
+
+export interface AsyncRateLimitStore {
+  increment(key: string, windowMs: number, max: number): Promise<RateLimitResult>;
+  reset(key: string): Promise<void>;
+}
+
+export type AnyRateLimitStore = RateLimitStore | AsyncRateLimitStore;
 
 interface Entry {
   count: number;
@@ -28,6 +37,15 @@ export class MemoryRateLimitStore implements RateLimitStore {
     for (const [k, entry] of this.entries) {
       if (entry.expiresAt <= now) {
         this.entries.delete(k);
+      }
+    }
+    if (this.entries.size >= this.maxEntries) {
+      // Hapus entri satu-hit (mis. probing acak) lebih dulu agar lockout aktif tidak mudah tergusur.
+      for (const [k, entry] of this.entries) {
+        if (entry.count <= 1) {
+          this.entries.delete(k);
+          if (this.entries.size < this.maxEntries) break;
+        }
       }
     }
     while (this.entries.size >= this.maxEntries) {
@@ -77,23 +95,73 @@ export class MemoryRateLimitStore implements RateLimitStore {
   }
 }
 
-// shortcut: in-memory store untuk development single-instance; ganti ke Redis di production multi-instance.
+// shortcut: in-memory store untuk endpoint non-auth single-instance; ganti ke Redis di production multi-instance.
 export const defaultRateLimitStore: RateLimitStore = new MemoryRateLimitStore();
+
+export const authMemoryRateLimitStore = new MemoryRateLimitStore();
+
+let cachedRedisStore: {
+  url: string;
+  token: string;
+  store: UpstashRedisRateLimitStore;
+} | null = null;
+
+export function getDefaultAuthRateLimitStore(): AnyRateLimitStore {
+  const url = process.env.UPSTASH_REDIS_REST_URL?.trim();
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+  if (!url || !token) {
+    return authMemoryRateLimitStore;
+  }
+
+  if (
+    !cachedRedisStore ||
+    cachedRedisStore.url !== url ||
+    cachedRedisStore.token !== token
+  ) {
+    cachedRedisStore = {
+      url,
+      token,
+      store: new UpstashRedisRateLimitStore({
+        url,
+        token,
+        fallback: authMemoryRateLimitStore,
+      }),
+    };
+  }
+
+  return cachedRedisStore.store;
+}
 
 function readPositiveInt(value: string | undefined, fallback: number): number {
   const parsed = Number(value);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 }
 
+export function getLoginIpRateLimitKey(ip: string): string {
+  return `login-ip:${ip.trim()}`;
+}
+
+export async function checkLoginIpRateLimit(
+  ip: string,
+  store: AnyRateLimitStore = getDefaultAuthRateLimitStore(),
+): Promise<RateLimitResult> {
+  const max = readPositiveInt(process.env.RATE_LIMIT_LOGIN_IP_MAX, 25);
+  const windowMs = readPositiveInt(
+    process.env.RATE_LIMIT_LOGIN_WINDOW_MS,
+    15 * 60 * 1000,
+  );
+  return store.increment(getLoginIpRateLimitKey(ip), windowMs, max);
+}
+
 export function getLoginRateLimitKey(ip: string, email: string): string {
   return `login:${ip.trim()}:${email.trim().toLowerCase()}`;
 }
 
-export function checkLoginRateLimit(
+export async function checkLoginRateLimit(
   ip: string,
   email: string,
-  store: RateLimitStore = defaultRateLimitStore,
-): RateLimitResult {
+  store: AnyRateLimitStore = getDefaultAuthRateLimitStore(),
+): Promise<RateLimitResult> {
   const max = readPositiveInt(process.env.RATE_LIMIT_LOGIN_MAX, 5);
   const windowMs = readPositiveInt(
     process.env.RATE_LIMIT_LOGIN_WINDOW_MS,
@@ -102,18 +170,18 @@ export function checkLoginRateLimit(
   return store.increment(getLoginRateLimitKey(ip, email), windowMs, max);
 }
 
-export function resetLoginRateLimit(
+export async function resetLoginRateLimit(
   ip: string,
   email: string,
-  store: RateLimitStore = defaultRateLimitStore,
-): void {
-  store.reset(getLoginRateLimitKey(ip, email));
+  store: AnyRateLimitStore = getDefaultAuthRateLimitStore(),
+): Promise<void> {
+  await store.reset(getLoginRateLimitKey(ip, email));
 }
 
-export function checkRegisterRateLimit(
+export async function checkRegisterRateLimit(
   ip: string,
-  store: RateLimitStore = defaultRateLimitStore,
-): RateLimitResult {
+  store: AnyRateLimitStore = getDefaultAuthRateLimitStore(),
+): Promise<RateLimitResult> {
   const max = readPositiveInt(process.env.RATE_LIMIT_REGISTER_MAX, 3);
   const windowMs = readPositiveInt(
     process.env.RATE_LIMIT_REGISTER_WINDOW_MS,
@@ -124,38 +192,45 @@ export function checkRegisterRateLimit(
 
 export interface ExtractClientIpOptions {
   trustProxyHeaders?: boolean;
+  isVercel?: boolean;
 }
 
 /**
- * Ambil IP klien dari header proxy. Di production, hanya percaya header forwarding
- * jika TRUST_PROXY_HEADERS="true" (atau opsi eksplisit) agar spoof X-Forwarded-For ditolak.
+ * Ambil IP klien dari header proxy. Header Vercel hanya dipercaya saat berjalan di Vercel;
+ * di luar Vercel, header forwarding ditolak kecuali TRUST_PROXY_HEADERS="true" (atau opsi eksplisit).
  */
 export function extractClientIp(
   headers: Pick<Headers, "get">,
   options: ExtractClientIpOptions = {},
 ): string {
+  const isVercel = options.isVercel ?? process.env.VERCEL === "1";
+  if (isVercel) {
+    const vercelIp = headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
+    if (vercelIp) return vercelIp;
+  }
+
   const trustProxy =
     options.trustProxyHeaders ??
     (process.env.TRUST_PROXY_HEADERS === "true" ||
       process.env.NODE_ENV !== "production");
 
   if (!trustProxy) {
-    return (
-      headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
-      "unknown"
-    );
+    return "unknown";
   }
 
   const trustedSingle =
-    headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
     headers.get("cf-connecting-ip")?.trim() ||
     headers.get("x-real-ip")?.trim();
   if (trustedSingle) return trustedSingle;
 
   const forwarded = headers.get("x-forwarded-for");
   if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
+    const hops = forwarded
+      .split(",")
+      .map((part) => part.trim())
+      .filter(Boolean);
+    const rightmost = hops[hops.length - 1];
+    if (rightmost) return rightmost;
   }
   return "unknown";
 }
@@ -196,11 +271,11 @@ export function checkReconcileRateLimit(
   );
 }
 
-export function checkChangePasswordRateLimit(
+export async function checkChangePasswordRateLimit(
   userId: string,
   ip: string,
-  store: RateLimitStore = defaultRateLimitStore,
-): RateLimitResult {
+  store: AnyRateLimitStore = getDefaultAuthRateLimitStore(),
+): Promise<RateLimitResult> {
   return store.increment(
     `change-pw:${userId.trim()}:${ip.trim()}`,
     15 * 60 * 1000,

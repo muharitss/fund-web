@@ -1,6 +1,7 @@
 import { Role } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { ForbiddenError, requireRole, UnauthorizedError } from "@/lib/auth/guards";
+import { isAllowedRequestOrigin } from "@/lib/security/origin";
 import { CLOUDINARY_FOLDERS } from "@/lib/cloudinary/folders";
 import {
   isCloudinaryConfigured,
@@ -11,6 +12,13 @@ import {
 const LOGO_MAX_BYTES = 1 * 1024 * 1024;
 
 export async function POST(request: Request) {
+  if (!isAllowedRequestOrigin(request)) {
+    return NextResponse.json(
+      { error: "Origin permintaan tidak diizinkan." },
+      { status: 403 },
+    );
+  }
+
   try {
     await requireRole(Role.ADMIN);
 
