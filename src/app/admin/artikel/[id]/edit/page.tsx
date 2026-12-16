@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Role } from "@prisma/client";
 import { ArrowLeft } from "lucide-react";
 import { ArticleForm } from "@/components/admin/article-form";
 import { PageHeader } from "@/components/admin/page-header";
 import { getAdminArticleById } from "@/features/articles/services/list-admin-articles";
 import { listAdminArticleCategories } from "@/features/articles/services/manage-categories";
-import { requirePageRole } from "@/lib/auth/guards";
+import { requireAdminPagePermission } from "@/lib/auth/guards";
 import { isCloudinaryConfigured } from "@/lib/cloudinary/upload";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +26,7 @@ export default async function AdminEditArticlePage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requirePageRole("/admin/artikel", Role.ADMIN);
+  await requireAdminPagePermission("/admin/artikel", "MODERATOR_MANAGE");
   const { id } = await params;
   const [article, categories] = await Promise.all([
     getAdminArticleById(id),

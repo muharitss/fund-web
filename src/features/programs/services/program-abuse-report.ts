@@ -1,5 +1,6 @@
 import "server-only";
 import {
+  AdminSubRole,
   AuditActorType,
   ProgramReportReason,
   ProgramReportStatus,
@@ -9,6 +10,7 @@ import {
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { PUBLIC_PROGRAM_STATUSES } from "@/features/programs/services/types";
+import { hasAdminPermission } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/prisma";
 import {
   checkProgramReportRateLimit,
@@ -29,7 +31,9 @@ export interface ProgramReportRepository {
     reason: ProgramReportReason;
     details: string;
   }): Promise<{ id: string }>;
-  findAdminReviewer(adminId: string): Promise<{ id: string; role: Role } | null>;
+  findAdminReviewer(
+    adminId: string,
+  ): Promise<{ id: string; role: Role; adminSubRole?: AdminSubRole | null } | null>;
   reviewReportTransaction(input: {
     reportId: string;
     status: "REVIEWED" | "DISMISSED";
@@ -64,7 +68,7 @@ const prismaRepo: ProgramReportRepository = {
   findAdminReviewer: (adminId) =>
     prisma.user.findUnique({
       where: { id: adminId },
-      select: { id: true, role: true },
+      select: { id: true, role: true, adminSubRole: true },
     }),
   async reviewReportTransaction({
     reportId,
@@ -212,7 +216,7 @@ export async function reviewProgramReport(
 
   const repo = deps.repo ?? prismaRepo;
   const reviewer = await repo.findAdminReviewer(context.adminId);
-  if (!reviewer || reviewer.role !== Role.ADMIN) {
+  if (!hasAdminPermission(reviewer, "VERIFIER_MANAGE")) {
     return {
       ok: false,
       statusCode: 403,

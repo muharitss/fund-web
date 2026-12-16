@@ -1,8 +1,9 @@
 import "server-only";
-import { AuditActorType, Prisma, Role } from "@prisma/client";
+import { AuditActorType, Prisma } from "@prisma/client";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import type { CurrentUser } from "@/lib/auth/guards";
+import { hasAdminPermission } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/prisma";
 import {
   programPackagesListSchema,
@@ -71,7 +72,7 @@ export async function saveAdminProgramPackages(
   | { ok: true }
   | { ok: false; statusCode: 400 | 403 | 404; message: string }
 > {
-  if (!actor || actor.role !== Role.ADMIN) {
+  if (!hasAdminPermission(actor, "VERIFIER_MANAGE")) {
     return {
       ok: false,
       statusCode: 403,

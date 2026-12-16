@@ -138,11 +138,11 @@ Centang setiap task setelah selesai sesuai Definition of Done.
 - [x] phase-14/task-05 Share kit & generator poster/OG card dinamis
 
 ## Phase 15 — Tata Kelola Admin, Keuangan Lanjutan & AI Analytics
-- [ ] phase-15/task-01 RBAC admin granular (segregation of duties)
-- [ ] phase-15/task-02 Laporan keuangan periodik & ekspor lengkap
-- [ ] phase-15/task-03 Dashboard rekonsiliasi anomali webhook & KPI platform
-- [ ] phase-15/task-04 Feedback jawaban AI & analitik kesenjangan knowledge base
-- [ ] phase-15/task-05 Citation sumber KB & action chips kontekstual pada AI chat
+- [x] phase-15/task-01 RBAC admin granular (segregation of duties)
+- [x] phase-15/task-02 Laporan keuangan periodik & ekspor lengkap
+- [x] phase-15/task-03 Dashboard rekonsiliasi anomali webhook & KPI platform
+- [x] phase-15/task-04 Feedback jawaban AI & analitik kesenjangan knowledge base
+- [x] phase-15/task-05 Citation sumber KB & action chips kontekstual pada AI chat
 
 ## Phase 16 — Platform Engineering, PWA & Kepatuhan UU PDP
 - [ ] phase-16/task-01 PWA manifest, ikon & offline-shell aman

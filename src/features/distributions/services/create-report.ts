@@ -2,7 +2,6 @@ import "server-only";
 import {
   AuditActorType,
   DistributionReportStatus,
-  Role,
 } from "@prisma/client";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
@@ -11,6 +10,7 @@ import {
   toMoneyCents,
 } from "@/features/withdrawals/services/get-available-balance";
 import type { CurrentUser } from "@/lib/auth/guards";
+import { hasAdminPermission } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/prisma";
 import { createDistributionReportSchema } from "@/lib/validations/distribution";
 
@@ -193,11 +193,11 @@ export async function createDistributionReport(
   | { ok: true; reportId: string; totalDistributed: string }
   | { ok: false; statusCode: 400 | 403 | 404 | 409; message: string }
 > {
-  if (!actor || actor.role !== Role.ADMIN) {
+  if (!hasAdminPermission(actor, "FINANCE_MANAGE")) {
     return {
       ok: false,
       statusCode: 403,
-      message: "Hanya admin yang dapat membuat laporan penyaluran.",
+      message: "Hanya admin keuangan yang dapat membuat laporan penyaluran.",
     };
   }
 
@@ -270,7 +270,7 @@ export async function updateDraftDistributionReport(
   | { ok: true; totalDistributed: string }
   | { ok: false; statusCode: 400 | 403 | 404 | 409; message: string }
 > {
-  if (!actor || actor.role !== Role.ADMIN) {
+  if (!hasAdminPermission(actor, "FINANCE_MANAGE")) {
     return { ok: false, statusCode: 403, message: "Akses ditolak." };
   }
 

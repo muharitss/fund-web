@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AIKnowledgeCategory, AIKnowledgeStatus, Role } from "@prisma/client";
-import { PlusCircle } from "lucide-react";
+import { AIKnowledgeCategory, AIKnowledgeStatus } from "@prisma/client";
+import { PlusCircle, Sparkles, ThumbsUp } from "lucide-react";
 import { AIFaqManager } from "@/components/admin/ai-faq-manager";
 import { AIKnowledgeRowActions } from "@/components/admin/ai-knowledge-row-actions";
 import { DataTable, type DataTableColumn } from "@/components/admin/data-table";
@@ -9,8 +9,10 @@ import { FilterBar } from "@/components/admin/filter-bar";
 import { PageHeader } from "@/components/admin/page-header";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import { listKnowledgeAdminData } from "@/features/ai-assistant/services/knowledge/list";
-import { requirePageRole } from "@/lib/auth/guards";
+import { getAiFeedbackAnalytics } from "@/features/ai-assistant/services/log-kb-gap";
+import { requireAdminPagePermission } from "@/lib/auth/guards";
 import { formatDate } from "@/lib/utils/format";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +28,7 @@ export default async function AdminKnowledgeBasePage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requirePageRole("/admin/knowledge-base", Role.ADMIN);
+  await requireAdminPagePermission("/admin/knowledge-base", "MODERATOR_MANAGE");
   const raw = await searchParams;
   const q = typeof raw.q === "string" ? raw.q : undefined;
   const catRaw = typeof raw.category === "string" ? raw.category : undefined;
@@ -41,7 +43,10 @@ export default async function AdminKnowledgeBasePage({
       : undefined;
   const page = Math.max(1, Number(typeof raw.page === "string" ? raw.page : 1) || 1);
 
-  const data = await listKnowledgeAdminData({ q, category, status, page });
+  const [data, aiAnalytics] = await Promise.all([
+    listKnowledgeAdminData({ q, category, status, page }),
+    getAiFeedbackAnalytics(),
+  ]);
 
   const columns: DataTableColumn<KBRow>[] = [
     {
@@ -146,6 +151,76 @@ export default async function AdminKnowledgeBasePage({
       />
 
       <AIFaqManager faqs={data.faqs} />
+
+      <Card className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold text-ink-900">
+              Pertanyaan Belum Terjawab &amp; Feedback AI
+            </h2>
+            <p className="text-xs text-ink-500">
+              Ringkasan kepuasan jawaban AI serta topik pertanyaan yang belum ditemukan di KB (tanpa PII).
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3 text-xs">
+            <div className="inline-flex items-center gap-1.5 rounded-lg border border-border-subtle bg-slate-50 px-3 py-1.5">
+              <ThumbsUp className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+              <span>
+                Helpfulness:{" "}
+                <strong>
+                  {aiAnalytics.helpfulnessRatePct !== null
+                    ? `${aiAnalytics.helpfulnessRatePct}%`
+                    : "-"}
+                </strong>{" "}
+                ({aiAnalytics.helpfulCount}/{aiAnalytics.totalFeedbacks})
+              </span>
+            </div>
+            <div className="inline-flex items-center gap-1.5 rounded-lg border border-border-subtle bg-slate-50 px-3 py-1.5">
+              <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+              <span>
+                Terjawab dari KB:{" "}
+                <strong>
+                  {aiAnalytics.kbAnsweredRatePct !== null
+                    ? `${aiAnalytics.kbAnsweredRatePct}%`
+                    : "-"}
+                </strong>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {aiAnalytics.topKbGaps.length === 0 ? (
+          <p className="text-xs text-ink-500">
+            Belum ada kesenjangan knowledge base atau feedback negatif yang tercatat.
+          </p>
+        ) : (
+          <ul className="divide-y divide-border-subtle text-xs">
+            {aiAnalytics.topKbGaps.map((gap, idx) => {
+              const createHref = `/admin/knowledge-base/baru?title=${encodeURIComponent(gap.snippet)}&category=${encodeURIComponent(gap.topicCategory ?? "LAINNYA")}`;
+              return (
+                <li
+                  key={`${gap.topicCategory ?? "LAINNYA"}-${idx}`}
+                  className="flex flex-wrap items-center justify-between gap-3 py-2.5"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="font-medium text-ink-900">{gap.snippet}</p>
+                    <p className="text-[11px] text-ink-500">
+                      Kategori: {gap.topicCategory ?? "LAINNYA"} · Muncul {gap.count}x
+                      {gap.unhelpfulCount > 0 ? ` · Kurang membantu ${gap.unhelpfulCount}x` : ""}
+                    </p>
+                  </div>
+                  <Link
+                    href={createHref}
+                    className="inline-flex min-h-9 shrink-0 items-center rounded-lg border border-emerald-200 bg-primary-soft/50 px-3 text-xs font-semibold text-primary-hover hover:bg-primary-soft"
+                  >
+                    Buat Artikel KB dari Topik Ini
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Card>
     </div>
   );
 }

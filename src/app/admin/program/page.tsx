@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ProgramStatus, Role } from "@prisma/client";
+import { ProgramStatus } from "@prisma/client";
 import { Star } from "lucide-react";
 import { DataTable, type DataTableColumn } from "@/components/admin/data-table";
 import { FilterBar } from "@/components/admin/filter-bar";
@@ -10,7 +10,7 @@ import { StatusBadge } from "@/components/admin/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { listCampaignTags } from "@/features/programs/services/curate-program";
 import { listAdminPrograms } from "@/features/programs/services/admin-program-queries";
-import { requirePageRole } from "@/lib/auth/guards";
+import { requireAdminPagePermission } from "@/lib/auth/guards";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
 
 export const dynamic = "force-dynamic";
@@ -37,7 +37,7 @@ export default async function AdminProgramListPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requirePageRole("/admin/program", Role.ADMIN);
+  await requireAdminPagePermission("/admin/program", "VERIFIER_MANAGE");
   const raw = await searchParams;
   const q = typeof raw.q === "string" ? raw.q : undefined;
   const statusRaw = typeof raw.status === "string" ? raw.status : undefined;

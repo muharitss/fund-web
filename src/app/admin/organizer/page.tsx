@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { VerificationStatus } from "@prisma/client";
+import { requireAdminPagePermission } from "@/lib/auth/guards";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -31,6 +32,7 @@ export default async function AdminOrganizerListPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await requireAdminPagePermission("/admin/organizer", "VERIFIER_MANAGE");
   const rawSearch = await searchParams;
   const rawStatus = Array.isArray(rawSearch.status)
     ? rawSearch.status[0]

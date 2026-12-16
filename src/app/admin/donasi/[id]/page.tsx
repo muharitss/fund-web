@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Role } from "@prisma/client";
 import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/admin/page-header";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { TransactionAdminActions } from "@/components/admin/transaction-admin-actions";
 import { Card } from "@/components/ui/card";
 import { getAdminDonationDetail } from "@/features/admin/services/list-transactions";
-import { requirePageRole } from "@/lib/auth/guards";
+import { requireAdminPagePermission } from "@/lib/auth/guards";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +21,7 @@ export default async function AdminDonationDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requirePageRole("/admin/donasi", Role.ADMIN);
+  await requireAdminPagePermission("/admin/donasi", "FINANCE_VIEW");
   const { id } = await params;
   const donation = await getAdminDonationDetail(id);
   if (!donation) notFound();

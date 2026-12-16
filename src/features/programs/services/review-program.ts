@@ -1,5 +1,5 @@
 import "server-only";
-import { AuditActorType, ProgramStatus, Role } from "@prisma/client";
+import { AuditActorType, ProgramStatus } from "@prisma/client";
 import { z } from "zod";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
@@ -7,6 +7,7 @@ import { createNotification } from "@/features/notifications/services/notificati
 import { canTransitionProgramStatus } from "@/features/programs/program-status";
 import { ProgramStatusConflictError } from "@/features/programs/services/program-helpers";
 import type { CurrentUser } from "@/lib/auth/guards";
+import { hasAdminPermission } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/prisma";
 
 const rejectReasonSchema = z
@@ -109,8 +110,8 @@ export async function approveProgram(
   options: { activateImmediately?: boolean; ip?: string | null } = {},
   deps: { repo?: ReviewProgramRepository; now?: () => Date } = {},
 ): Promise<ReviewProgramResult> {
-  if (!actor || actor.role !== Role.ADMIN) {
-    return { ok: false, statusCode: 403, message: "Hanya admin yang dapat meninjau program." };
+  if (!hasAdminPermission(actor, "VERIFIER_MANAGE")) {
+    return { ok: false, statusCode: 403, message: "Hanya verifikator admin yang dapat meninjau program." };
   }
 
   const repo = deps.repo ?? prismaRepo;
@@ -178,8 +179,8 @@ export async function rejectProgram(
   options: { ip?: string | null } = {},
   deps: { repo?: ReviewProgramRepository } = {},
 ): Promise<ReviewProgramResult> {
-  if (!actor || actor.role !== Role.ADMIN) {
-    return { ok: false, statusCode: 403, message: "Hanya admin yang dapat menolak program." };
+  if (!hasAdminPermission(actor, "VERIFIER_MANAGE")) {
+    return { ok: false, statusCode: 403, message: "Hanya verifikator admin yang dapat menolak program." };
   }
 
   const parsedReason = rejectReasonSchema.safeParse(rawReason);

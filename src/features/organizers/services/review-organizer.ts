@@ -12,6 +12,7 @@ import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { createNotification } from "@/features/notifications/services/notifications";
 import type { CurrentUser } from "@/lib/auth/guards";
+import { hasAdminPermission } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/prisma";
 import { formatDate, parseJakartaDateBoundary } from "@/lib/utils/format";
 import {
@@ -343,8 +344,8 @@ export async function approveOrganizer(
   context: { ip?: string | null } = {},
   deps: { repo?: ReviewOrganizerRepository; now?: () => Date } = {},
 ): Promise<ReviewOrganizerResult> {
-  if (!actor || actor.role !== Role.ADMIN) {
-    return { ok: false, statusCode: 403, message: "Hanya admin yang dapat menyetujui verifikasi." };
+  if (!hasAdminPermission(actor, "VERIFIER_MANAGE")) {
+    return { ok: false, statusCode: 403, message: "Hanya verifikator admin yang dapat menyetujui verifikasi." };
   }
 
   const repo = deps.repo ?? prismaRepo;
@@ -370,9 +371,9 @@ export async function approveOrganizer(
     prevStatus: target.verificationStatus,
     prevUserRole: target.userRole,
     nextUserRole: nextRole,
-    actorId: actor.id,
+    actorId: actor!.id,
     verifiedAt: (deps.now ?? (() => new Date()))(),
-    selfVerification: actor.id === target.userId,
+    selfVerification: actor!.id === target.userId,
     ip: context.ip,
   });
 
@@ -386,8 +387,8 @@ export async function rejectOrganizer(
   context: { ip?: string | null } = {},
   deps: { repo?: ReviewOrganizerRepository } = {},
 ): Promise<ReviewOrganizerResult> {
-  if (!actor || actor.role !== Role.ADMIN) {
-    return { ok: false, statusCode: 403, message: "Hanya admin yang dapat menolak verifikasi." };
+  if (!hasAdminPermission(actor, "VERIFIER_MANAGE")) {
+    return { ok: false, statusCode: 403, message: "Hanya verifikator admin yang dapat menolak verifikasi." };
   }
 
   const parsed = rejectOrganizerSchema.safeParse({ rejectionReason: rawReason });
@@ -530,11 +531,11 @@ export async function updateVerificationDocumentExpiry(
   | { ok: true; expiresAt: Date | null }
   | { ok: false; statusCode: 400 | 403 | 404; message: string }
 > {
-  if (!actor || actor.role !== Role.ADMIN) {
+  if (!hasAdminPermission(actor, "VERIFIER_MANAGE")) {
     return {
       ok: false,
       statusCode: 403,
-      message: "Hanya admin yang dapat memperbarui masa berlaku dokumen.",
+      message: "Hanya verifikator admin yang dapat memperbarui masa berlaku dokumen.",
     };
   }
 
@@ -578,11 +579,11 @@ export async function requestOrganizerDocumentRenewal(
   | { ok: true }
   | { ok: false; statusCode: 400 | 403 | 404; message: string }
 > {
-  if (!actor || actor.role !== Role.ADMIN) {
+  if (!hasAdminPermission(actor, "VERIFIER_MANAGE")) {
     return {
       ok: false,
       statusCode: 403,
-      message: "Hanya admin yang dapat mengirim permintaan pembaruan dokumen.",
+      message: "Hanya verifikator admin yang dapat mengirim permintaan pembaruan dokumen.",
     };
   }
 

@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { DonationStatus, Role } from "@prisma/client";
+import { DonationStatus } from "@prisma/client";
 import { buildReceiptData } from "@/features/receipts/services/build-receipt-data";
 import { renderReceiptPdf } from "@/features/receipts/services/render-receipt-pdf";
 import { getCurrentUser } from "@/lib/auth/guards";
+import { hasAdminPermission } from "@/lib/auth/permissions";
 import { verifyPayloadToken } from "@/lib/security/signed-token";
 import {
   checkGuestLookupRateLimit,
@@ -35,7 +36,7 @@ export async function GET(
 
   if (currentUser) {
     if (
-      currentUser.role === Role.ADMIN ||
+      hasAdminPermission(currentUser, "FINANCE_VIEW") ||
       (data.userId !== null && data.userId === currentUser.id)
     ) {
       authorized = true;

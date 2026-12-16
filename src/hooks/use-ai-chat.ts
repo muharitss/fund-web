@@ -3,9 +3,11 @@
 import { useCallback, useState } from "react";
 import {
   AI_MAX_HISTORY_MESSAGES,
+  type AiChatCitation,
   type AiChatHistoryItem,
   type AiChatResponsePayload,
   type AiChatSource,
+  type AiChatSuggestedAction,
 } from "@/lib/validations/ai-chat";
 
 export interface UiChatMessage {
@@ -13,6 +15,11 @@ export interface UiChatMessage {
   role: "user" | "assistant";
   content: string;
   sources?: AiChatSource[];
+  citations?: AiChatCitation[];
+  suggestedActions?: AiChatSuggestedAction[];
+  messageId?: string;
+  feedbackToken?: string;
+  feedbackHelpful?: boolean | null;
   status?: AiChatResponsePayload["status"];
 }
 
@@ -67,6 +74,11 @@ export function useAiChat() {
           role: "assistant",
           content: data.answer,
           sources: data.sources ?? [],
+          citations: data.citations ?? [],
+          suggestedActions: data.suggestedActions ?? [],
+          messageId: data.messageId,
+          feedbackToken: data.feedbackToken,
+          feedbackHelpful: null,
           status: data.status,
         };
 
@@ -94,6 +106,46 @@ export function useAiChat() {
     await sendMessage(text);
   }, [lastFailedInput, loading, sendMessage]);
 
+  const submitFeedback = useCallback(
+    async (localMsgId: string, isHelpful: boolean) => {
+      const target = messages.find((m) => m.id === localMsgId);
+      if (!target?.messageId || !target.feedbackToken) return;
+      if (target.feedbackHelpful === isHelpful) return;
+
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === localMsgId ? { ...m, feedbackHelpful: isHelpful } : m,
+        ),
+      );
+
+      try {
+        const res = await fetch("/api/ai/feedback", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            messageId: target.messageId,
+            feedbackToken: target.feedbackToken,
+            isHelpful,
+          }),
+        });
+        if (!res.ok) {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === localMsgId ? { ...m, feedbackHelpful: target.feedbackHelpful ?? null } : m,
+            ),
+          );
+        }
+      } catch {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === localMsgId ? { ...m, feedbackHelpful: target.feedbackHelpful ?? null } : m,
+          ),
+        );
+      }
+    },
+    [messages],
+  );
+
   const clearError = useCallback(() => {
     setError(null);
   }, []);
@@ -105,6 +157,7 @@ export function useAiChat() {
     canRetry: Boolean(lastFailedInput),
     sendMessage,
     retryLast,
+    submitFeedback,
     clearError,
   };
 }

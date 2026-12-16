@@ -1,13 +1,14 @@
-import { AuditActorType, Role } from "@prisma/client";
+import { AuditActorType } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import {
   ForbiddenError,
-  requireRole,
+  requireAdminPermission,
   requireUser,
   UnauthorizedError,
 } from "@/lib/auth/guards";
+import { hasAdminPermission } from "@/lib/auth/permissions";
 import { CLOUDINARY_FOLDERS } from "@/lib/cloudinary/folders";
 import {
   deleteCloudinaryAsset,
@@ -45,7 +46,7 @@ export async function GET(
     }
 
     const isOwner = withdrawal.organizer.userId === user.id;
-    const isAdmin = user.role === Role.ADMIN;
+    const isAdmin = hasAdminPermission(user, "FINANCE_VIEW");
     if (!isOwner && !isAdmin) {
       return NextResponse.json({ error: "Akses ditolak." }, { status: 403 });
     }
@@ -109,7 +110,7 @@ export async function POST(
   }
 
   try {
-    const admin = await requireRole(Role.ADMIN);
+    const admin = await requireAdminPermission("FINANCE_MANAGE");
     const { id } = await context.params;
 
     if (!isCloudinaryConfigured()) {

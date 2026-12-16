@@ -6,7 +6,6 @@ import {
   NotificationCategory,
   OrganizerLPJStatus,
   ProgramCategoryType,
-  Role,
   VerificationStatus,
   WithdrawalStatus,
 } from "@prisma/client";
@@ -20,6 +19,7 @@ import {
 import { createNotification } from "@/features/notifications/services/notifications";
 import { extractZodFieldErrors } from "@/features/programs/services/program-helpers";
 import type { CurrentUser } from "@/lib/auth/guards";
+import { hasAdminPermission } from "@/lib/auth/permissions";
 import { CLOUDINARY_FOLDERS } from "@/lib/cloudinary/folders";
 import {
   deleteCloudinaryAsset,
@@ -661,11 +661,11 @@ export async function approveOrganizerLpj(
   | { ok: true; distributionId: string; distributionReportId: string }
   | { ok: false; statusCode: 400 | 403 | 404 | 409; message: string }
 > {
-  if (!actor || actor.role !== Role.ADMIN) {
+  if (!hasAdminPermission(actor, "FINANCE_MANAGE")) {
     return {
       ok: false,
       statusCode: 403,
-      message: "Hanya admin yang dapat menyetujui dan menerbitkan LPJ.",
+      message: "Hanya admin keuangan yang dapat menyetujui dan menerbitkan LPJ.",
     };
   }
 
@@ -728,11 +728,11 @@ export async function requestOrganizerLpjRevision(
   | { ok: true }
   | { ok: false; statusCode: 400 | 403 | 404 | 409; message: string }
 > {
-  if (!actor || actor.role !== Role.ADMIN) {
+  if (!hasAdminPermission(actor, "FINANCE_MANAGE")) {
     return {
       ok: false,
       statusCode: 403,
-      message: "Hanya admin yang dapat meminta revisi LPJ.",
+      message: "Hanya admin keuangan yang dapat meminta revisi LPJ.",
     };
   }
 

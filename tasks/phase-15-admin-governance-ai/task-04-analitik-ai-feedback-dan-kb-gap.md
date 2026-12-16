@@ -4,7 +4,7 @@
 - Phase: 15
 - Dependensi: phase-7/task-09, phase-8/task-04
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Menambahkan tombol feedback (👍 / 👎) pada respons AI Assistant serta pencatatan **kesenjangan knowledge base** (tanpa PII) agar admin dapat mengetahui pertanyaan apa yang sering belum terjawab dan memperkaya `AIKnowledgeBase` / `AIFAQ`.
@@ -35,21 +35,21 @@ Menambahkan tombol feedback (👍 / 👎) pada respons AI Assistant serta pencat
 - `tests/integration/ai-feedback-analytics.test.ts`
 
 ## Acceptance Criteria
-- [ ] Email/nomor HP dalam query otomatis teredaksi sebelum disimpan ke analitik KB gap.
-- [ ] Feedback 👍/👎 tidak bisa di-spam tanpa rate limit.
-- [ ] Admin dapat melihat daftar kesenjangan KB di `/admin/knowledge-base`.
-- [ ] Lint, typecheck, test terkait lulus.
+- [x] Email/nomor HP dalam query otomatis teredaksi sebelum disimpan ke analitik KB gap.
+- [x] Feedback 👍/👎 tidak bisa di-spam tanpa rate limit.
+- [x] Admin dapat melihat daftar kesenjangan KB di `/admin/knowledge-base`.
+- [x] Lint, typecheck, test terkait lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Fitur ini mendukung KPI `prd.md`: *persentase pertanyaan AI yang terjawab dari knowledge base*.

@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import {
+  AdminSubRole,
   PrismaClient,
   ProgramCategoryType,
   Role,
@@ -72,6 +73,7 @@ export interface BootstrapDb {
         name: string;
         passwordHash: string;
         role: Role;
+        adminSubRole?: AdminSubRole | null;
         isActive: boolean;
         emailVerified: Date;
       };
@@ -154,6 +156,7 @@ export async function runBootstrapProduction(
           name: "Administrator Utama",
           passwordHash,
           role: Role.ADMIN,
+          adminSubRole: AdminSubRole.SUPER_ADMIN,
           isActive: true,
           emailVerified: new Date(),
         },

@@ -2,7 +2,6 @@ import "server-only";
 import {
   AuditActorType,
   FundType,
-  Role,
   WithdrawalStatus,
   ZakatAsnaf,
 } from "@prisma/client";
@@ -13,6 +12,7 @@ import {
   toMoneyCents,
 } from "@/features/withdrawals/services/get-available-balance";
 import type { CurrentUser } from "@/lib/auth/guards";
+import { hasAdminPermission } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/prisma";
 import { createDistributionSchema } from "@/lib/validations/distribution";
 
@@ -141,7 +141,7 @@ export async function createDistribution(
   | { ok: true; distributionId: string }
   | { ok: false; statusCode: 400 | 403 | 404 | 409; message: string }
 > {
-  if (!actor || actor.role !== Role.ADMIN) {
+  if (!hasAdminPermission(actor, "FINANCE_MANAGE")) {
     return {
       ok: false,
       statusCode: 403,

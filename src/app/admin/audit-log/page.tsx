@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AuditActorType, Role } from "@prisma/client";
+import { AuditActorType } from "@prisma/client";
 import { DataTable, type DataTableColumn } from "@/components/admin/data-table";
 import { FilterBar } from "@/components/admin/filter-bar";
 import { PageHeader } from "@/components/admin/page-header";
 import { Card } from "@/components/ui/card";
 import { listAuditLogs } from "@/features/audit/services/list-audit-logs";
-import { requirePageRole } from "@/lib/auth/guards";
+import { requireAdminPagePermission } from "@/lib/auth/guards";
 import { formatDate } from "@/lib/utils/format";
 
 export const dynamic = "force-dynamic";
@@ -44,7 +44,7 @@ export default async function AdminAuditLogsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requirePageRole("/admin/audit-log", Role.ADMIN);
+  await requireAdminPagePermission("/admin/audit-log", "AUDIT_VIEW");
   const raw = await searchParams;
   const entityId = typeof raw.q === "string" ? raw.q : undefined;
   const actorId = typeof raw.actorId === "string" && raw.actorId ? raw.actorId : undefined;

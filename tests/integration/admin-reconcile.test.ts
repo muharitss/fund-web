@@ -30,6 +30,7 @@ vi.mock("@/lib/auth/guards", () => {
     UnauthorizedError,
     ForbiddenError,
     requireRole: mockRequireRole,
+    requireAdminPermission: mockRequireRole,
   };
 });
 

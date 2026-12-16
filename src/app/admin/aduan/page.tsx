@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { ProgramReportStatus, Role } from "@prisma/client";
+import { ProgramReportStatus } from "@prisma/client";
 import { FilterBar } from "@/components/admin/filter-bar";
 import { PageHeader } from "@/components/admin/page-header";
 import { ProgramReportQueue } from "@/components/admin/program-report-queue";
 import { UrlPagination } from "@/components/shared/url-pagination";
 import { listProgramReportsForAdmin } from "@/features/programs/services/program-abuse-report";
-import { requirePageRole } from "@/lib/auth/guards";
+import { requireAdminPagePermission } from "@/lib/auth/guards";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +18,7 @@ export default async function AdminProgramReportsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requirePageRole("/admin/aduan", Role.ADMIN);
+  await requireAdminPagePermission("/admin/aduan", "VERIFIER_MANAGE");
   const raw = await searchParams;
   const statusRaw = typeof raw.status === "string" ? raw.status : undefined;
   const status =

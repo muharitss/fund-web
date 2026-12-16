@@ -347,3 +347,10 @@ export function checkProgramReportRateLimit(
 ): RateLimitResult {
   return store.increment(`program-report:${ip.trim()}`, 15 * 60 * 1000, 5);
 }
+
+export function checkAiFeedbackRateLimit(
+  ip: string,
+  store: RateLimitStore = defaultRateLimitStore,
+): RateLimitResult {
+  return store.increment(`ai-feedback:${ip.trim()}`, 10 * 60 * 1000, 20);
+}

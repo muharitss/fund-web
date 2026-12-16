@@ -9,6 +9,7 @@ import {
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import type { CurrentUser } from "@/lib/auth/guards";
+import { hasAdminPermission } from "@/lib/auth/permissions";
 import { CLOUDINARY_FOLDERS } from "@/lib/cloudinary/folders";
 import {
   deleteCloudinaryAsset,
@@ -543,8 +544,8 @@ export async function getOrganizerDocumentSignedUrl(
   }
 
   const isOwner = doc.organizerUserId === actor.id;
-  const isAdmin = actor.role === Role.ADMIN;
-  if (!isOwner && !isAdmin) {
+  const isVerifierAdmin = hasAdminPermission(actor, "VERIFIER_MANAGE");
+  if (!isOwner && !isVerifierAdmin) {
     return {
       ok: false,
       statusCode: 403,
@@ -571,7 +572,7 @@ export async function getOrganizerDocumentSignedUrl(
 
   await repo.logDocumentAccess({
     actorId: actor.id,
-    actorType: isAdmin ? AuditActorType.ADMIN : AuditActorType.USER,
+    actorType: isVerifierAdmin ? AuditActorType.ADMIN : AuditActorType.USER,
     documentId: doc.id,
     organizerId: doc.organizerId,
     ip: context.ip,

@@ -32,9 +32,30 @@ export const aiChatRequestSchema = z.object({
 export type AiChatHistoryItem = z.infer<typeof aiChatHistoryItemSchema>;
 export type AiChatRequest = z.infer<typeof aiChatRequestSchema>;
 
+export const aiFeedbackRequestSchema = z.object({
+  messageId: z.string().trim().min(1, "ID pesan wajib diisi.").max(80),
+  feedbackToken: z.string().trim().min(1, "Token feedback wajib diisi.").max(512),
+  isHelpful: z.boolean(),
+});
+
+export type AiFeedbackRequest = z.infer<typeof aiFeedbackRequestSchema>;
+
 export interface AiChatSource {
   title: string;
   sourceReference: string | null;
+}
+
+export interface AiChatCitation {
+  id: string;
+  title: string;
+  category: string;
+  sourceReference: string | null;
+  sourceUrl: string | null;
+}
+
+export interface AiChatSuggestedAction {
+  label: string;
+  href: string;
 }
 
 export type AIAnswerStatus =
@@ -50,6 +71,10 @@ export interface AiChatResponsePayload {
   answer: string;
   sources: AiChatSource[];
   status: AIAnswerStatus;
+  messageId?: string;
+  feedbackToken?: string;
+  citations?: AiChatCitation[];
+  suggestedActions?: AiChatSuggestedAction[];
 }
 
 export interface SuggestedFaqItem {

@@ -4,13 +4,13 @@ import {
   DonationStatus,
   NotificationCategory,
   ProgramStatus,
-  Role,
 } from "@prisma/client";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { createNotification } from "@/features/notifications/services/notifications";
 import { PUBLIC_PROGRAM_STATUSES } from "@/features/programs/services/types";
 import type { CurrentUser } from "@/lib/auth/guards";
+import { hasAdminPermission } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/prisma";
 import { formatMoneyCents, toMoneyCents } from "@/lib/utils/money";
 import {
@@ -297,7 +297,7 @@ export async function moderatePersonalCampaign(
   | { ok: true; programSlug: string; code: string }
   | { ok: false; statusCode: 400 | 403 | 404; message: string }
 > {
-  if (!actor || actor.role !== Role.ADMIN) {
+  if (!hasAdminPermission(actor, "VERIFIER_MANAGE")) {
     return {
       ok: false,
       statusCode: 403,

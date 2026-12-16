@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { OrganizerReviewPanel } from "@/components/admin/organizer-review-panel";
 import { getOrganizerApplicationDetail } from "@/features/organizers/services/review-organizer";
+import { requireAdminPagePermission } from "@/lib/auth/guards";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,7 @@ export default async function AdminOrganizerDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await requireAdminPagePermission("/admin/organizer", "VERIFIER_MANAGE");
   const { id } = await params;
   const detail = await getOrganizerApplicationDetail(id);
   if (!detail) {

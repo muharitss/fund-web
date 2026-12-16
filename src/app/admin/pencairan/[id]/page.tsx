@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Role } from "@prisma/client";
 import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/admin/page-header";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { WithdrawalAdminActions } from "@/components/admin/withdrawal-admin-actions";
 import { Card } from "@/components/ui/card";
 import { getAdminWithdrawalDetail } from "@/features/withdrawals/services/list-withdrawals";
-import { requirePageRole } from "@/lib/auth/guards";
+import { requireAdminPagePermission } from "@/lib/auth/guards";
 import { isCloudinaryConfigured } from "@/lib/cloudinary/upload";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
 
@@ -23,7 +22,7 @@ export default async function AdminWithdrawalDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requirePageRole("/admin/pencairan", Role.ADMIN);
+  await requireAdminPagePermission("/admin/pencairan", "FINANCE_VIEW");
   const { id } = await params;
   const withdrawal = await getAdminWithdrawalDetail(id);
   if (!withdrawal) notFound();

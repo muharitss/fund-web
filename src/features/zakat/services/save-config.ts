@@ -1,7 +1,8 @@
 import "server-only";
-import { AuditActorType, Prisma, Role } from "@prisma/client";
+import { AdminSubRole, AuditActorType, Prisma, Role } from "@prisma/client";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
+import { hasAdminPermission } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/prisma";
 import {
   zakatConfigInputSchema,
@@ -111,7 +112,7 @@ const prismaRepo: SaveZakatConfigRepository = {
 };
 
 export interface SaveZakatConfigContext {
-  actor: { id: string; role: Role } | null;
+  actor: { id: string; role: Role; adminSubRole?: AdminSubRole | null } | null;
   ip?: string | null;
 }
 
@@ -137,11 +138,11 @@ export async function saveAndActivateZakatConfig(
     };
   }
 
-  if (context.actor.role !== Role.ADMIN) {
+  if (!hasAdminPermission(context.actor, "FINANCE_MANAGE")) {
     return {
       ok: false,
       statusCode: 403,
-      message: "Hanya admin yang dapat mengubah konfigurasi nisab zakat.",
+      message: "Hanya admin keuangan yang dapat mengubah konfigurasi nisab zakat.",
     };
   }
 

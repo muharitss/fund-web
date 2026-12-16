@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
-import { answerQuestion } from "@/features/ai-assistant/services/answer-question";
+import {
+  answerQuestion,
+  type AnswerQuestionResult,
+} from "@/features/ai-assistant/services/answer-question";
 import {
   checkAiChatRateLimit,
   type AiRateLimitCheckResult,
 } from "@/features/ai-assistant/services/ai-rate-limit";
+import { recordAiChatLog } from "@/features/ai-assistant/services/log-kb-gap";
 import { getCurrentUser, type CurrentUser } from "@/lib/auth/guards";
 import { isAllowedRequestOrigin } from "@/lib/security/origin";
 import { extractClientIp } from "@/lib/utils/rate-limit";
@@ -18,7 +22,8 @@ export interface AiChatRouteDeps {
     ip: string;
     userId: string | null;
   }) => AiRateLimitCheckResult;
-  answerQuestion?: (input: unknown) => Promise<AiChatResponsePayload>;
+  answerQuestion?: (input: unknown) => Promise<AnswerQuestionResult>;
+  recordFeedbackLog?: typeof recordAiChatLog;
 }
 
 export async function handleAiChatRequest(
@@ -81,7 +86,20 @@ export async function handleAiChatRequest(
       return NextResponse.json({ error: result.answer }, { status: 400 });
     }
 
-    return NextResponse.json(result, { status: 200 });
+    const { _meta, ...publicPayload }: AnswerQuestionResult = result;
+    if (_meta) {
+      const logFn = deps.recordFeedbackLog ?? recordAiChatLog;
+      await logFn({
+        messageId: _meta.messageId,
+        query: _meta.query,
+        topicCategory: _meta.topicCategory,
+        kbHitCount: _meta.kbHitCount,
+        wasOutOfScope: _meta.wasOutOfScope,
+      }).catch(() => undefined);
+    }
+
+    const payload: AiChatResponsePayload = publicPayload;
+    return NextResponse.json(payload, { status: 200 });
   } catch {
     return NextResponse.json(
       { error: "Asisten sedang tidak tersedia. Silakan coba lagi nanti." },

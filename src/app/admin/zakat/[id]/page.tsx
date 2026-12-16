@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Role } from "@prisma/client";
 import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/admin/page-header";
 import { StatusBadge } from "@/components/admin/status-badge";
@@ -9,7 +8,7 @@ import { TransactionAdminActions } from "@/components/admin/transaction-admin-ac
 import { Card } from "@/components/ui/card";
 import { ZAKAT_TYPE_LABELS } from "@/config/zakat";
 import { getAdminZakatDetail } from "@/features/admin/services/list-transactions";
-import { requirePageRole } from "@/lib/auth/guards";
+import { requireAdminPagePermission } from "@/lib/auth/guards";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +22,7 @@ export default async function AdminZakatDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requirePageRole("/admin/zakat", Role.ADMIN);
+  await requireAdminPagePermission("/admin/zakat", "FINANCE_VIEW");
   const { id } = await params;
   const zakat = await getAdminZakatDetail(id);
   if (!zakat) notFound();

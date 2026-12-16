@@ -1,10 +1,9 @@
 "use server";
 
-import { Role } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { reviewProgramReport } from "@/features/programs/services/program-abuse-report";
-import { requireRole } from "@/lib/auth/guards";
+import { requireAdminPermission } from "@/lib/auth/guards";
 import { extractClientIp } from "@/lib/utils/rate-limit";
 
 export interface ReviewReportActionState {
@@ -16,7 +15,7 @@ export async function reviewProgramReportAction(
   _prevState: ReviewReportActionState,
   formData: FormData,
 ): Promise<ReviewReportActionState> {
-  const admin = await requireRole(Role.ADMIN);
+  const admin = await requireAdminPermission("VERIFIER_MANAGE");
   const ip = extractClientIp(await headers());
 
   const result = await reviewProgramReport(

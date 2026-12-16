@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Role } from "@prisma/client";
 import { AlertCircle } from "lucide-react";
 import { ZakatConfigForm } from "@/components/admin/zakat-config-form";
 import { Badge } from "@/components/ui/badge";
@@ -9,7 +8,7 @@ import {
   getActiveZakatConfig,
   listZakatConfigHistory,
 } from "@/features/zakat/services/get-active-config";
-import { requirePageRole } from "@/lib/auth/guards";
+import { requireAdminPagePermission } from "@/lib/auth/guards";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +18,7 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminZakatConfigPage() {
-  await requirePageRole("/admin/zakat/konfigurasi", Role.ADMIN);
+  await requireAdminPagePermission("/admin/zakat/konfigurasi", "FINANCE_MANAGE");
   const [activeConfig, history] = await Promise.all([
     getActiveZakatConfig(),
     listZakatConfigHistory(20),

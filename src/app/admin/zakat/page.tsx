@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { DonationStatus, FidyahKafaratType, Role, ZakatType } from "@prisma/client";
+import { DonationStatus, FidyahKafaratType, ZakatType } from "@prisma/client";
 import { Calculator, Download } from "lucide-react";
 import { DataTable, type DataTableColumn } from "@/components/admin/data-table";
 import { FilterBar } from "@/components/admin/filter-bar";
@@ -17,7 +17,7 @@ import {
   listAdminZakatTransactions,
 } from "@/features/admin/services/list-transactions";
 import { getZakatAsnafSummary } from "@/features/ledger/services/get-public-transparency";
-import { requirePageRole } from "@/lib/auth/guards";
+import { requireAdminPagePermission } from "@/lib/auth/guards";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
 
 export const dynamic = "force-dynamic";
@@ -47,7 +47,7 @@ export default async function AdminZakatPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requirePageRole("/admin/zakat", Role.ADMIN);
+  await requireAdminPagePermission("/admin/zakat", "FINANCE_VIEW");
   const raw = await searchParams;
   const activeTab = raw.tab === "fidyah" ? "fidyah" : "zakat";
   const q = typeof raw.q === "string" ? raw.q : undefined;

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { DistributionReportStatus, Role } from "@prisma/client";
+import { DistributionReportStatus } from "@prisma/client";
 import { ArrowLeft } from "lucide-react";
 import {
   DistributionReportForm,
@@ -12,7 +12,7 @@ import { StatusBadge } from "@/components/admin/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { getAdminDistributionReportDetail } from "@/features/distributions/services/get-program-distributions";
-import { requirePageRole } from "@/lib/auth/guards";
+import { requireAdminPagePermission } from "@/lib/auth/guards";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +30,7 @@ export default async function AdminDistributionReportDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requirePageRole("/admin/penyaluran", Role.ADMIN);
+  await requireAdminPagePermission("/admin/penyaluran", "FINANCE_VIEW");
   const { id } = await params;
   const report = await getAdminDistributionReportDetail(id);
   if (!report) notFound();

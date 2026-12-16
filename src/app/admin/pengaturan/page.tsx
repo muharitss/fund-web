@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Role } from "@prisma/client";
 import { ExternalLink } from "lucide-react";
 import { PageHeader } from "@/components/admin/page-header";
 import { SiteSettingsForm } from "@/components/admin/site-settings-form";
 import { fetchSiteSettings } from "@/features/settings/services/get-site-settings";
-import { requirePageRole } from "@/lib/auth/guards";
+import { requireAdminPagePermission } from "@/lib/auth/guards";
 import { isCloudinaryConfigured } from "@/lib/cloudinary/upload";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +14,7 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminSiteSettingsPage() {
-  await requirePageRole("/admin/pengaturan", Role.ADMIN);
+  await requireAdminPagePermission("/admin/pengaturan", "SETTINGS_MANAGE");
   const settings = await fetchSiteSettings();
 
   return (

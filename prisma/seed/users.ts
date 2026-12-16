@@ -1,4 +1,5 @@
 import {
+  AdminSubRole,
   OrganizerType,
   Role,
   VerificationStatus,
@@ -187,6 +188,7 @@ export async function seedUsers(
       update: {
         name: spec.name,
         role: spec.role,
+        adminSubRole: spec.role === Role.ADMIN ? AdminSubRole.SUPER_ADMIN : null,
         passwordHash,
         isActive: true,
         emailVerified: daysAgo(anchor, 90),
@@ -195,6 +197,7 @@ export async function seedUsers(
         email: spec.email,
         name: spec.name,
         role: spec.role,
+        adminSubRole: spec.role === Role.ADMIN ? AdminSubRole.SUPER_ADMIN : null,
         passwordHash,
         isActive: true,
         emailVerified: daysAgo(anchor, 90),

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Role } from "@prisma/client";
 import {
   DistributionReportForm,
   RecordDistributionForm,
@@ -12,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { getAdminDistributionsOverview } from "@/features/distributions/services/get-program-distributions";
 import { listAdminLpjSubmissions } from "@/features/distributions/services/organizer-lpj";
-import { requirePageRole } from "@/lib/auth/guards";
+import { requireAdminPagePermission } from "@/lib/auth/guards";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +25,7 @@ export default async function AdminDistributionsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requirePageRole("/admin/penyaluran", Role.ADMIN);
+  await requireAdminPagePermission("/admin/penyaluran", "FINANCE_VIEW");
   const raw = await searchParams;
   const programId =
     typeof raw.programId === "string" && raw.programId ? raw.programId : undefined;

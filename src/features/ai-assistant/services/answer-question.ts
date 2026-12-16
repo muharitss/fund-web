@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { getSiteSettings, sanitizeWhatsAppUrl } from "@/features/settings/services/get-site-settings";
 import { AIProviderError, getAIProvider, type AIProvider } from "@/lib/ai";
 import type {
@@ -7,7 +8,16 @@ import type {
   AiChatSource,
 } from "@/lib/validations/ai-chat";
 import { buildPromptMessages, SYSTEM_PROMPT } from "../prompts/system-prompt";
+import {
+  buildDeterministicCitations,
+  buildSuggestedActions,
+} from "./citations-and-actions";
 import { classifyQuery } from "./domain-check";
+import {
+  inferTopicCategory,
+  redactPiiSnippet,
+  signAiFeedbackToken,
+} from "./log-kb-gap";
 import { filterAIOutput, SAFE_FATWA_REDIRECT_OUTPUT } from "./output-filter";
 import {
   retrieveContext,
@@ -75,15 +85,30 @@ function deduplicateSources(
   return sources;
 }
 
+export interface AnswerQuestionMeta {
+  messageId: string;
+  feedbackToken: string;
+  query: string;
+  kbHitCount: number;
+  wasOutOfScope: boolean;
+  topicCategory: ReturnType<typeof inferTopicCategory>;
+}
+
+export type AnswerQuestionResult = AiChatResponsePayload & {
+  _meta?: AnswerQuestionMeta;
+};
+
 export async function answerQuestion(
   rawInput: unknown,
   deps: AnswerQuestionDeps = {},
-): Promise<AiChatResponsePayload> {
+): Promise<AnswerQuestionResult> {
   const sanitized = sanitizeChatInput(rawInput);
   if (!sanitized.ok) {
     return {
       answer: sanitized.error,
       sources: [],
+      citations: [],
+      suggestedActions: [],
       status: "INVALID_INPUT",
     };
   }
@@ -94,6 +119,8 @@ export async function answerQuestion(
     return {
       answer: PROMPT_INJECTION_REFUSAL_MESSAGE,
       sources: [],
+      citations: [],
+      suggestedActions: [],
       status: "REFUSED",
     };
   }
@@ -102,6 +129,8 @@ export async function answerQuestion(
     return {
       answer: PERSONAL_DATA_REFUSAL_MESSAGE,
       sources: [],
+      citations: [],
+      suggestedActions: buildSuggestedActions([], sanitized.message, "REFUSED"),
       status: "REFUSED",
     };
   }
@@ -110,23 +139,50 @@ export async function answerQuestion(
     return {
       answer: FINANCIAL_ACTION_REFUSAL_MESSAGE,
       sources: [],
+      citations: [],
+      suggestedActions: buildSuggestedActions([], sanitized.message, "REFUSED"),
       status: "REFUSED",
     };
   }
 
   if (classification === "PERSONAL_FATWA") {
+    const messageId = randomUUID();
+    const topicCategory = inferTopicCategory(sanitized.message, []);
+    const feedbackToken = signAiFeedbackToken({
+      messageId,
+      kbHitCount: 0,
+      wasOutOfScope: true,
+      topicCategory,
+      snippet: redactPiiSnippet(sanitized.message),
+    });
     return {
       answer: SAFE_FATWA_REDIRECT_OUTPUT,
       sources: [],
+      citations: [],
+      suggestedActions: buildSuggestedActions([], sanitized.message, "FATWA_REDIRECT"),
       status: "FATWA_REDIRECT",
+      messageId,
+      feedbackToken,
     };
   }
 
   if (classification === "OUT_OF_DOMAIN") {
+    const messageId = randomUUID();
+    const feedbackToken = signAiFeedbackToken({
+      messageId,
+      kbHitCount: 0,
+      wasOutOfScope: true,
+      topicCategory: null,
+      snippet: null,
+    });
     return {
       answer: OUT_OF_DOMAIN_MESSAGE,
       sources: [],
+      citations: [],
+      suggestedActions: [],
       status: "OUT_OF_DOMAIN",
+      messageId,
+      feedbackToken,
     };
   }
 
@@ -134,11 +190,34 @@ export async function answerQuestion(
   const contextResult = await retrieve(sanitized.message);
 
   if (contextResult.status === "NO_CONTEXT" || contextResult.items.length === 0) {
-    if (classification === "UNKNOWN") {
+    const messageId = randomUUID();
+    const isUnknown = classification === "UNKNOWN";
+    const topicCategory = isUnknown ? null : inferTopicCategory(sanitized.message, []);
+    const feedbackToken = signAiFeedbackToken({
+      messageId,
+      kbHitCount: 0,
+      wasOutOfScope: isUnknown,
+      topicCategory,
+      snippet: isUnknown ? null : redactPiiSnippet(sanitized.message),
+    });
+
+    if (isUnknown) {
       return {
         answer: OUT_OF_DOMAIN_MESSAGE,
         sources: [],
+        citations: [],
+        suggestedActions: [],
         status: "OUT_OF_DOMAIN",
+        messageId,
+        feedbackToken,
+        _meta: {
+          messageId,
+          feedbackToken,
+          query: sanitized.message,
+          kbHitCount: 0,
+          wasOutOfScope: true,
+          topicCategory: null,
+        },
       };
     }
 
@@ -148,7 +227,19 @@ export async function answerQuestion(
     return {
       answer: buildNoContextAnswer(contactSummary),
       sources: [],
+      citations: [],
+      suggestedActions: buildSuggestedActions([], sanitized.message, "NO_CONTEXT"),
       status: "NO_CONTEXT",
+      messageId,
+      feedbackToken,
+      _meta: {
+        messageId,
+        feedbackToken,
+        query: sanitized.message,
+        kbHitCount: 0,
+        wasOutOfScope: false,
+        topicCategory,
+      },
     };
   }
 
@@ -157,6 +248,8 @@ export async function answerQuestion(
     return {
       answer: UNAVAILABLE_MESSAGE,
       sources: [],
+      citations: [],
+      suggestedActions: buildSuggestedActions(contextResult.items, sanitized.message, "UNAVAILABLE"),
       status: "UNAVAILABLE",
     };
   }
@@ -182,22 +275,56 @@ export async function answerQuestion(
           ? "FATWA_REDIRECT"
           : "ANSWERED";
 
+    const messageId = randomUUID();
+    const topicCategory = inferTopicCategory(sanitized.message, contextResult.items);
+    const kbHitCount = contextResult.items.length;
+    const feedbackToken = signAiFeedbackToken({
+      messageId,
+      kbHitCount,
+      wasOutOfScope: false,
+      topicCategory,
+      snippet: redactPiiSnippet(sanitized.message),
+    });
+
     return {
       answer: filtered.text,
       sources: status === "ANSWERED" ? deduplicateSources(contextResult.items) : [],
+      citations:
+        status === "ANSWERED"
+          ? buildDeterministicCitations(contextResult.items)
+          : [],
+      suggestedActions: buildSuggestedActions(
+        contextResult.items,
+        sanitized.message,
+        status,
+      ),
       status,
+      messageId,
+      feedbackToken,
+      _meta: {
+        messageId,
+        feedbackToken,
+        query: sanitized.message,
+        kbHitCount,
+        wasOutOfScope: false,
+        topicCategory,
+      },
     };
   } catch (error) {
     if (error instanceof AIProviderError) {
       return {
         answer: UNAVAILABLE_MESSAGE,
         sources: [],
+        citations: [],
+        suggestedActions: [],
         status: "UNAVAILABLE",
       };
     }
     return {
       answer: UNAVAILABLE_MESSAGE,
       sources: [],
+      citations: [],
+      suggestedActions: [],
       status: "UNAVAILABLE",
     };
   }

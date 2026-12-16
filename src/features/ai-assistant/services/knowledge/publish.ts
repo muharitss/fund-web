@@ -3,11 +3,11 @@ import {
   AIKnowledgeCategory,
   AIKnowledgeStatus,
   AuditActorType,
-  Role,
 } from "@prisma/client";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import type { CurrentUser } from "@/lib/auth/guards";
+import { hasAdminPermission } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/prisma";
 import { validatePublishSourceRequirement } from "@/lib/validations/ai-knowledge";
 
@@ -91,7 +91,7 @@ export async function publishKnowledgeEntry(
   options: { ip?: string | null } = {},
   deps: { repo?: KnowledgePublishRepository } = {},
 ) {
-  if (!actor || actor.role !== Role.ADMIN) {
+  if (!hasAdminPermission(actor, "MODERATOR_MANAGE")) {
     return { ok: false as const, statusCode: 403 as const, message: "Akses ditolak." };
   }
   const repo = deps.repo ?? prismaRepo;
@@ -121,7 +121,7 @@ export async function publishAiFaq(
   options: { ip?: string | null } = {},
   deps: { repo?: KnowledgePublishRepository } = {},
 ) {
-  if (!actor || actor.role !== Role.ADMIN) {
+  if (!hasAdminPermission(actor, "MODERATOR_MANAGE")) {
     return { ok: false as const, statusCode: 403 as const, message: "Akses ditolak." };
   }
   const repo = deps.repo ?? prismaRepo;

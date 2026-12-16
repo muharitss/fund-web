@@ -1,6 +1,9 @@
-import { Role } from "@prisma/client";
 import { NextResponse } from "next/server";
-import { ForbiddenError, requireRole, UnauthorizedError } from "@/lib/auth/guards";
+import {
+  ForbiddenError,
+  requireAdminPermission,
+  UnauthorizedError,
+} from "@/lib/auth/guards";
 import { isAllowedRequestOrigin } from "@/lib/security/origin";
 import { CLOUDINARY_FOLDERS } from "@/lib/cloudinary/folders";
 import {
@@ -20,7 +23,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    await requireRole(Role.ADMIN);
+    await requireAdminPermission("MODERATOR_MANAGE");
 
     if (!isCloudinaryConfigured()) {
       return NextResponse.json(

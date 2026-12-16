@@ -4,7 +4,7 @@
 - Phase: 15
 - Dependensi: phase-8/task-02, phase-8/task-04
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Meningkatkan kejelasan jawaban AI Assistant dengan menampilkan **citation sumber resmi** dari `AIKnowledgeBase` / `AIFAQ` yang digunakan serta **tombol aksi cepat kontekstual** (*action chips*) menuju fitur terkait di aplikasi tanpa melanggar guardrails.
@@ -31,21 +31,21 @@ Meningkatkan kejelasan jawaban AI Assistant dengan menampilkan **citation sumber
 - `tests/unit/ai-citations-actions.test.ts`
 
 ## Acceptance Criteria
-- [ ] Jawaban AI menampilkan sumber KB `PUBLISHED` yang mendasarinya.
-- [ ] Tidak ada URL sembarangan dari LLM yang dirender menjadi link aktif.
-- [ ] Action chips berfungsi lancar di tampilan mobile `max-w-[430px]`.
-- [ ] Lint, typecheck, test terkait lulus.
+- [x] Jawaban AI menampilkan sumber KB `PUBLISHED` yang mendasarinya.
+- [x] Tidak ada URL sembarangan dari LLM yang dirender menjadi link aktif.
+- [x] Action chips berfungsi lancar di tampilan mobile `max-w-[430px]`.
+- [x] Lint, typecheck, test terkait lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Pastikan perubahan schema response `/api/ai/chat` tetap backward-compatible dengan UI dan test AI yang sudah ada di `tests/integration/`.

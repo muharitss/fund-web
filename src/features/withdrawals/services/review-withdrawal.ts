@@ -1,9 +1,10 @@
 import "server-only";
-import { AuditActorType, Role, WithdrawalStatus } from "@prisma/client";
+import { AuditActorType, WithdrawalStatus } from "@prisma/client";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { createNotification } from "@/features/notifications/services/notifications";
 import type { CurrentUser } from "@/lib/auth/guards";
+import { hasAdminPermission } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/prisma";
 import { rejectWithdrawalSchema } from "@/lib/validations/withdrawal";
 import { canTransitionWithdrawalStatus } from "../withdrawal-status";
@@ -147,8 +148,8 @@ export async function approveWithdrawal(
   options: { ip?: string | null } = {},
   deps: { repo?: ReviewWithdrawalRepository; now?: () => Date } = {},
 ): Promise<ReviewWithdrawalResult> {
-  if (!actor || actor.role !== Role.ADMIN) {
-    return { ok: false, statusCode: 403, message: "Hanya admin yang dapat menyetujui pencairan." };
+  if (!hasAdminPermission(actor, "FINANCE_MANAGE")) {
+    return { ok: false, statusCode: 403, message: "Hanya admin keuangan yang dapat menyetujui pencairan." };
   }
 
   const repo = deps.repo ?? prismaRepo;
@@ -194,8 +195,8 @@ export async function rejectWithdrawal(
   options: { ip?: string | null } = {},
   deps: { repo?: ReviewWithdrawalRepository; now?: () => Date } = {},
 ): Promise<ReviewWithdrawalResult> {
-  if (!actor || actor.role !== Role.ADMIN) {
-    return { ok: false, statusCode: 403, message: "Hanya admin yang dapat menolak pencairan." };
+  if (!hasAdminPermission(actor, "FINANCE_MANAGE")) {
+    return { ok: false, statusCode: 403, message: "Hanya admin keuangan yang dapat menolak pencairan." };
   }
 
   const parsed = rejectWithdrawalSchema.safeParse({

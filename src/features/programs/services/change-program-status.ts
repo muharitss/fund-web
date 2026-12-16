@@ -1,5 +1,5 @@
 import "server-only";
-import { AuditActorType, ProgramStatus, Role } from "@prisma/client";
+import { AuditActorType, ProgramStatus } from "@prisma/client";
 import { z } from "zod";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
@@ -10,6 +10,7 @@ import {
 } from "@/features/programs/program-status";
 import { ProgramStatusConflictError } from "@/features/programs/services/program-helpers";
 import type { CurrentUser } from "@/lib/auth/guards";
+import { hasAdminPermission } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/prisma";
 
 const changeStatusInputSchema = z.object({
@@ -128,11 +129,11 @@ export async function changeProgramStatus(
   options: { ip?: string | null } = {},
   deps: { repo?: ChangeProgramStatusRepository; now?: () => Date } = {},
 ): Promise<ChangeStatusResult> {
-  if (!actor || actor.role !== Role.ADMIN) {
+  if (!hasAdminPermission(actor, "VERIFIER_MANAGE")) {
     return {
       ok: false,
       statusCode: 403,
-      message: "Hanya admin yang dapat mengubah status program.",
+      message: "Hanya verifikator admin yang dapat mengubah status program.",
     };
   }
 
@@ -223,7 +224,7 @@ export async function toggleProgramFeatured(
   isFeatured: boolean,
   options: { ip?: string | null } = {},
 ): Promise<{ ok: true } | { ok: false; statusCode: 403 | 404; message: string }> {
-  if (!actor || actor.role !== Role.ADMIN) {
+  if (!hasAdminPermission(actor, "VERIFIER_MANAGE")) {
     return { ok: false, statusCode: 403, message: "Akses ditolak." };
   }
 
@@ -262,7 +263,7 @@ export async function setProgramUpdateHidden(
   reason?: string,
   options: { ip?: string | null } = {},
 ): Promise<{ ok: true; programId: string } | { ok: false; statusCode: 403 | 404; message: string }> {
-  if (!actor || actor.role !== Role.ADMIN) {
+  if (!hasAdminPermission(actor, "VERIFIER_MANAGE")) {
     return { ok: false, statusCode: 403, message: "Akses ditolak." };
   }
 

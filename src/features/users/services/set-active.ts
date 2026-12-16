@@ -1,9 +1,10 @@
 import "server-only";
-import { AuditActorType, Role } from "@prisma/client";
+import { AdminSubRole, AuditActorType, Role } from "@prisma/client";
 import { z } from "zod";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import type { CurrentUser } from "@/lib/auth/guards";
+import { hasAdminPermission } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/prisma";
 
 const setActiveSchema = z.object({
@@ -17,12 +18,18 @@ const setActiveSchema = z.object({
 });
 
 export interface SetActiveRepository {
-  findTarget(userId: string): Promise<{ id: string; role: Role; isActive: boolean } | null>;
+  findTarget(userId: string): Promise<{
+    id: string;
+    role: Role;
+    adminSubRole?: AdminSubRole | null;
+    isActive: boolean;
+  } | null>;
   applyStatusInTx(input: {
     targetId: string;
     prevActive: boolean;
     nextActive: boolean;
     targetRole: Role;
+    targetSubRole?: AdminSubRole | null;
     reason: string;
     actorId: string;
     ip?: string | null;
@@ -33,11 +40,29 @@ const prismaRepo: SetActiveRepository = {
   findTarget: (userId) =>
     prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, role: true, isActive: true },
+      select: { id: true, role: true, adminSubRole: true, isActive: true },
     }),
   applyStatusInTx: (input) =>
     prisma.$transaction(async (tx) => {
       if (!input.nextActive && input.targetRole === Role.ADMIN) {
+        const isSuperAdmin =
+          (input.targetSubRole ?? AdminSubRole.SUPER_ADMIN) === AdminSubRole.SUPER_ADMIN;
+        if (isSuperAdmin) {
+          const activeSuperAdmins = await tx.user.count({
+            where: {
+              role: Role.ADMIN,
+              isActive: true,
+              OR: [{ adminSubRole: AdminSubRole.SUPER_ADMIN }, { adminSubRole: null }],
+            },
+          });
+          if (activeSuperAdmins <= 1) {
+            return {
+              ok: false as const,
+              statusCode: 409 as const,
+              message: "Tidak dapat menonaktifkan Super Admin aktif terakhir.",
+            };
+          }
+        }
         const activeAdmins = await tx.user.count({
           where: { role: Role.ADMIN, isActive: true },
         });
@@ -84,11 +109,11 @@ export async function setUserActiveStatus(
   options: { ip?: string | null } = {},
   deps: { repo?: SetActiveRepository } = {},
 ): Promise<SetActiveResult> {
-  if (!actor || actor.role !== Role.ADMIN) {
+  if (!hasAdminPermission(actor, "USERS_MANAGE")) {
     return {
       ok: false,
       statusCode: 403,
-      message: "Hanya admin yang dapat mengubah status aktif pengguna.",
+      message: "Hanya Super Admin yang dapat mengubah status aktif pengguna.",
     };
   }
 
@@ -125,8 +150,9 @@ export async function setUserActiveStatus(
     prevActive: target.isActive,
     nextActive: isActive,
     targetRole: target.role,
+    targetSubRole: target.adminSubRole ?? null,
     reason,
-    actorId: actor.id,
+    actorId: actor!.id,
     ip: options.ip,
   });
 }

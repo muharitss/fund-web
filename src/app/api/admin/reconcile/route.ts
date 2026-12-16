@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
-import { AuditActorType, Role } from "@prisma/client";
+import { AuditActorType } from "@prisma/client";
 import { isAllowedRequestOrigin } from "@/lib/security/origin";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { reconcileTransaction } from "@/features/payments/services/reconcile";
-import { ForbiddenError, requireRole, UnauthorizedError } from "@/lib/auth/guards";
+import {
+  ForbiddenError,
+  requireAdminPermission,
+  UnauthorizedError,
+} from "@/lib/auth/guards";
 import { prisma } from "@/lib/db/prisma";
 import {
   checkReconcileRateLimit,
@@ -23,7 +27,7 @@ export async function POST(request: Request) {
 
   let adminId: string;
   try {
-    const admin = await requireRole(Role.ADMIN);
+    const admin = await requireAdminPermission("FINANCE_MANAGE");
     adminId = admin.id;
   } catch (error) {
     if (error instanceof UnauthorizedError) {

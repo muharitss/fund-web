@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Role } from "@prisma/client";
 import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/admin/page-header";
 import {
@@ -16,7 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { listCampaignTags } from "@/features/programs/services/curate-program";
 import { getAdminProgramDetail } from "@/features/programs/services/admin-program-queries";
-import { requirePageRole } from "@/lib/auth/guards";
+import { requireAdminPagePermission } from "@/lib/auth/guards";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
 import { sanitizeHtml } from "@/lib/utils/sanitize";
 
@@ -31,7 +30,7 @@ export default async function AdminProgramDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requirePageRole("/admin/program", Role.ADMIN);
+  await requireAdminPagePermission("/admin/program", "VERIFIER_MANAGE");
   const { id } = await params;
   const [program, allTags] = await Promise.all([
     getAdminProgramDetail(id),

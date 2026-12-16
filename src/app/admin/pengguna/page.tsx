@@ -6,7 +6,7 @@ import { FilterBar } from "@/components/admin/filter-bar";
 import { PageHeader } from "@/components/admin/page-header";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { listAdminUsers } from "@/features/users/services/list-users";
-import { requirePageRole } from "@/lib/auth/guards";
+import { requireAdminPagePermission } from "@/lib/auth/guards";
 import { formatDate } from "@/lib/utils/format";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +22,7 @@ export default async function AdminUsersPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requirePageRole("/admin/pengguna", Role.ADMIN);
+  await requireAdminPagePermission("/admin/pengguna", "USERS_MANAGE");
   const raw = await searchParams;
   const q = typeof raw.q === "string" ? raw.q : undefined;
   const roleRaw = typeof raw.role === "string" ? raw.role : undefined;
@@ -55,7 +55,16 @@ export default async function AdminUsersPage({
     {
       key: "role",
       header: "Role",
-      render: (row) => <span className="text-xs font-semibold">{row.role}</span>,
+      render: (row) => (
+        <div className="space-y-0.5">
+          <span className="text-xs font-semibold">{row.role}</span>
+          {row.role === Role.ADMIN && (
+            <p className="text-[11px] text-ink-500">
+              {row.adminSubRole ?? "SUPER_ADMIN"}
+            </p>
+          )}
+        </div>
+      ),
     },
     {
       key: "active",

@@ -14,6 +14,13 @@ enum Role {
   ADMIN
 }
 
+enum AdminSubRole {
+  SUPER_ADMIN
+  FINANCE
+  VERIFIER
+  MODERATOR
+}
+
 model User {
   id            String       @id @default(cuid())
   name          String?
@@ -22,8 +29,9 @@ model User {
   passwordHash  String?      @map("password_hash")
   image         String?
   imagePublicId String?      @map("image_public_id")
-  role          Role         @default(USER)
-  isActive      Boolean      @default(true) @map("is_active")
+  role          Role          @default(USER)
+  adminSubRole  AdminSubRole? @map("admin_sub_role")
+  isActive      Boolean       @default(true) @map("is_active")
   tokenVersion  Int          @default(0) @map("token_version")
   createdAt     DateTime     @default(now()) @map("created_at")
   updatedAt     DateTime     @updatedAt @map("updated_at")
@@ -57,6 +65,7 @@ model User {
 
   @@index([email])
   @@index([role])
+  @@index([role, adminSubRole])
   @@map("users")
 }
 
@@ -1041,6 +1050,22 @@ model AIFAQ {
 
   @@index([status, category, sortOrder])
   @@map("ai_faqs")
+}
+
+model AIChatFeedbackLog {
+  id                    String               @id @default(cuid())
+  messageId             String               @unique @map("message_id")
+  topicCategory         AIKnowledgeCategory? @map("topic_category")
+  kbHitCount            Int                  @default(0) @map("kb_hit_count")
+  wasOutOfScope         Boolean              @default(false) @map("was_out_of_scope")
+  isHelpful             Boolean?             @map("is_helpful")
+  sanitizedQuerySnippet String?              @map("sanitized_query_snippet") @db.VarChar(160)
+  createdAt             DateTime             @default(now()) @map("created_at")
+
+  @@index([kbHitCount, createdAt])
+  @@index([isHelpful, createdAt])
+  @@index([topicCategory, createdAt])
+  @@map("ai_chat_feedback_logs")
 }
 
 model PasswordResetToken {
