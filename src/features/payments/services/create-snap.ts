@@ -1,6 +1,6 @@
 import "server-only";
 import { DonationStatus, PaymentProvider } from "@prisma/client";
-import { ZAKAT_TYPE_LABELS } from "@/config/zakat";
+import { FIDYAH_KAFARAT_LABELS, ZAKAT_TYPE_LABELS } from "@/config/zakat";
 import { prisma } from "@/lib/db/prisma";
 import {
   getPaymentGateway,
@@ -27,7 +27,7 @@ export interface DonationForSnap {
 }
 
 export interface SnapOrderTarget {
-  entityType: "DONATION" | "ZAKAT";
+  entityType: "DONATION" | "ZAKAT" | "FIDYAH_KAFARAT";
   id: string;
   orderId: string;
   amount: { toString(): string };
@@ -51,11 +51,13 @@ export interface CreateSnapRepository {
   findOrder?(query: {
     donationId?: string;
     zakatTransactionId?: string;
+    fidyahTransactionId?: string;
     orderId?: string;
   }): Promise<SnapOrderTarget | null>;
   savePaymentSnap(input: {
     donationId?: string;
     zakatTransactionId?: string;
+    fidyahTransactionId?: string;
     orderId: string;
     grossAmount: string;
     snapToken: string;
@@ -65,7 +67,48 @@ export interface CreateSnapRepository {
 }
 
 const prismaRepo: CreateSnapRepository = {
-  async findOrder({ donationId, zakatTransactionId, orderId }) {
+  async findOrder({
+    donationId,
+    zakatTransactionId,
+    fidyahTransactionId,
+    orderId,
+  }) {
+    if (fidyahTransactionId || orderId?.startsWith("FDY-")) {
+      const fidyah = await prisma.fidyahKafaratTransaction.findFirst({
+        where: fidyahTransactionId
+          ? { id: fidyahTransactionId }
+          : { orderId },
+        select: {
+          id: true,
+          orderId: true,
+          amount: true,
+          status: true,
+          type: true,
+          payerName: true,
+          payerEmail: true,
+          payerPhone: true,
+          payment: {
+            select: { id: true, snapToken: true, expiresAt: true },
+          },
+        },
+      });
+      if (fidyah) {
+        return {
+          entityType: "FIDYAH_KAFARAT",
+          id: fidyah.id,
+          orderId: fidyah.orderId,
+          amount: fidyah.amount,
+          status: fidyah.status,
+          customerName: fidyah.payerName,
+          customerEmail: fidyah.payerEmail,
+          customerPhone: fidyah.payerPhone,
+          itemName: FIDYAH_KAFARAT_LABELS[fidyah.type],
+          payment: fidyah.payment,
+        };
+      }
+      if (fidyahTransactionId) return null;
+    }
+
     if (zakatTransactionId || orderId?.startsWith("ZKT-")) {
       const zakat = await prisma.zakatTransaction.findFirst({
         where: zakatTransactionId
@@ -177,6 +220,7 @@ const prismaRepo: CreateSnapRepository = {
           provider: PaymentProvider.MIDTRANS,
           donationId: input.donationId ?? null,
           zakatTransactionId: input.zakatTransactionId ?? null,
+          fidyahTransactionId: input.fidyahTransactionId ?? null,
           grossAmount: input.grossAmount,
           currency: "IDR",
           snapToken: input.snapToken,
@@ -208,6 +252,7 @@ async function resolveTarget(
   query: {
     donationId?: string;
     zakatTransactionId?: string;
+    fidyahTransactionId?: string;
     orderId?: string;
   },
 ): Promise<SnapOrderTarget | null> {
@@ -318,7 +363,9 @@ export async function createSnapForOrder(
     await repo.savePaymentSnap({
       ...(target.entityType === "DONATION"
         ? { donationId: target.id }
-        : { zakatTransactionId: target.id }),
+        : target.entityType === "FIDYAH_KAFARAT"
+          ? { fidyahTransactionId: target.id }
+          : { zakatTransactionId: target.id }),
       orderId: target.orderId,
       grossAmount: target.amount.toString(),
       snapToken: snap.token,

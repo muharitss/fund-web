@@ -33,6 +33,7 @@ export interface DonationFormProps {
     categoryType?: ProgramCategoryType;
     packages?: DonationPackageOption[];
   };
+  initialAmount?: number;
   initialUser?: {
     name?: string | null;
     email?: string | null;
@@ -59,6 +60,7 @@ function generateClientUuid(): string {
 
 export function DonationForm({
   program,
+  initialAmount,
   initialUser,
   midtransClientKey,
   midtransIsProduction,
@@ -69,7 +71,13 @@ export function DonationForm({
     null,
   );
   const [packageQuantity, setPackageQuantity] = useState(1);
-  const [amountText, setAmountText] = useState("50000");
+  const [amountText, setAmountText] = useState(
+    initialAmount &&
+      initialAmount >= DONATION_MIN_AMOUNT &&
+      initialAmount <= DONATION_MAX_AMOUNT
+      ? String(initialAmount)
+      : "50000",
+  );
   const [donorName, setDonorName] = useState(initialUser?.name ?? "");
   const [donorEmail, setDonorEmail] = useState(initialUser?.email ?? "");
   const [donorPhone, setDonorPhone] = useState(initialUser?.phone ?? "");

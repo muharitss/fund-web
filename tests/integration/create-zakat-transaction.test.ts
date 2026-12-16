@@ -1,3 +1,4 @@
+import type { ZakatType } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
 import type { ActiveZakatConfig } from "@/features/zakat/services/get-active-config";
 import {
@@ -13,13 +14,21 @@ const ACTIVE_CONFIG: ActiveZakatConfig = {
   isActive: true,
   effectiveFrom: "2026-12-01T00:00:00.000Z",
   goldPricePerGram: "1500000.00",
+  silverPricePerGram: "15000.00",
   nisabGoldGrams: "85.0000",
+  nisabSilverGrams: "595.0000",
   nisabIncomeMonthly: "7140000.00",
   nisabMaal: "85680000.00",
+  nisabAgricultureKg: "653.000",
+  agricultureCommodityPricePerKg: "7000.00",
   rateIncome: "0.02500",
   rateMaal: "0.02500",
+  rateAgricultureRain: "0.10000",
+  rateAgricultureIrrigated: "0.05000",
   fitrahAmountPerPerson: "45000.00",
   fitrahRiceKgPerPerson: "2.500",
+  fidyahAmountPerDay: "45000.00",
+  kafaratMealUnitAmount: "30000.00",
   hijriYear: 1447,
   sourceNote: "SK Uji Zakat",
   createdById: "admin_1",
@@ -32,7 +41,7 @@ function createInMemoryRepo(config: ActiveZakatConfig | null = ACTIVE_CONFIG) {
     orderId: string;
     idempotencyKey?: string;
     userId: string | null;
-    zakatType: "INCOME" | "MAAL" | "FITRAH";
+    zakatType: ZakatType;
     amount: string;
     calculationSnapshot: unknown;
   }> = [];

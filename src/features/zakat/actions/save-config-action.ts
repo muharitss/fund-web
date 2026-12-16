@@ -22,13 +22,23 @@ export async function saveZakatConfigAction(
   const rawPayload = {
     effectiveFrom: formData.get("effectiveFrom") ?? undefined,
     goldPricePerGram: formData.get("goldPricePerGram"),
+    silverPricePerGram: formData.get("silverPricePerGram") || undefined,
     nisabGoldGrams: formData.get("nisabGoldGrams"),
+    nisabSilverGrams: formData.get("nisabSilverGrams") || undefined,
     nisabIncomeMonthly: formData.get("nisabIncomeMonthly"),
     nisabMaal: formData.get("nisabMaal"),
+    nisabAgricultureKg: formData.get("nisabAgricultureKg") || undefined,
+    agricultureCommodityPricePerKg:
+      formData.get("agricultureCommodityPricePerKg") || undefined,
     rateIncome: formData.get("rateIncome"),
     rateMaal: formData.get("rateMaal"),
+    rateAgricultureRain: formData.get("rateAgricultureRain") || undefined,
+    rateAgricultureIrrigated:
+      formData.get("rateAgricultureIrrigated") || undefined,
     fitrahAmountPerPerson: formData.get("fitrahAmountPerPerson"),
     fitrahRiceKgPerPerson: formData.get("fitrahRiceKgPerPerson"),
+    fidyahAmountPerDay: formData.get("fidyahAmountPerDay") || undefined,
+    kafaratMealUnitAmount: formData.get("kafaratMealUnitAmount") || undefined,
     hijriYear: formData.get("hijriYear"),
     sourceNote: formData.get("sourceNote"),
   };

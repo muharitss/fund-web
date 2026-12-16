@@ -1,5 +1,10 @@
 import "server-only";
-import { DonationStatus, Prisma, ZakatType } from "@prisma/client";
+import {
+  DonationStatus,
+  FidyahKafaratType,
+  Prisma,
+  ZakatType,
+} from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 
 export interface DonationFilterParams {
@@ -264,5 +269,56 @@ export async function getAdminZakatDetail(id: string) {
       amount: entry.amount.toString(),
     })),
     auditLogs,
+  };
+}
+
+export async function listAdminFidyahTransactions(params: {
+  q?: string;
+  status?: DonationStatus;
+  type?: FidyahKafaratType;
+  page?: number;
+  pageSize?: number;
+}) {
+  const page = Math.max(1, params.page ?? 1);
+  const pageSize = Math.min(50, Math.max(1, params.pageSize ?? 20));
+  const where: Prisma.FidyahKafaratTransactionWhereInput = {};
+  if (params.status) where.status = params.status;
+  if (params.type) where.type = params.type;
+  if (params.q?.trim()) {
+    const q = params.q.trim();
+    where.OR = [
+      { orderId: { contains: q, mode: "insensitive" } },
+      { payerName: { contains: q, mode: "insensitive" } },
+    ];
+  }
+
+  const [total, items] = await Promise.all([
+    prisma.fidyahKafaratTransaction.count({ where }),
+    prisma.fidyahKafaratTransaction.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+      select: {
+        id: true,
+        orderId: true,
+        payerName: true,
+        isAnonymous: true,
+        userId: true,
+        type: true,
+        amount: true,
+        status: true,
+        paidAt: true,
+        createdAt: true,
+        payment: { select: { paymentType: true } },
+      },
+    }),
+  ]);
+
+  return {
+    items: items.map((item) => ({ ...item, amount: item.amount.toString() })),
+    total,
+    page,
+    totalPages: Math.max(1, Math.ceil(total / pageSize)),
   };
 }

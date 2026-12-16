@@ -48,6 +48,8 @@ model User {
   reportedPrograms     ProgramReport[]         @relation("ProgramReportReporter")
   reviewedProgramReports ProgramReport[]       @relation("ProgramReportReviewer")
   notificationPreference NotificationPreference?
+  fidyahTransactions   FidyahKafaratTransaction[]
+  worshipReminders     WorshipReminder[]
 
   @@index([email])
   @@index([role])
@@ -119,6 +121,7 @@ enum WebhookEventResult {
 enum LedgerEntryType {
   DONATION_IN
   ZAKAT_IN
+  FIDYAH_KAFARAT_IN
   REFUND_OUT
   WITHDRAWAL_OUT
   ADJUSTMENT
@@ -127,6 +130,7 @@ enum LedgerEntryType {
 enum FundType {
   DONATION
   ZAKAT
+  FIDYAH_KAFARAT
 }
 
 enum AuditActorType {
@@ -140,6 +144,38 @@ enum ZakatType {
   INCOME
   MAAL
   FITRAH
+  GOLD_SILVER
+  TRADE
+  INVESTMENT
+  AGRICULTURE
+}
+
+enum FidyahKafaratType {
+  FIDYAH
+  KAFARAT
+}
+
+enum WorshipReminderType {
+  SEDEKAH_ROUTINE
+  ZAKAT_HAUL
+}
+
+enum WorshipReminderFrequency {
+  DAILY
+  WEEKLY_FRIDAY
+  MONTHLY
+  YEARLY
+}
+
+enum ZakatAsnaf {
+  FAKIR
+  MISKIN
+  AMIL
+  MUALLAF
+  RIQAB
+  GHARIMIN
+  FISABILILLAH
+  IBNU_SABIL
 }
 
 enum OrganizerType {
@@ -270,6 +306,7 @@ model Program {
   reports            ProgramReport[]
   packages           ProgramPackage[]
   campaignTags       ProgramCampaignTag[]
+  worshipReminders   WorshipReminder[]
 
   @@index([slug])
   @@index([status])
@@ -413,6 +450,7 @@ model PaymentTransaction {
   provider              PaymentProvider @default(MIDTRANS)
   donationId            String?         @unique @map("donation_id")
   zakatTransactionId    String?         @unique @map("zakat_transaction_id")
+  fidyahTransactionId   String?         @unique @map("fidyah_transaction_id")
   grossAmount           Decimal         @map("gross_amount") @db.Decimal(15, 2)
   currency              String          @default("IDR")
   snapToken             String?         @map("snap_token")
@@ -426,6 +464,7 @@ model PaymentTransaction {
   updatedAt             DateTime          @updatedAt @map("updated_at")
   donation              Donation?         @relation(fields: [donationId], references: [id], onDelete: Restrict)
   zakatTransaction      ZakatTransaction? @relation(fields: [zakatTransactionId], references: [id], onDelete: Restrict)
+  fidyahTransaction     FidyahKafaratTransaction? @relation(fields: [fidyahTransactionId], references: [id], onDelete: Restrict)
 
   @@index([orderId])
   @@index([status])
@@ -504,21 +543,30 @@ model ZakatCalculationConfig {
   id                    String             @id @default(cuid())
   isActive              Boolean            @default(false) @map("is_active")
   effectiveFrom         DateTime           @default(now()) @map("effective_from")
-  goldPricePerGram      Decimal            @map("gold_price_per_gram") @db.Decimal(15, 2)
-  nisabGoldGrams        Decimal            @map("nisab_gold_grams") @db.Decimal(10, 4)
-  nisabIncomeMonthly    Decimal            @map("nisab_income_monthly") @db.Decimal(15, 2)
-  nisabMaal             Decimal            @map("nisab_maal") @db.Decimal(15, 2)
-  rateIncome            Decimal            @map("rate_income") @db.Decimal(6, 5)
-  rateMaal              Decimal            @map("rate_maal") @db.Decimal(6, 5)
-  fitrahAmountPerPerson Decimal            @map("fitrah_amount_per_person") @db.Decimal(15, 2)
-  fitrahRiceKgPerPerson Decimal?           @map("fitrah_rice_kg_per_person") @db.Decimal(6, 3)
-  hijriYear             Int?               @map("hijri_year")
-  sourceNote            String             @map("source_note") @db.Text
-  createdById           String?            @map("created_by_id")
-  createdAt             DateTime           @default(now()) @map("created_at")
-  updatedAt             DateTime           @updatedAt @map("updated_at")
-  createdBy             User?              @relation("ZakatConfigCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  transactions          ZakatTransaction[]
+  goldPricePerGram              Decimal            @map("gold_price_per_gram") @db.Decimal(15, 2)
+  silverPricePerGram            Decimal            @default(15000) @map("silver_price_per_gram") @db.Decimal(15, 2)
+  nisabGoldGrams                Decimal            @map("nisab_gold_grams") @db.Decimal(10, 4)
+  nisabSilverGrams              Decimal            @default(595) @map("nisab_silver_grams") @db.Decimal(10, 4)
+  nisabIncomeMonthly            Decimal            @map("nisab_income_monthly") @db.Decimal(15, 2)
+  nisabMaal                     Decimal            @map("nisab_maal") @db.Decimal(15, 2)
+  nisabAgricultureKg            Decimal            @default(653) @map("nisab_agriculture_kg") @db.Decimal(10, 3)
+  agricultureCommodityPricePerKg Decimal           @default(7000) @map("agriculture_commodity_price_per_kg") @db.Decimal(15, 2)
+  rateIncome                    Decimal            @map("rate_income") @db.Decimal(6, 5)
+  rateMaal                      Decimal            @map("rate_maal") @db.Decimal(6, 5)
+  rateAgricultureRain           Decimal            @default(0.10000) @map("rate_agriculture_rain") @db.Decimal(6, 5)
+  rateAgricultureIrrigated      Decimal            @default(0.05000) @map("rate_agriculture_irrigated") @db.Decimal(6, 5)
+  fitrahAmountPerPerson         Decimal            @map("fitrah_amount_per_person") @db.Decimal(15, 2)
+  fitrahRiceKgPerPerson         Decimal?           @map("fitrah_rice_kg_per_person") @db.Decimal(6, 3)
+  fidyahAmountPerDay            Decimal            @default(45000) @map("fidyah_amount_per_day") @db.Decimal(15, 2)
+  kafaratMealUnitAmount         Decimal            @default(30000) @map("kafarat_meal_unit_amount") @db.Decimal(15, 2)
+  hijriYear                     Int?               @map("hijri_year")
+  sourceNote                    String             @map("source_note") @db.Text
+  createdById                   String?            @map("created_by_id")
+  createdAt                     DateTime           @default(now()) @map("created_at")
+  updatedAt                     DateTime           @updatedAt @map("updated_at")
+  createdBy                     User?              @relation("ZakatConfigCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  transactions                  ZakatTransaction[]
+  fidyahTransactions            FidyahKafaratTransaction[]
 
   @@index([isActive])
   @@index([effectiveFrom])
@@ -555,6 +603,57 @@ model ZakatTransaction {
   @@index([createdAt])
   @@index([userId, status, createdAt])
   @@map("zakat_transactions")
+}
+
+model FidyahKafaratTransaction {
+  id                  String                 @id @default(cuid())
+  orderId             String                 @unique @map("order_id")
+  idempotencyKey      String?                @unique @map("idempotency_key")
+  userId              String?                @map("user_id")
+  payerName           String                 @map("payer_name")
+  payerEmail          String?                @map("payer_email")
+  payerPhone          String?                @map("payer_phone")
+  type                FidyahKafaratType
+  amount              Decimal                @db.Decimal(15, 2)
+  calculationSnapshot Json                   @map("calculation_snapshot")
+  configId            String                 @map("config_id")
+  status              DonationStatus         @default(PENDING)
+  paidAt              DateTime?              @map("paid_at")
+  isAnonymous         Boolean                @default(false) @map("is_anonymous")
+  isDemo              Boolean                @default(false) @map("is_demo")
+  createdAt           DateTime               @default(now()) @map("created_at")
+  updatedAt           DateTime               @updatedAt @map("updated_at")
+  user                User?                  @relation(fields: [userId], references: [id], onDelete: SetNull)
+  config              ZakatCalculationConfig @relation(fields: [configId], references: [id], onDelete: Restrict)
+  payment             PaymentTransaction?
+
+  @@index([userId])
+  @@index([status])
+  @@index([orderId])
+  @@index([type])
+  @@index([createdAt])
+  @@map("fidyah_kafarat_transactions")
+}
+
+model WorshipReminder {
+  id              String                   @id @default(cuid())
+  userId          String                   @map("user_id")
+  type            WorshipReminderType
+  title           String?
+  programId       String?                  @map("program_id")
+  suggestedAmount Decimal?                 @map("suggested_amount") @db.Decimal(15, 2)
+  frequency       WorshipReminderFrequency
+  nextRunAt       DateTime                 @map("next_run_at")
+  isActive        Boolean                  @default(true) @map("is_active")
+  lastNotifiedAt  DateTime?                @map("last_notified_at")
+  createdAt       DateTime                 @default(now()) @map("created_at")
+  updatedAt       DateTime                 @updatedAt @map("updated_at")
+  user            User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  program         Program?                 @relation(fields: [programId], references: [id], onDelete: SetNull)
+
+  @@index([userId, isActive])
+  @@index([isActive, nextRunAt])
+  @@map("worship_reminders")
 }
 
 model OrganizerProfile {
@@ -762,6 +861,8 @@ model Distribution {
   recipientDescription String                   @map("recipient_description") @db.Text
   description          String                   @db.Text
   fundType             FundType                 @default(DONATION) @map("fund_type")
+  zakatAsnaf           ZakatAsnaf?              @map("zakat_asnaf")
+  beneficiaryCount     Int?                     @map("beneficiary_count")
   createdById          String                   @map("created_by_id")
   isDemo               Boolean                  @default(false) @map("is_demo")
   createdAt            DateTime                 @default(now()) @map("created_at")
@@ -773,6 +874,7 @@ model Distribution {
 
   @@index([programId, distributedAt])
   @@index([withdrawalId])
+  @@index([fundType, zakatAsnaf])
   @@map("distributions")
 }
 

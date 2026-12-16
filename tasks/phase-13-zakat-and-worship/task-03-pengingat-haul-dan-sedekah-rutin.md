@@ -4,7 +4,7 @@
 - Phase: 13
 - Dependensi: phase-5/task-01, phase-12/task-05
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Membantu user menjaga konsistensi ibadah finansial melalui fitur **Pengingat Terjadwal** untuk **Sedekah Rutin** (Subuh/Harian/Jumat Berkah/Bulanan) dan **Haul Zakat Maal Tahunan**, menggunakan notifikasi + deep-link checkout tanpa melanggar aturan larangan auto-debit.
@@ -33,21 +33,21 @@ Membantu user menjaga konsistensi ibadah finansial melalui fitur **Pengingat Ter
 - `tests/integration/worship-reminders.test.ts`
 
 ## Acceptance Criteria
-- [ ] User hanya dapat mengelola pengingat miliknya sendiri.
-- [ ] Tidak ada penarikan dana otomatis (hanya pengingat + deep-link pre-fill nominal).
-- [ ] Cron job idempoten dan memajukan `nextRunAt` sesuai frekuensi.
-- [ ] Lint, typecheck, test terkait lulus.
+- [x] User hanya dapat mengelola pengingat miliknya sendiri.
+- [x] Tidak ada penarikan dana otomatis (hanya pengingat + deep-link pre-fill nominal).
+- [x] Cron job idempoten dan memajukan `nextRunAt` sesuai frekuensi.
+- [x] Lint, typecheck, test terkait lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Saat pre-fill nominal via query param `?amount=...` di form donasi, tetap lakukan validasi batas `DONATION_MIN_AMOUNT` s.d. `DONATION_MAX_AMOUNT` dan jangan pernah melewatkan validasi server saat submit.

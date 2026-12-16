@@ -77,6 +77,30 @@ export default async function AdminZakatConfigPage() {
                 {formatRupiah(activeConfig.fitrahAmountPerPerson)}
               </p>
             </div>
+            <div>
+              <p className="text-ink-500">Harga Perak/gr</p>
+              <p className="font-semibold text-ink-900">
+                {formatRupiah(activeConfig.silverPricePerGram)}
+              </p>
+            </div>
+            <div>
+              <p className="text-ink-500">Nisab Pertanian</p>
+              <p className="font-semibold text-ink-900">
+                {formatDecimalId(activeConfig.nisabAgricultureKg)} kg
+              </p>
+            </div>
+            <div>
+              <p className="text-ink-500">Fidyah / Hari</p>
+              <p className="font-semibold text-ink-900">
+                {formatRupiah(activeConfig.fidyahAmountPerDay)}
+              </p>
+            </div>
+            <div>
+              <p className="text-ink-500">Kafarat / Porsi</p>
+              <p className="font-semibold text-ink-900">
+                {formatRupiah(activeConfig.kafaratMealUnitAmount)}
+              </p>
+            </div>
           </div>
           <p className="text-xs text-ink-700">
             <span className="font-semibold">Rujukan:</span>{" "}

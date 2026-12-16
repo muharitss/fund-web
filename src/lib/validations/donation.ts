@@ -145,14 +145,21 @@ export const createSnapRequestSchema = z
   .object({
     donationId: z.string().trim().min(1).max(64).optional(),
     zakatTransactionId: z.string().trim().min(1).max(64).optional(),
+    fidyahTransactionId: z.string().trim().min(1).max(64).optional(),
     orderId: z.string().trim().min(1).max(64).optional(),
   })
   .strict()
   .refine(
     (data) =>
-      Boolean(data.donationId || data.zakatTransactionId || data.orderId),
+      Boolean(
+        data.donationId ||
+          data.zakatTransactionId ||
+          data.fidyahTransactionId ||
+          data.orderId,
+      ),
     {
-      message: "donationId, zakatTransactionId, atau orderId wajib diisi",
+      message:
+        "donationId, zakatTransactionId, fidyahTransactionId, atau orderId wajib diisi",
     },
   );
 

@@ -221,7 +221,7 @@ describe("verify-finance invariants integration", () => {
     const report = await verifyFinancialInvariants(asClient(state));
 
     expect(report.passed).toBe(true);
-    expect(report.checks).toHaveLength(10);
+    expect(report.checks).toHaveLength(11);
     expect(report.checks.every((c) => c.passed)).toBe(true);
   });
 

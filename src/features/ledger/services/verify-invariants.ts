@@ -26,6 +26,10 @@ export interface FinanceVerifyClient {
   program: Pick<PrismaClient["program"], "findMany">;
   donation: Pick<PrismaClient["donation"], "findMany">;
   zakatTransaction: Pick<PrismaClient["zakatTransaction"], "findMany">;
+  fidyahKafaratTransaction?: Pick<
+    PrismaClient["fidyahKafaratTransaction"],
+    "findMany"
+  >;
   financialLedger: Pick<PrismaClient["financialLedger"], "findMany">;
   withdrawal: Pick<PrismaClient["withdrawal"], "findMany">;
   distribution: Pick<PrismaClient["distribution"], "findMany">;
@@ -46,6 +50,7 @@ export async function verifyFinancialInvariants(
     programs,
     donations,
     zakatTxs,
+    fidyahTxs,
     ledgers,
     withdrawals,
     distributions,
@@ -86,6 +91,18 @@ export async function verifyFinancialInvariants(
         isDemo: true,
       },
     }),
+    client.fidyahKafaratTransaction
+      ? client.fidyahKafaratTransaction.findMany({
+          select: {
+            id: true,
+            orderId: true,
+            amount: true,
+            status: true,
+            paidAt: true,
+            isDemo: true,
+          },
+        })
+      : Promise.resolve([]),
     client.financialLedger.findMany({
       select: {
         id: true,
@@ -155,6 +172,7 @@ export async function verifyFinancialInvariants(
   const normalizeRefType = (raw: string): string => {
     const upper = raw.trim().toUpperCase();
     if (upper === "ZAKATTRANSACTION") return "ZAKAT";
+    if (upper === "FIDYAHKAFARATTRANSACTION") return "FIDYAH_KAFARAT";
     return upper;
   };
 
@@ -526,6 +544,73 @@ export async function verifyFinancialInvariants(
     }
   }
 
+  // 11. Konsistensi transaksi & ledger Fidyah/Kafarat (FundType.FIDYAH_KAFARAT)
+  const inv11Violations: string[] = [];
+  for (const f of fidyahTxs) {
+    if (seenOrders.has(f.orderId)) {
+      inv11Violations.push(`Duplikat orderId lintas transaksi: ${f.orderId}`);
+    }
+    seenOrders.add(f.orderId);
+    const refs = ledgersByRef.get(`FIDYAH_KAFARAT:${f.id}`) ?? [];
+    if (f.status === DonationStatus.PAID) {
+      if (!f.paidAt) {
+        inv11Violations.push(`Fidyah/Kafarat PAID ${f.orderId} (${f.id}): paidAt kosong`);
+      }
+      const inflows = refs.filter(
+        (l) =>
+          l.entryType === LedgerEntryType.FIDYAH_KAFARAT_IN &&
+          l.fundType === FundType.FIDYAH_KAFARAT,
+      );
+      if (inflows.length !== 1) {
+        inv11Violations.push(
+          `Fidyah/Kafarat PAID ${f.orderId} (${f.id}): jumlah ledger FIDYAH_KAFARAT_IN=${inflows.length} (harus 1)`,
+        );
+      } else {
+        if (inflows[0]!.programId !== null) {
+          inv11Violations.push(
+            `Fidyah/Kafarat PAID ${f.orderId} (${f.id}): ledger memiliki programId=${inflows[0]!.programId}`,
+          );
+        }
+        if (toMoneyCents(inflows[0]!.amount) !== toMoneyCents(f.amount)) {
+          inv11Violations.push(
+            `Fidyah/Kafarat PAID ${f.orderId} (${f.id}): nominal ledger tidak sama dengan transaksi`,
+          );
+        }
+      }
+    } else if (f.status === DonationStatus.REFUNDED) {
+      const inflows = refs.filter(
+        (l) =>
+          l.entryType === LedgerEntryType.FIDYAH_KAFARAT_IN &&
+          l.fundType === FundType.FIDYAH_KAFARAT,
+      );
+      const refunds = refs.filter(
+        (l) =>
+          l.entryType === LedgerEntryType.REFUND_OUT &&
+          l.fundType === FundType.FIDYAH_KAFARAT,
+      );
+      if (inflows.length !== 1 || refunds.length !== 1) {
+        inv11Violations.push(
+          `Fidyah/Kafarat REFUNDED ${f.orderId} (${f.id}): IN=${inflows.length}, REFUND_OUT=${refunds.length}`,
+        );
+      }
+    } else if (inactiveStatuses.has(f.status) && refs.length > 0) {
+      inv11Violations.push(
+        `Fidyah/Kafarat ${f.status} ${f.orderId} (${f.id}) memiliki ${refs.length} entri ledger`,
+      );
+    }
+  }
+  for (const l of ledgers) {
+    if (
+      (l.fundType === FundType.FIDYAH_KAFARAT ||
+        normalizeRefType(l.referenceType) === "FIDYAH_KAFARAT") &&
+      l.programId !== null
+    ) {
+      inv11Violations.push(
+        `Ledger ${l.id} milik Fidyah/Kafarat memiliki programId=${l.programId}`,
+      );
+    }
+  }
+
   const checks: InvariantCheckResult[] = [
     {
       id: 1,
@@ -586,6 +671,12 @@ export async function verifyFinancialInvariants(
       name: "Isolasi penanda dan format orderId data demo",
       passed: inv10Violations.length === 0,
       violations: inv10Violations,
+    },
+    {
+      id: 11,
+      name: "Konsistensi transaksi & ledger Fidyah/Kafarat (FundType.FIDYAH_KAFARAT)",
+      passed: inv11Violations.length === 0,
+      violations: inv11Violations,
     },
   ];
 

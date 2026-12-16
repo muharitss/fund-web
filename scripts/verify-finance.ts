@@ -19,7 +19,7 @@ async function main() {
       return;
     }
 
-    console.log("\nSeluruh 10 invarian keuangan LULUS.");
+    console.log(`\nSeluruh ${report.checks.length} invarian keuangan LULUS.`);
   } finally {
     await prisma.$disconnect();
   }

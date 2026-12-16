@@ -125,10 +125,10 @@ Centang setiap task setelah selesai sesuai Definition of Done.
 - [x] phase-12/task-05 Notifikasi transaksional & broadcast kabar penyaluran
 
 ## Phase 13 — Ekspansi Zakat, Fidyah & Pengingat Ibadah
-- [ ] phase-13/task-01 Ekspansi kalkulator zakat lanjutan
-- [ ] phase-13/task-02 Modul fidyah & kafarat
-- [ ] phase-13/task-03 Pengingat haul zakat & sedekah rutin (tanpa auto-debit)
-- [ ] phase-13/task-04 Penyaluran zakat berbasis 8 asnaf
+- [x] phase-13/task-01 Ekspansi kalkulator zakat lanjutan
+- [x] phase-13/task-02 Modul fidyah & kafarat
+- [x] phase-13/task-03 Pengingat haul zakat & sedekah rutin (tanpa auto-debit)
+- [x] phase-13/task-04 Penyaluran zakat berbasis 8 asnaf
 
 ## Phase 14 — Pemberdayaan Organizer & Peer-to-Peer Fundraiser
 - [ ] phase-14/task-01 Pengajuan laporan pertanggungjawaban (LPJ) organizer

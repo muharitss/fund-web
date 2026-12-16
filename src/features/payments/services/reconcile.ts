@@ -48,6 +48,9 @@ const prismaReconcileRepo: ReconcileRepository = {
         zakatTransaction: {
           select: { orderId: true, status: true, paidAt: true, amount: true, createdAt: true },
         },
+        fidyahTransaction: {
+          select: { orderId: true, status: true, paidAt: true, amount: true, createdAt: true },
+        },
       },
     });
     if (payment?.donation) {
@@ -72,6 +75,17 @@ const prismaReconcileRepo: ReconcileRepository = {
         expiresAt: payment.expiresAt,
       };
     }
+    if (payment?.fidyahTransaction) {
+      return {
+        orderId: payment.fidyahTransaction.orderId,
+        status: payment.fidyahTransaction.status,
+        paidAt: payment.fidyahTransaction.paidAt,
+        paymentType: payment.paymentType,
+        amount: payment.fidyahTransaction.amount.toString(),
+        createdAt: payment.fidyahTransaction.createdAt,
+        expiresAt: payment.expiresAt,
+      };
+    }
 
     const donation = await prisma.donation.findUnique({
       where: { orderId },
@@ -93,14 +107,30 @@ const prismaReconcileRepo: ReconcileRepository = {
       where: { orderId },
       select: { orderId: true, status: true, paidAt: true, amount: true, createdAt: true },
     });
-    if (!zakat) return null;
+    if (zakat) {
+      return {
+        orderId: zakat.orderId,
+        status: zakat.status,
+        paidAt: zakat.paidAt,
+        paymentType: null,
+        amount: zakat.amount.toString(),
+        createdAt: zakat.createdAt,
+        expiresAt: null,
+      };
+    }
+
+    const fidyah = await prisma.fidyahKafaratTransaction.findUnique({
+      where: { orderId },
+      select: { orderId: true, status: true, paidAt: true, amount: true, createdAt: true },
+    });
+    if (!fidyah) return null;
     return {
-      orderId: zakat.orderId,
-      status: zakat.status,
-      paidAt: zakat.paidAt,
+      orderId: fidyah.orderId,
+      status: fidyah.status,
+      paidAt: fidyah.paidAt,
       paymentType: null,
-      amount: zakat.amount.toString(),
-      createdAt: zakat.createdAt,
+      amount: fidyah.amount.toString(),
+      createdAt: fidyah.createdAt,
       expiresAt: null,
     };
   },

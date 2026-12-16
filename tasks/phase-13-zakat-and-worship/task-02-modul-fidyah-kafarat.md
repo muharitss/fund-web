@@ -4,7 +4,7 @@
 - Phase: 13
 - Dependensi: phase-4/task-02, phase-4/task-04
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Menyediakan layanan hitung dan bayar **Fidyah** dan **Kafarat** yang terstruktur (terpisah dari Donasi Umum maupun Zakat Mal/Fitrah agar penyalurannya kepada fakir miskin tetap patuh syariah).
@@ -37,21 +37,21 @@ Menyediakan layanan hitung dan bayar **Fidyah** dan **Kafarat** yang terstruktur
 - `tests/integration/fidyah-transaction.test.ts`
 
 ## Acceptance Criteria
-- [ ] Nominal Fidyah/Kafarat dihitung di server dari konfigurasi admin yang aktif.
-- [ ] Dana Fidyah/Kafarat tercatat terpisah di `FinancialLedger` dan diverifikasi di `verify-invariants.ts`.
-- [ ] Guest dan user login dapat menunaikan Fidyah/Kafarat dengan aman.
-- [ ] Lint, typecheck, test terkait lulus.
+- [x] Nominal Fidyah/Kafarat dihitung di server dari konfigurasi admin yang aktif.
+- [x] Dana Fidyah/Kafarat tercatat terpisah di `FinancialLedger` dan diverifikasi di `verify-invariants.ts`.
+- [x] Guest dan user login dapat menunaikan Fidyah/Kafarat dengan aman.
+- [x] Lint, typecheck, test terkait lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Pastikan skrip `scripts/verify-finance.ts` diperbarui agar memverifikasi juga konsistensi `FundType` baru bila ditambahkan.

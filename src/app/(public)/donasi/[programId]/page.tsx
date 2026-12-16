@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, CalendarOff } from "lucide-react";
 import { DonationForm } from "@/components/donation/donation-form";
 import { Card } from "@/components/ui/card";
+import { DONATION_MAX_AMOUNT, DONATION_MIN_AMOUNT } from "@/config/donation";
 import { canDonateToProgram } from "@/features/programs/utils/program-metrics";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db/prisma";
@@ -12,6 +13,7 @@ export const dynamic = "force-dynamic";
 
 interface DonateProgramPageProps {
   params: Promise<{ programId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 export async function generateMetadata({
@@ -30,8 +32,17 @@ export async function generateMetadata({
 
 export default async function DonateProgramPage({
   params,
+  searchParams,
 }: DonateProgramPageProps) {
-  const { programId } = await params;
+  const [{ programId }, rawSearch] = await Promise.all([params, searchParams]);
+  const amountRaw =
+    typeof rawSearch.amount === "string" ? Number(rawSearch.amount) : NaN;
+  const initialAmount =
+    Number.isInteger(amountRaw) &&
+    amountRaw >= DONATION_MIN_AMOUNT &&
+    amountRaw <= DONATION_MAX_AMOUNT
+      ? amountRaw
+      : undefined;
 
   const program = await prisma.program.findUnique({
     where: { id: programId },
@@ -122,6 +133,7 @@ export default async function DonateProgramPage({
       </Link>
 
       <DonationForm
+        initialAmount={initialAmount}
         program={{
           id: program.id,
           slug: program.slug,

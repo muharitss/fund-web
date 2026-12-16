@@ -8,6 +8,8 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { FundType } from "@prisma/client";
+import { ZAKAT_ASNAF_INFO, ZAKAT_ASNAF_ORDER } from "@/config/zakat";
 import {
   createDistributionAction,
   createDistributionReportAction,
@@ -32,6 +34,7 @@ export function RecordDistributionForm({
   }>;
 }) {
   const router = useRouter();
+  const [fundType, setFundType] = useState<FundType>(FundType.DONATION);
   const [state, formAction, isPending] = useActionState(
     createDistributionAction,
     INITIAL_STATE,
@@ -84,7 +87,45 @@ export function RecordDistributionForm({
             type="date"
             required
           />
+          <Select
+            label="Pos Sumber Dana"
+            name="fundType"
+            value={fundType}
+            onChange={(e) => setFundType(e.target.value as FundType)}
+            options={[
+              { value: FundType.DONATION, label: "Donasi / Sedekah / Wakaf" },
+              { value: FundType.ZAKAT, label: "Dana Zakat (Wajib 8 Asnaf)" },
+              { value: FundType.FIDYAH_KAFARAT, label: "Fidyah & Kafarat (Fakir Miskin)" },
+            ]}
+          />
+          <Input
+            label="Jumlah Penerima Manfaat (opsional)"
+            name="beneficiaryCount"
+            type="number"
+            min={1}
+            placeholder="Contoh: 45"
+          />
         </div>
+        {fundType === FundType.ZAKAT && (
+          <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50/40 p-3">
+            <Select
+              label="Golongan 8 Asnaf (Wajib untuk Zakat)"
+              name="zakatAsnaf"
+              required
+              options={[
+                { value: "", label: "Pilih golongan asnaf..." },
+                ...ZAKAT_ASNAF_ORDER.map((asnaf) => ({
+                  value: asnaf,
+                  label: `${ZAKAT_ASNAF_INFO[asnaf].label} — ${ZAKAT_ASNAF_INFO[asnaf].description}`,
+                })),
+              ]}
+            />
+            <p className="text-[11px] text-ink-600">
+              Catatan operasional: pastikan porsi hak Amil tetap berada dalam
+              batas wajar kebijakan syariah lembaga (umumnya maksimal 12,5% atau 1/8).
+            </p>
+          </div>
+        )}
         <Input
           label="Penerima Manfaat (Deskripsi Umum)"
           name="recipientDescription"

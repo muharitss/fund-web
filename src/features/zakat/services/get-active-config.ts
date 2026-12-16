@@ -6,13 +6,21 @@ export interface ActiveZakatConfig {
   isActive: boolean;
   effectiveFrom: string;
   goldPricePerGram: string;
+  silverPricePerGram: string;
   nisabGoldGrams: string;
+  nisabSilverGrams: string;
   nisabIncomeMonthly: string;
   nisabMaal: string;
+  nisabAgricultureKg: string;
+  agricultureCommodityPricePerKg: string;
   rateIncome: string;
   rateMaal: string;
+  rateAgricultureRain: string;
+  rateAgricultureIrrigated: string;
   fitrahAmountPerPerson: string;
   fitrahRiceKgPerPerson: string | null;
+  fidyahAmountPerDay: string;
+  kafaratMealUnitAmount: string;
   hijriYear: number | null;
   sourceNote: string;
   createdById: string | null;
@@ -24,13 +32,21 @@ export interface ZakatConfigRow {
   isActive: boolean;
   effectiveFrom: Date;
   goldPricePerGram: { toString(): string };
+  silverPricePerGram?: { toString(): string };
   nisabGoldGrams: { toString(): string };
+  nisabSilverGrams?: { toString(): string };
   nisabIncomeMonthly: { toString(): string };
   nisabMaal: { toString(): string };
+  nisabAgricultureKg?: { toString(): string };
+  agricultureCommodityPricePerKg?: { toString(): string };
   rateIncome: { toString(): string };
   rateMaal: { toString(): string };
+  rateAgricultureRain?: { toString(): string };
+  rateAgricultureIrrigated?: { toString(): string };
   fitrahAmountPerPerson: { toString(): string };
   fitrahRiceKgPerPerson: { toString(): string } | null;
+  fidyahAmountPerDay?: { toString(): string };
+  kafaratMealUnitAmount?: { toString(): string };
   hijriYear: number | null;
   sourceNote: string;
   createdById: string | null;
@@ -47,13 +63,21 @@ const CONFIG_SELECT = {
   isActive: true,
   effectiveFrom: true,
   goldPricePerGram: true,
+  silverPricePerGram: true,
   nisabGoldGrams: true,
+  nisabSilverGrams: true,
   nisabIncomeMonthly: true,
   nisabMaal: true,
+  nisabAgricultureKg: true,
+  agricultureCommodityPricePerKg: true,
   rateIncome: true,
   rateMaal: true,
+  rateAgricultureRain: true,
+  rateAgricultureIrrigated: true,
   fitrahAmountPerPerson: true,
   fitrahRiceKgPerPerson: true,
+  fidyahAmountPerDay: true,
+  kafaratMealUnitAmount: true,
   hijriYear: true,
   sourceNote: true,
   createdById: true,
@@ -81,15 +105,25 @@ export function mapZakatConfigRow(row: ZakatConfigRow): ActiveZakatConfig {
     isActive: row.isActive,
     effectiveFrom: row.effectiveFrom.toISOString(),
     goldPricePerGram: row.goldPricePerGram.toString(),
+    silverPricePerGram: row.silverPricePerGram?.toString() ?? "15000",
     nisabGoldGrams: row.nisabGoldGrams.toString(),
+    nisabSilverGrams: row.nisabSilverGrams?.toString() ?? "595",
     nisabIncomeMonthly: row.nisabIncomeMonthly.toString(),
     nisabMaal: row.nisabMaal.toString(),
+    nisabAgricultureKg: row.nisabAgricultureKg?.toString() ?? "653",
+    agricultureCommodityPricePerKg:
+      row.agricultureCommodityPricePerKg?.toString() ?? "7000",
     rateIncome: row.rateIncome.toString(),
     rateMaal: row.rateMaal.toString(),
+    rateAgricultureRain: row.rateAgricultureRain?.toString() ?? "0.10000",
+    rateAgricultureIrrigated:
+      row.rateAgricultureIrrigated?.toString() ?? "0.05000",
     fitrahAmountPerPerson: row.fitrahAmountPerPerson.toString(),
     fitrahRiceKgPerPerson: row.fitrahRiceKgPerPerson
       ? row.fitrahRiceKgPerPerson.toString()
       : null,
+    fidyahAmountPerDay: row.fidyahAmountPerDay?.toString() ?? "45000",
+    kafaratMealUnitAmount: row.kafaratMealUnitAmount?.toString() ?? "30000",
     hijriYear: row.hijriYear,
     sourceNote: row.sourceNote,
     createdById: row.createdById,

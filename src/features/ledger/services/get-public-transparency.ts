@@ -5,7 +5,9 @@ import {
   FundType,
   LedgerEntryType,
   ProgramCategoryType,
+  ZakatAsnaf,
 } from "@prisma/client";
+import { ZAKAT_ASNAF_INFO, ZAKAT_ASNAF_ORDER } from "@/config/zakat";
 import { getSiteSettings, type SiteSettings } from "@/features/settings/services/get-site-settings";
 import { prisma } from "@/lib/db/prisma";
 import { formatMoneyCents, toMoneyCents } from "@/lib/utils/money";
@@ -38,9 +40,20 @@ export interface PublicTransparencyReportItem {
   };
 }
 
+export interface AsnafBreakdownItem {
+  asnaf: ZakatAsnaf;
+  label: string;
+  description: string;
+  distributedAmount: string;
+  percentage: number;
+  beneficiaryCount: number;
+}
+
 export interface PublicTransparencyDTO {
   donationFund: FundTransparencyBlock;
   zakatFund: FundTransparencyBlock;
+  fidyahKafaratFund: FundTransparencyBlock;
+  zakatAsnafBreakdown: AsnafBreakdownItem[];
   categoryBreakdown: CategoryBreakdownItem[];
   recentReports: PublicTransparencyReportItem[];
   hasDemoTransactions: boolean;
@@ -73,6 +86,13 @@ export interface TransparencyRepository {
     Array<{
       fundType: FundType;
       amountSum: string;
+    }>
+  >;
+  getZakatDistributionsByAsnaf?(): Promise<
+    Array<{
+      zakatAsnaf: ZakatAsnaf | null;
+      amountSum: string;
+      beneficiarySum: number;
     }>
   >;
   getLatestPublishedReports(
@@ -127,6 +147,18 @@ const prismaRepo: TransparencyRepository = {
       amountSum: r._sum.amount?.toString() ?? "0",
     }));
   },
+  async getZakatDistributionsByAsnaf() {
+    const rows = await prisma.distribution.groupBy({
+      by: ["zakatAsnaf"],
+      where: { fundType: FundType.ZAKAT },
+      _sum: { amount: true, beneficiaryCount: true },
+    });
+    return rows.map((r) => ({
+      zakatAsnaf: r.zakatAsnaf,
+      amountSum: r._sum.amount?.toString() ?? "0",
+      beneficiarySum: r._sum.beneficiaryCount ?? 0,
+    }));
+  },
   async getLatestPublishedReports(limit) {
     const rows = await prisma.distributionReport.findMany({
       where: { status: DistributionReportStatus.PUBLISHED },
@@ -161,6 +193,49 @@ const CATEGORY_ORDER: Array<{ type: ProgramCategoryType; label: string }> = [
   { type: ProgramCategoryType.ZAKAT, label: "Zakat" },
 ];
 
+export function buildAsnafBreakdown(
+  rows: Array<{
+    zakatAsnaf: ZakatAsnaf | null;
+    amountSum: string;
+    beneficiarySum: number;
+  }>,
+): AsnafBreakdownItem[] {
+  const byAsnaf = new Map<ZakatAsnaf, { cents: bigint; beneficiaries: number }>();
+  let totalCents = 0n;
+
+  for (const row of rows) {
+    if (!row.zakatAsnaf) continue;
+    const cents = toMoneyCents(row.amountSum);
+    totalCents += cents;
+    const prev = byAsnaf.get(row.zakatAsnaf) ?? { cents: 0n, beneficiaries: 0 };
+    byAsnaf.set(row.zakatAsnaf, {
+      cents: prev.cents + cents,
+      beneficiaries: prev.beneficiaries + row.beneficiarySum,
+    });
+  }
+
+  return ZAKAT_ASNAF_ORDER.map((asnaf) => {
+    const entry = byAsnaf.get(asnaf) ?? { cents: 0n, beneficiaries: 0 };
+    const percentage =
+      totalCents > 0n
+        ? Number(((entry.cents * 1000n) / totalCents)) / 10
+        : 0;
+    return {
+      asnaf,
+      label: ZAKAT_ASNAF_INFO[asnaf].label,
+      description: ZAKAT_ASNAF_INFO[asnaf].description,
+      distributedAmount: formatMoneyCents(entry.cents),
+      percentage,
+      beneficiaryCount: entry.beneficiaries,
+    };
+  });
+}
+
+export async function getZakatAsnafSummary(): Promise<AsnafBreakdownItem[]> {
+  const rows = (await prismaRepo.getZakatDistributionsByAsnaf?.()) ?? [];
+  return buildAsnafBreakdown(rows);
+}
+
 export async function getPublicTransparencySummary(
   deps: {
     repo?: TransparencyRepository;
@@ -168,22 +243,32 @@ export async function getPublicTransparencySummary(
   } = {},
 ): Promise<PublicTransparencyDTO> {
   const repo = deps.repo ?? prismaRepo;
-  const [ledgerRows, paidDonations, paidZakat, distributions, reports, settings] =
-    await Promise.all([
-      repo.getLedgerGrouped(),
-      repo.getPaidDonationsSummary(),
-      repo.getPaidZakatSummary(),
-      repo.getDistributionsByFundType(),
-      repo.getLatestPublishedReports(10),
-      (deps.getSettings ?? getSiteSettings)(),
-    ]);
+  const [
+    ledgerRows,
+    paidDonations,
+    paidZakat,
+    distributions,
+    asnafRows,
+    reports,
+    settings,
+  ] = await Promise.all([
+    repo.getLedgerGrouped(),
+    repo.getPaidDonationsSummary(),
+    repo.getPaidZakatSummary(),
+    repo.getDistributionsByFundType(),
+    repo.getZakatDistributionsByAsnaf ? repo.getZakatDistributionsByAsnaf() : Promise.resolve([]),
+    repo.getLatestPublishedReports(10),
+    (deps.getSettings ?? getSiteSettings)(),
+  ]);
 
   const computeFundBlock = (fundType: FundType): FundTransparencyBlock => {
     const rows = ledgerRows.filter((r) => r.fundType === fundType);
     const inflowType =
       fundType === FundType.ZAKAT
         ? LedgerEntryType.ZAKAT_IN
-        : LedgerEntryType.DONATION_IN;
+        : fundType === FundType.FIDYAH_KAFARAT
+          ? LedgerEntryType.FIDYAH_KAFARAT_IN
+          : LedgerEntryType.DONATION_IN;
 
     let inflowCents = 0n;
     let withdrawalOutCents = 0n;
@@ -243,6 +328,8 @@ export async function getPublicTransparencySummary(
   return {
     donationFund: computeFundBlock(FundType.DONATION),
     zakatFund: computeFundBlock(FundType.ZAKAT),
+    fidyahKafaratFund: computeFundBlock(FundType.FIDYAH_KAFARAT),
+    zakatAsnafBreakdown: buildAsnafBreakdown(asnafRows),
     categoryBreakdown: CATEGORY_ORDER.map(({ type, label }) => {
       const entry = categoryTotals.get(type) ?? { cents: 0n, count: 0 };
       return {

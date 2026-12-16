@@ -38,20 +38,44 @@ export function ZakatConfigForm({ activeConfig }: ZakatConfigFormProps) {
   const [goldPrice, setGoldPrice] = useState(
     activeConfig?.goldPricePerGram ?? "",
   );
+  const [silverPrice, setSilverPrice] = useState(
+    activeConfig?.silverPricePerGram ?? "15000",
+  );
   const [nisabGrams, setNisabGrams] = useState(
     activeConfig?.nisabGoldGrams ?? "",
+  );
+  const [nisabSilverGrams, setNisabSilverGrams] = useState(
+    activeConfig?.nisabSilverGrams ?? "595",
   );
   const [nisabMaal, setNisabMaal] = useState(activeConfig?.nisabMaal ?? "");
   const [nisabMonthly, setNisabMonthly] = useState(
     activeConfig?.nisabIncomeMonthly ?? "",
   );
+  const [nisabAgricultureKg, setNisabAgricultureKg] = useState(
+    activeConfig?.nisabAgricultureKg ?? "653",
+  );
+  const [agriculturePrice, setAgriculturePrice] = useState(
+    activeConfig?.agricultureCommodityPricePerKg ?? "7000",
+  );
   const [rateIncome, setRateIncome] = useState(activeConfig?.rateIncome ?? "");
   const [rateMaal, setRateMaal] = useState(activeConfig?.rateMaal ?? "");
+  const [rateAgricultureRain, setRateAgricultureRain] = useState(
+    activeConfig?.rateAgricultureRain ?? "0.10000",
+  );
+  const [rateAgricultureIrrigated, setRateAgricultureIrrigated] = useState(
+    activeConfig?.rateAgricultureIrrigated ?? "0.05000",
+  );
   const [fitrahAmount, setFitrahAmount] = useState(
     activeConfig?.fitrahAmountPerPerson ?? "",
   );
   const [fitrahRiceKg, setFitrahRiceKg] = useState(
     activeConfig?.fitrahRiceKgPerPerson ?? "",
+  );
+  const [fidyahAmountPerDay, setFidyahAmountPerDay] = useState(
+    activeConfig?.fidyahAmountPerDay ?? "45000",
+  );
+  const [kafaratMealUnitAmount, setKafaratMealUnitAmount] = useState(
+    activeConfig?.kafaratMealUnitAmount ?? "30000",
   );
   const [hijriYear, setHijriYear] = useState(
     activeConfig?.hijriYear ? String(activeConfig.hijriYear) : "",
@@ -226,6 +250,96 @@ export function ZakatConfigForm({ activeConfig }: ZakatConfigFormProps) {
             onChange={(e) => setHijriYear(e.target.value)}
             placeholder="Contoh: 1447"
             error={state.fieldErrors?.hijriYear}
+          />
+          <Input
+            name="silverPricePerGram"
+            type="number"
+            step="0.01"
+            min="1"
+            label="Harga Perak / Gram (Rp)"
+            value={silverPrice}
+            onChange={(e) => setSilverPrice(e.target.value)}
+            error={state.fieldErrors?.silverPricePerGram}
+            required
+          />
+          <Input
+            name="nisabSilverGrams"
+            type="number"
+            step="0.0001"
+            min="0.0001"
+            label="Nisab Perak (gram)"
+            value={nisabSilverGrams}
+            onChange={(e) => setNisabSilverGrams(e.target.value)}
+            error={state.fieldErrors?.nisabSilverGrams}
+            required
+          />
+          <Input
+            name="nisabAgricultureKg"
+            type="number"
+            step="0.001"
+            min="1"
+            label="Nisab Pertanian (kg)"
+            value={nisabAgricultureKg}
+            onChange={(e) => setNisabAgricultureKg(e.target.value)}
+            error={state.fieldErrors?.nisabAgricultureKg}
+            required
+          />
+          <Input
+            name="agricultureCommodityPricePerKg"
+            type="number"
+            step="0.01"
+            min="1"
+            label="Harga Gabah/Beras Pertanian / kg (Rp)"
+            value={agriculturePrice}
+            onChange={(e) => setAgriculturePrice(e.target.value)}
+            error={state.fieldErrors?.agricultureCommodityPricePerKg}
+            required
+          />
+          <Input
+            name="rateAgricultureRain"
+            type="number"
+            step="0.00001"
+            min="0.00001"
+            max="0.99999"
+            label="Tarif Pertanian Tadah Hujan (desimal)"
+            value={rateAgricultureRain}
+            onChange={(e) => setRateAgricultureRain(e.target.value)}
+            error={state.fieldErrors?.rateAgricultureRain}
+            required
+          />
+          <Input
+            name="rateAgricultureIrrigated"
+            type="number"
+            step="0.00001"
+            min="0.00001"
+            max="0.99999"
+            label="Tarif Pertanian Irigasi (desimal)"
+            value={rateAgricultureIrrigated}
+            onChange={(e) => setRateAgricultureIrrigated(e.target.value)}
+            error={state.fieldErrors?.rateAgricultureIrrigated}
+            required
+          />
+          <Input
+            name="fidyahAmountPerDay"
+            type="number"
+            step="0.01"
+            min="1"
+            label="Tarif Fidyah / Hari (Rp)"
+            value={fidyahAmountPerDay}
+            onChange={(e) => setFidyahAmountPerDay(e.target.value)}
+            error={state.fieldErrors?.fidyahAmountPerDay}
+            required
+          />
+          <Input
+            name="kafaratMealUnitAmount"
+            type="number"
+            step="0.01"
+            min="1"
+            label="Santunan Makan Kafarat / Orang (Rp)"
+            value={kafaratMealUnitAmount}
+            onChange={(e) => setKafaratMealUnitAmount(e.target.value)}
+            error={state.fieldErrors?.kafaratMealUnitAmount}
+            required
           />
         </div>
 

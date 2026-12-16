@@ -1,6 +1,6 @@
 import "server-only";
 import { DonationStatus, NotificationCategory, type ZakatType } from "@prisma/client";
-import { ZAKAT_TYPE_LABELS } from "@/config/zakat";
+import { FIDYAH_KAFARAT_LABELS, ZAKAT_TYPE_LABELS } from "@/config/zakat";
 import { prisma } from "@/lib/db/prisma";
 import { getEmailProvider, type EmailProvider } from "@/lib/email";
 import { createLogger } from "@/lib/logger";
@@ -21,7 +21,7 @@ import { DEFAULT_NOTIFICATION_PREFERENCES } from "./preferences";
 const receiptNotifyLogger = createLogger("notifications/transaction-receipt");
 
 export interface PaidOrderNotificationTarget {
-  kind: "DONATION" | "ZAKAT";
+  kind: "DONATION" | "ZAKAT" | "FIDYAH_KAFARAT";
   id: string;
   orderId: string;
   status: DonationStatus;
@@ -107,19 +107,60 @@ const prismaRepo: TransactionReceiptRepository = {
       },
     });
 
-    if (!zakat || zakat.status !== DonationStatus.PAID) return null;
+    if (zakat) {
+      if (zakat.status !== DonationStatus.PAID) return null;
+      return {
+        kind: "ZAKAT",
+        id: zakat.id,
+        orderId: zakat.orderId,
+        status: zakat.status,
+        userId: zakat.userId,
+        recipientEmail: zakat.muzakkiEmail ?? zakat.user?.email ?? null,
+        recipientPhone: zakat.muzakkiPhone ?? null,
+        amount: zakat.amount.toString(),
+        label: ZAKAT_TYPE_LABELS[zakat.zakatType as ZakatType],
+        preference: zakat.user?.notificationPreference ?? {
+          emailReceipt: DEFAULT_NOTIFICATION_PREFERENCES.emailReceipt,
+          whatsappOptIn: DEFAULT_NOTIFICATION_PREFERENCES.whatsappOptIn,
+        },
+      };
+    }
+
+    const fidyah = await prisma.fidyahKafaratTransaction.findUnique({
+      where: { orderId },
+      select: {
+        id: true,
+        orderId: true,
+        status: true,
+        userId: true,
+        payerEmail: true,
+        payerPhone: true,
+        type: true,
+        amount: true,
+        user: {
+          select: {
+            email: true,
+            notificationPreference: {
+              select: { emailReceipt: true, whatsappOptIn: true },
+            },
+          },
+        },
+      },
+    });
+
+    if (!fidyah || fidyah.status !== DonationStatus.PAID) return null;
 
     return {
-      kind: "ZAKAT",
-      id: zakat.id,
-      orderId: zakat.orderId,
-      status: zakat.status,
-      userId: zakat.userId,
-      recipientEmail: zakat.muzakkiEmail ?? zakat.user?.email ?? null,
-      recipientPhone: zakat.muzakkiPhone ?? null,
-      amount: zakat.amount.toString(),
-      label: ZAKAT_TYPE_LABELS[zakat.zakatType as ZakatType],
-      preference: zakat.user?.notificationPreference ?? {
+      kind: "FIDYAH_KAFARAT",
+      id: fidyah.id,
+      orderId: fidyah.orderId,
+      status: fidyah.status,
+      userId: fidyah.userId,
+      recipientEmail: fidyah.payerEmail ?? fidyah.user?.email ?? null,
+      recipientPhone: fidyah.payerPhone ?? null,
+      amount: fidyah.amount.toString(),
+      label: FIDYAH_KAFARAT_LABELS[fidyah.type],
+      preference: fidyah.user?.notificationPreference ?? {
         emailReceipt: DEFAULT_NOTIFICATION_PREFERENCES.emailReceipt,
         whatsappOptIn: DEFAULT_NOTIFICATION_PREFERENCES.whatsappOptIn,
       },
@@ -150,13 +191,15 @@ export async function dispatchTransactionReceipt(
 
   const formattedAmount = formatRupiah(target.amount);
   const statusUrl =
-    target.kind === "ZAKAT"
+    target.kind === "ZAKAT" || target.kind === "FIDYAH_KAFARAT"
       ? `${getNotificationBaseUrl()}/zakat/status/${encodeURIComponent(target.orderId)}`
       : `${getNotificationBaseUrl()}/donasi/status/${encodeURIComponent(target.orderId)}`;
   const actionUrl =
     target.kind === "ZAKAT"
       ? `/akun/riwayat/zakat/${target.id}`
-      : `/akun/riwayat/${target.id}`;
+      : target.kind === "FIDYAH_KAFARAT"
+        ? `/zakat/status/${encodeURIComponent(target.orderId)}`
+        : `/akun/riwayat/${target.id}`;
 
   let inAppSent = false;
   let emailSent = false;

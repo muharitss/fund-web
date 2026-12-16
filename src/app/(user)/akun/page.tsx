@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Bookmark } from "lucide-react";
+import { BellRing, Bookmark } from "lucide-react";
 import { AccountHeader } from "@/components/account/account-header";
 import { CategoryGrid } from "@/components/account/category-grid";
 import { DonationSummaryCard } from "@/components/account/donation-summary-card";
@@ -84,6 +84,16 @@ export default async function AkunLandingPage() {
             <span>Program Tersimpan</span>
           </span>
           <span className="text-xs font-medium text-primary">Lihat →</span>
+        </Link>
+        <Link
+          href="/akun/pengingat"
+          className="flex min-h-11 items-center justify-between rounded-xl border border-border-subtle bg-white px-4 py-3 text-sm font-semibold text-ink-900 hover:bg-slate-50"
+        >
+          <span className="inline-flex items-center gap-2.5">
+            <BellRing className="h-4 w-4 text-primary" aria-hidden="true" />
+            <span>Pengingat Sedekah &amp; Haul Zakat</span>
+          </span>
+          <span className="text-xs font-medium text-primary">Atur →</span>
         </Link>
         <Card className="grid grid-cols-2 gap-2 p-3">
           <Link

@@ -98,7 +98,75 @@ export function TransparencySummary({ data }: { data: PublicTransparencyDTO }) {
             </div>
           </dl>
         </Card>
+
+        {(Number(data.fidyahKafaratFund.collectedAmount) > 0 ||
+          Number(data.fidyahKafaratFund.distributedAmount) > 0) && (
+          <Card className="space-y-3 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Scale className="h-4 w-4 text-primary" aria-hidden="true" />
+                <h2 className="text-sm font-bold text-ink-900">
+                  Dana Fidyah &amp; Kafarat
+                </h2>
+              </div>
+              <Badge variant="neutral">Khusus Fakir Miskin</Badge>
+            </div>
+            <dl className="grid grid-cols-3 gap-2 rounded-lg bg-secondary p-3 text-center">
+              <div>
+                <dt className="text-[11px] text-ink-500">Terhimpun</dt>
+                <dd className="mt-0.5 text-xs font-bold text-ink-900">
+                  {formatRupiah(data.fidyahKafaratFund.collectedAmount)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[11px] text-ink-500">Disalurkan</dt>
+                <dd className="mt-0.5 text-xs font-bold text-ink-900">
+                  {formatRupiah(data.fidyahKafaratFund.distributedAmount)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[11px] text-ink-500">Saldo Tercatat</dt>
+                <dd className="mt-0.5 text-xs font-bold text-primary">
+                  {formatRupiah(data.fidyahKafaratFund.recordedBalance)}
+                </dd>
+              </div>
+            </dl>
+          </Card>
+        )}
       </div>
+
+      {/* Distribusi Zakat per 8 Asnaf */}
+      <Card className="space-y-3 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-bold text-ink-900">
+            Penyaluran Zakat per 8 Asnaf
+          </h2>
+          <Badge variant="success">Syariah</Badge>
+        </div>
+        <div className="space-y-2.5">
+          {data.zakatAsnafBreakdown.map((item) => (
+            <div key={item.asnaf} className="space-y-1 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-ink-900">
+                  {item.label}
+                  {item.beneficiaryCount > 0
+                    ? ` (${item.beneficiaryCount.toLocaleString("id-ID")} penerima)`
+                    : ""}
+                </span>
+                <span className="font-semibold text-ink-700">
+                  {formatRupiah(item.distributedAmount)} ({item.percentage}%)
+                </span>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                <div
+                  className="h-full rounded-full bg-primary transition-all"
+                  style={{ width: `${Math.min(100, item.percentage)}%` }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
 
       {/* Breakdown per kategori */}
       <Card className="space-y-3 p-4">
