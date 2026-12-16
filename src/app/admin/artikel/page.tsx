@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArticleStatus, Role } from "@prisma/client";
+import { ArticleStatus } from "@prisma/client";
 import { PlusCircle, Star } from "lucide-react";
 import { ArticleCategoryManager } from "@/components/admin/article-category-manager";
 import { ArticleRowActions } from "@/components/admin/article-row-actions";
@@ -10,7 +10,7 @@ import { PageHeader } from "@/components/admin/page-header";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { listAdminArticles } from "@/features/articles/services/list-admin-articles";
 import { listAdminArticleCategories } from "@/features/articles/services/manage-categories";
-import { requirePageRole } from "@/lib/auth/guards";
+import { requireAdminPagePermission } from "@/lib/auth/guards";
 import { formatDate } from "@/lib/utils/format";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +26,7 @@ export default async function AdminArticlesPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requirePageRole("/admin/artikel", Role.ADMIN);
+  await requireAdminPagePermission("/admin/artikel", "MODERATOR_MANAGE");
   const raw = await searchParams;
   const q = typeof raw.q === "string" ? raw.q : undefined;
   const statusRaw = typeof raw.status === "string" ? raw.status : undefined;

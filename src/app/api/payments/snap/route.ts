@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createSnapForOrder } from "@/features/payments/services/create-snap";
 import { isAllowedRequestOrigin } from "@/lib/security/origin";
 import {
+  buildRateLimitExceededHeaders,
   checkSnapCreateRateLimit,
   extractClientIp,
 } from "@/lib/utils/rate-limit";
@@ -14,7 +15,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const limit = checkSnapCreateRateLimit(extractClientIp(request.headers));
+  const limit = await checkSnapCreateRateLimit(extractClientIp(request.headers));
   if (!limit.allowed) {
     return NextResponse.json(
       {
@@ -22,7 +23,7 @@ export async function POST(request: Request) {
       },
       {
         status: 429,
-        headers: { "Retry-After": String(limit.retryAfterSeconds) },
+        headers: buildRateLimitExceededHeaders(limit.retryAfterSeconds),
       },
     );
   }

@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { PrayerStatus, Role } from "@prisma/client";
+import { PrayerStatus } from "@prisma/client";
 import { ShieldAlert } from "lucide-react";
 import { FilterBar } from "@/components/admin/filter-bar";
 import { PageHeader } from "@/components/admin/page-header";
 import { PrayerModerationList } from "@/components/admin/prayer-moderation-list";
 import { Card } from "@/components/ui/card";
 import { listPrayerModerationQueue } from "@/features/prayers/services/list-moderation-queue";
-import { requirePageRole } from "@/lib/auth/guards";
+import { requireAdminPagePermission } from "@/lib/auth/guards";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +19,7 @@ export default async function AdminPrayerModerationPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requirePageRole("/admin/doa", Role.ADMIN);
+  await requireAdminPagePermission("/admin/doa", "MODERATOR_MANAGE");
   const raw = await searchParams;
   const statusRaw = typeof raw.status === "string" ? raw.status : undefined;
   const status =

@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { DonationStatus, Role } from "@prisma/client";
+import { DonationStatus } from "@prisma/client";
 import { Download } from "lucide-react";
 import { DataTable, type DataTableColumn } from "@/components/admin/data-table";
 import { FilterBar } from "@/components/admin/filter-bar";
 import { PageHeader } from "@/components/admin/page-header";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { listAdminDonations } from "@/features/admin/services/list-transactions";
-import { requirePageRole } from "@/lib/auth/guards";
+import { requireAdminPagePermission } from "@/lib/auth/guards";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +28,7 @@ export default async function AdminDonationsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requirePageRole("/admin/donasi", Role.ADMIN);
+  await requireAdminPagePermission("/admin/donasi", "FINANCE_VIEW");
   const raw = await searchParams;
   const q = typeof raw.q === "string" ? raw.q : undefined;
   const statusRaw = typeof raw.status === "string" ? raw.status : undefined;

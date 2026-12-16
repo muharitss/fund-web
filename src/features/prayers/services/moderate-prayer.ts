@@ -1,9 +1,10 @@
 import "server-only";
-import { AuditActorType, DonationStatus, PrayerStatus, Role } from "@prisma/client";
+import { AuditActorType, DonationStatus, PrayerStatus } from "@prisma/client";
 import { z } from "zod";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import type { CurrentUser } from "@/lib/auth/guards";
+import { hasAdminPermission } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/prisma";
 
 const moderatePrayerSchema = z.object({
@@ -86,8 +87,8 @@ export async function moderatePrayer(
   | { ok: true; programSlug: string }
   | { ok: false; statusCode: 400 | 403 | 404 | 409; message: string }
 > {
-  if (!actor || actor.role !== Role.ADMIN) {
-    return { ok: false, statusCode: 403, message: "Hanya admin yang dapat memoderasi doa." };
+  if (!hasAdminPermission(actor, "MODERATOR_MANAGE")) {
+    return { ok: false, statusCode: 403, message: "Hanya moderator admin yang dapat memoderasi doa." };
   }
 
   const parsed = moderatePrayerSchema.safeParse(rawInput);

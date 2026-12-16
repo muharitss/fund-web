@@ -4,7 +4,7 @@
 - Phase: 11
 - Dependensi: phase-3/task-02, phase-3/task-06, phase-4/task-05
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Memungkinkan donatur/muzakki guest melacak status transaksinya secara mandiri tanpa login serta mengklaim riwayat transaksi guest ke akun terdaftar jika mendaftar dengan email yang sama.
@@ -42,22 +42,22 @@ Memungkinkan donatur/muzakki guest melacak status transaksinya secara mandiri ta
 - `tests/integration/guest-lookup-claim.test.ts`
 
 ## Acceptance Criteria
-- [ ] Guest dapat melacak status donasi/zakat memakai `orderId` dan kontak yang cocok.
-- [ ] Pencarian dilindungi rate limit dan tidak membocorkan PII bila verifikasi tidak cocok.
-- [ ] Transaksi yang sudah memiliki `userId` tidak pernah bisa diambil alih akun lain.
-- [ ] Bottom navigation tetap tepat 4 menu.
-- [ ] Lint, typecheck, test terkait lulus.
+- [x] Guest dapat melacak status donasi/zakat memakai `orderId` dan kontak yang cocok.
+- [x] Pencarian dilindungi rate limit dan tidak membocorkan PII bila verifikasi tidak cocok.
+- [x] Transaksi yang sudah memiliki `userId` tidak pernah bisa diambil alih akun lain.
+- [x] Bottom navigation tetap tepat 4 menu.
+- [x] Lint, typecheck, test terkait lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Jangan pernah membolehkan klaim otomatis tanpa email terverifikasi agar tidak terjadi pengambilalihan riwayat donasi orang lain.

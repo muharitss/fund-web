@@ -4,7 +4,7 @@
 - Phase: 14
 - Dependensi: phase-6/task-06, phase-3/task-02
 - Estimasi: L
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Mengembangkan fitur fundraiser agar relawan terverifikasi tidak hanya menyebarkan tautan referral, tetapi juga bisa membuat **Halaman Kampanye Personal** (*peer-to-peer fundraising*) dengan cerita ajakan dan target pribadi, sambil tetap menyalurkan **100% dana ke program induk tanpa komisi**.
@@ -37,21 +37,21 @@ Mengembangkan fitur fundraiser agar relawan terverifikasi tidak hanya menyebarka
 - `tests/integration/fundraiser-personal-campaign.test.ts`
 
 ## Acceptance Criteria
-- [ ] Dana donasi dari halaman kampanye personal masuk ke `Program` induk yang sah dan tercatat atribusinya.
-- [ ] Tidak ada fitur komisi, fee, atau pencairan ke fundraiser.
-- [ ] Konten teks personal disanitasi dan dapat dimoderasi admin.
-- [ ] Lint, typecheck, test terkait lulus.
+- [x] Dana donasi dari halaman kampanye personal masuk ke `Program` induk yang sah dan tercatat atribusinya.
+- [x] Tidak ada fitur komisi, fee, atau pencairan ke fundraiser.
+- [x] Konten teks personal disanitasi dan dapat dimoderasi admin.
+- [x] Lint, typecheck, test terkait lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Pastikan halaman `/program/[slug]/f/[code]` tetap memiliki OpenGraph metadata yang menarik untuk pratinjau WhatsApp/media sosial.

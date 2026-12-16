@@ -91,6 +91,14 @@ export const siteSettingsInputSchema = z
     socialTiktok: optionalHttpsUrlSchema,
     legalItems: z.array(legalItemSchema).max(20).default([]),
     confirmLegalAccuracy: z.boolean().default(false),
+    bannerIsActive: z.boolean().default(false),
+    bannerText: z
+      .string()
+      .trim()
+      .max(160, "Teks banner maksimal 160 karakter.")
+      .optional()
+      .transform((v) => (v && v.length > 0 ? v : null)),
+    bannerLinkUrl: optionalLogoUrlSchema,
   })
   .superRefine((data, ctx) => {
     if (data.contactWhatsapp) {

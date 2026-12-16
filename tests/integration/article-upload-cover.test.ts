@@ -35,6 +35,7 @@ vi.mock("@/lib/auth/guards", () => ({
   UnauthorizedError: MockUnauthorizedError,
   ForbiddenError: MockForbiddenError,
   requireRole: mockRequireRole,
+  requireAdminPermission: mockRequireRole,
 }));
 
 vi.mock("@/lib/cloudinary/upload", async (importOriginal) => {

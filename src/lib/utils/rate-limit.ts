@@ -8,11 +8,13 @@ export interface RateLimitResult {
 
 export interface RateLimitStore {
   increment(key: string, windowMs: number, max: number): RateLimitResult;
+  peek?(key: string, windowMs: number, max: number): RateLimitResult;
   reset(key: string): void;
 }
 
 export interface AsyncRateLimitStore {
   increment(key: string, windowMs: number, max: number): Promise<RateLimitResult>;
+  peek?(key: string, windowMs: number, max: number): Promise<RateLimitResult>;
   reset(key: string): Promise<void>;
 }
 
@@ -90,15 +92,36 @@ export class MemoryRateLimitStore implements RateLimitStore {
     };
   }
 
+  peek(key: string, _windowMs: number, max: number): RateLimitResult {
+    const now = Date.now();
+    const existing = this.entries.get(key);
+    if (!existing || existing.expiresAt <= now) {
+      return {
+        allowed: true,
+        remaining: max,
+        retryAfterSeconds: 0,
+      };
+    }
+
+    const retryAfterSeconds = Math.max(
+      1,
+      Math.ceil((existing.expiresAt - now) / 1000),
+    );
+    return {
+      allowed: existing.count < max,
+      remaining: Math.max(0, max - existing.count),
+      retryAfterSeconds,
+    };
+  }
+
   reset(key: string): void {
     this.entries.delete(key);
   }
 }
 
-// shortcut: in-memory store untuk endpoint non-auth single-instance; ganti ke Redis di production multi-instance.
 export const defaultRateLimitStore: RateLimitStore = new MemoryRateLimitStore();
 
-export const authMemoryRateLimitStore = new MemoryRateLimitStore();
+export const authMemoryRateLimitStore: RateLimitStore = defaultRateLimitStore;
 
 let cachedRedisStore: {
   url: string;
@@ -106,11 +129,11 @@ let cachedRedisStore: {
   store: UpstashRedisRateLimitStore;
 } | null = null;
 
-export function getDefaultAuthRateLimitStore(): AnyRateLimitStore {
+export function getDefaultRateLimitStore(): AnyRateLimitStore {
   const url = process.env.UPSTASH_REDIS_REST_URL?.trim();
   const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
   if (!url || !token) {
-    return authMemoryRateLimitStore;
+    return defaultRateLimitStore;
   }
 
   if (
@@ -124,12 +147,25 @@ export function getDefaultAuthRateLimitStore(): AnyRateLimitStore {
       store: new UpstashRedisRateLimitStore({
         url,
         token,
-        fallback: authMemoryRateLimitStore,
+        fallback: defaultRateLimitStore,
       }),
     };
   }
 
   return cachedRedisStore.store;
+}
+
+export function getDefaultAuthRateLimitStore(): AnyRateLimitStore {
+  return getDefaultRateLimitStore();
+}
+
+export function buildRateLimitExceededHeaders(
+  retryAfterSeconds: number,
+): Record<string, string> {
+  return {
+    "Retry-After": String(Math.max(1, Math.ceil(retryAfterSeconds))),
+    "X-RateLimit-Remaining": "0",
+  };
 }
 
 function readPositiveInt(value: string | undefined, fallback: number): number {
@@ -151,6 +187,21 @@ export async function checkLoginIpRateLimit(
     15 * 60 * 1000,
   );
   return store.increment(getLoginIpRateLimitKey(ip), windowMs, max);
+}
+
+export async function isLoginIpRateLimited(
+  ip: string,
+  store: AnyRateLimitStore = getDefaultAuthRateLimitStore(),
+): Promise<RateLimitResult | null> {
+  if (!store.peek) {
+    return null;
+  }
+  const max = readPositiveInt(process.env.RATE_LIMIT_LOGIN_IP_MAX, 25);
+  const windowMs = readPositiveInt(
+    process.env.RATE_LIMIT_LOGIN_WINDOW_MS,
+    15 * 60 * 1000,
+  );
+  return store.peek(getLoginIpRateLimitKey(ip), windowMs, max);
 }
 
 export function getLoginRateLimitKey(ip: string, email: string): string {
@@ -235,10 +286,10 @@ export function extractClientIp(
   return "unknown";
 }
 
-export function checkDonationCreateRateLimit(
+export async function checkDonationCreateRateLimit(
   ip: string,
-  store: RateLimitStore = defaultRateLimitStore,
-): RateLimitResult {
+  store: AnyRateLimitStore = getDefaultRateLimitStore(),
+): Promise<RateLimitResult> {
   const max = readPositiveInt(process.env.RATE_LIMIT_DONATION_MAX, 10);
   const windowMs = readPositiveInt(
     process.env.RATE_LIMIT_DONATION_WINDOW_MS,
@@ -247,10 +298,10 @@ export function checkDonationCreateRateLimit(
   return store.increment(`donation:${ip.trim()}`, windowMs, max);
 }
 
-export function checkZakatCreateRateLimit(
+export async function checkZakatCreateRateLimit(
   ip: string,
-  store: RateLimitStore = defaultRateLimitStore,
-): RateLimitResult {
+  store: AnyRateLimitStore = getDefaultRateLimitStore(),
+): Promise<RateLimitResult> {
   const max = readPositiveInt(process.env.RATE_LIMIT_ZAKAT_MAX, 10);
   const windowMs = readPositiveInt(
     process.env.RATE_LIMIT_ZAKAT_WINDOW_MS,
@@ -259,11 +310,11 @@ export function checkZakatCreateRateLimit(
   return store.increment(`zakat:${ip.trim()}`, windowMs, max);
 }
 
-export function checkReconcileRateLimit(
+export async function checkReconcileRateLimit(
   ip: string,
   orderId: string,
-  store: RateLimitStore = defaultRateLimitStore,
-): RateLimitResult {
+  store: AnyRateLimitStore = getDefaultRateLimitStore(),
+): Promise<RateLimitResult> {
   return store.increment(
     `reconcile:${ip.trim()}:${orderId.trim()}`,
     2 * 60 * 1000,
@@ -274,7 +325,7 @@ export function checkReconcileRateLimit(
 export async function checkChangePasswordRateLimit(
   userId: string,
   ip: string,
-  store: AnyRateLimitStore = getDefaultAuthRateLimitStore(),
+  store: AnyRateLimitStore = getDefaultRateLimitStore(),
 ): Promise<RateLimitResult> {
   return store.increment(
     `change-pw:${userId.trim()}:${ip.trim()}`,
@@ -283,9 +334,98 @@ export async function checkChangePasswordRateLimit(
   );
 }
 
-export function checkSnapCreateRateLimit(
+export async function checkSnapCreateRateLimit(
   ip: string,
-  store: RateLimitStore = defaultRateLimitStore,
-): RateLimitResult {
+  store: AnyRateLimitStore = getDefaultRateLimitStore(),
+): Promise<RateLimitResult> {
   return store.increment(`snap:${ip.trim()}`, 10 * 60 * 1000, 20);
+}
+
+export async function checkPasswordResetIpRateLimit(
+  ip: string,
+  store: AnyRateLimitStore = getDefaultRateLimitStore(),
+): Promise<RateLimitResult> {
+  return store.increment(`pw-reset-ip:${ip.trim()}`, 15 * 60 * 1000, 10);
+}
+
+export async function checkPasswordResetEmailRateLimit(
+  email: string,
+  store: AnyRateLimitStore = getDefaultRateLimitStore(),
+): Promise<RateLimitResult> {
+  return store.increment(
+    `pw-reset-email:${email.trim().toLowerCase()}`,
+    15 * 60 * 1000,
+    3,
+  );
+}
+
+export async function checkPasswordResetSubmitRateLimit(
+  ip: string,
+  store: AnyRateLimitStore = getDefaultRateLimitStore(),
+): Promise<RateLimitResult> {
+  return store.increment(`pw-reset-submit:${ip.trim()}`, 15 * 60 * 1000, 10);
+}
+
+export async function checkGuestLookupRateLimit(
+  ip: string,
+  store: AnyRateLimitStore = getDefaultRateLimitStore(),
+): Promise<RateLimitResult> {
+  return store.increment(`guest-lookup:${ip.trim()}`, 10 * 60 * 1000, 10);
+}
+
+export async function checkGuestClaimEmailRateLimit(
+  userId: string,
+  ip: string,
+  store: AnyRateLimitStore = getDefaultRateLimitStore(),
+): Promise<RateLimitResult> {
+  return store.increment(
+    `guest-claim:${userId.trim()}:${ip.trim()}`,
+    15 * 60 * 1000,
+    5,
+  );
+}
+
+export async function checkPrayerAmenRateLimit(
+  ip: string,
+  store: AnyRateLimitStore = getDefaultRateLimitStore(),
+): Promise<RateLimitResult> {
+  return store.increment(`prayer-amen:${ip.trim()}`, 60 * 1000, 30);
+}
+
+export async function checkProgramReportRateLimit(
+  ip: string,
+  store: AnyRateLimitStore = getDefaultRateLimitStore(),
+): Promise<RateLimitResult> {
+  return store.increment(`program-report:${ip.trim()}`, 15 * 60 * 1000, 5);
+}
+
+export async function checkAiFeedbackRateLimit(
+  ip: string,
+  store: AnyRateLimitStore = getDefaultRateLimitStore(),
+): Promise<RateLimitResult> {
+  return store.increment(`ai-feedback:${ip.trim()}`, 10 * 60 * 1000, 20);
+}
+
+export async function checkAccountExportRateLimit(
+  userId: string,
+  ip: string,
+  store: AnyRateLimitStore = getDefaultRateLimitStore(),
+): Promise<RateLimitResult> {
+  return store.increment(
+    `account-export:${userId.trim()}:${ip.trim()}`,
+    15 * 60 * 1000,
+    5,
+  );
+}
+
+export async function checkAccountAnonymizeRateLimit(
+  userId: string,
+  ip: string,
+  store: AnyRateLimitStore = getDefaultRateLimitStore(),
+): Promise<RateLimitResult> {
+  return store.increment(
+    `account-anonymize:${userId.trim()}:${ip.trim()}`,
+    15 * 60 * 1000,
+    5,
+  );
 }

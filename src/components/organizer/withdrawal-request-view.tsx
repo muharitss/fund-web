@@ -48,9 +48,11 @@ const INITIAL_STATE: WithdrawalActionState = { status: "idle" };
 export function WithdrawalRequestView({
   programs,
   withdrawals,
+  readOnly = false,
 }: {
   programs: OrganizerWithdrawalProgram[];
   withdrawals: OrganizerWithdrawalItem[];
+  readOnly?: boolean;
 }) {
   const router = useRouter();
   const [selectedProgramId, setSelectedProgramId] = useState(
@@ -95,7 +97,11 @@ export function WithdrawalRequestView({
         </div>
       </Card>
 
-      {programs.length === 0 ? (
+      {readOnly ? (
+        <Card className="p-4 text-xs text-ink-600">
+          Anda masuk sebagai <strong>Pemantau Keuangan</strong>. Pengajuan pencairan dana hanya dapat dilakukan oleh pemilik utama lembaga.
+        </Card>
+      ) : programs.length === 0 ? (
         <EmptyState
           title="Belum ada program siap dicairkan"
           description="Pencairan dana hanya tersedia untuk program yang berstatus Aktif atau Selesai."
@@ -222,7 +228,7 @@ export function WithdrawalRequestView({
               )}
 
               <div className="flex flex-wrap gap-2 pt-1">
-                {w.status === WithdrawalStatus.PENDING && (
+                {!readOnly && w.status === WithdrawalStatus.PENDING && (
                   <Button
                     type="button"
                     size="sm"

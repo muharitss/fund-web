@@ -3,7 +3,9 @@ import {
   DistributionReportStatus,
   WithdrawalStatus,
 } from "@prisma/client";
+import { sanitizeHttpUrl } from "@/features/settings/services/get-site-settings";
 import { prisma } from "@/lib/db/prisma";
+import { formatMoneyCents, toMoneyCents } from "@/lib/utils/money";
 
 export interface PublicDistributionReportItem {
   id: string;
@@ -14,6 +16,7 @@ export interface PublicDistributionReportItem {
   totalDistributed: string;
   publishedAt: Date | null;
   revisionNote: string | null;
+  attachmentUrls: string[];
   isDemo: boolean;
 }
 
@@ -21,7 +24,25 @@ export interface PublicProgramDistributionSummary {
   collectedAmount: string;
   disbursedAmount: string;
   distributedAmount: string;
+  remainingAmount: string;
   reports: PublicDistributionReportItem[];
+}
+
+function parseAttachmentUrls(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const urls: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== "string") continue;
+    const trimmed = item.trim();
+    if (!trimmed) continue;
+    if (trimmed.startsWith("/")) {
+      urls.push(trimmed);
+      continue;
+    }
+    const safe = sanitizeHttpUrl(trimmed);
+    if (safe) urls.push(safe);
+  }
+  return urls;
 }
 
 export async function getPublicProgramDistributionSummary(
@@ -52,18 +73,35 @@ export async function getPublicProgramDistributionSummary(
         totalDistributed: true,
         publishedAt: true,
         revisionNote: true,
+        attachmentUrls: true,
         isDemo: true,
       },
     }),
   ]);
 
+  const disbursedAmount = paidWithdrawals._sum.amount?.toString() ?? "0";
+  const distributedAmount = distributions._sum.amount?.toString() ?? "0";
+  const collectedCents = toMoneyCents(collectedAmount);
+  const disbursedCents = toMoneyCents(disbursedAmount);
+  const remainingCents =
+    collectedCents > disbursedCents ? collectedCents - disbursedCents : 0n;
+
   return {
     collectedAmount,
-    disbursedAmount: paidWithdrawals._sum.amount?.toString() ?? "0",
-    distributedAmount: distributions._sum.amount?.toString() ?? "0",
+    disbursedAmount,
+    distributedAmount,
+    remainingAmount: formatMoneyCents(remainingCents),
     reports: reports.map((r) => ({
-      ...r,
+      id: r.id,
+      title: r.title,
+      summary: r.summary,
+      periodStart: r.periodStart,
+      periodEnd: r.periodEnd,
       totalDistributed: r.totalDistributed.toString(),
+      publishedAt: r.publishedAt,
+      revisionNote: r.revisionNote,
+      attachmentUrls: parseAttachmentUrls(r.attachmentUrls),
+      isDemo: r.isDemo,
     })),
   };
 }

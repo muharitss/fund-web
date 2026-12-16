@@ -57,6 +57,13 @@ import {
   authorizeCredentials,
   RateLimitedCredentialsError,
 } from "@/lib/auth";
+import { resolveTrustHost } from "@/lib/auth/config";
+
+function createNextRedirectError(url = "/akun"): Error & { digest: string } {
+  const err = new Error("NEXT_REDIRECT") as Error & { digest: string };
+  err.digest = `NEXT_REDIRECT;replace;${url};303;`;
+  return err;
+}
 
 describe("auth server actions & NextAuth authorize wiring", () => {
   beforeEach(() => {
@@ -136,12 +143,16 @@ describe("auth server actions & NextAuth authorize wiring", () => {
     const genericAuth = await loginAction({}, fd1);
     expect(genericAuth.error).toBe("Email atau password salah.");
 
-    const redirectErr = new Error("NEXT_REDIRECT");
+    const redirectErr = createNextRedirectError("/akun");
     mockSignIn.mockRejectedValueOnce(redirectErr);
     await expect(loginAction({}, fd1)).rejects.toBe(redirectErr);
+
+    mockSignIn.mockRejectedValueOnce(new TypeError("Invalid URL"));
+    const unexpectedErr = await loginAction({}, fd1);
+    expect(unexpectedErr.error).toContain("Terjadi gangguan sementara");
   });
 
-  it("registerAction returns fieldErrors without signIn, falls back on AuthError, and re-throws NEXT_REDIRECT", async () => {
+  it("registerAction returns fieldErrors without signIn, catches DB/signIn errors, and re-throws NEXT_REDIRECT", async () => {
     const fd = new FormData();
     fd.set("name", "Ahmad");
     fd.set("email", "ahmad@example.com");
@@ -158,6 +169,11 @@ describe("auth server actions & NextAuth authorize wiring", () => {
     expect(validationRes.fieldErrors?.password).toBe("Password minimal 8 karakter");
     expect(mockSignIn).not.toHaveBeenCalled();
 
+    mockRegisterUser.mockRejectedValueOnce(new Error("P1001: Can't reach database"));
+    const dbFailure = await registerAction({}, fd);
+    expect(dbFailure.error).toContain("Terjadi gangguan sementara pada server");
+    expect(mockSignIn).not.toHaveBeenCalled();
+
     mockRegisterUser.mockResolvedValue({
       ok: true,
       user: {
@@ -171,9 +187,50 @@ describe("auth server actions & NextAuth authorize wiring", () => {
     const autoLoginFail = await registerAction({}, fd);
     expect(autoLoginFail.error).toContain("Silakan masuk secara manual");
 
-    const redirectErr = new Error("NEXT_REDIRECT");
+    mockSignIn.mockRejectedValueOnce(new TypeError("Invalid URL"));
+    const unexpectedSignInFail = await registerAction({}, fd);
+    expect(unexpectedSignInFail.error).toContain("Silakan masuk secara manual");
+
+    const redirectErr = createNextRedirectError("/akun/riwayat");
     mockSignIn.mockRejectedValueOnce(redirectErr);
     await expect(registerAction({}, fd)).rejects.toBe(redirectErr);
+  });
+
+  it("resolveTrustHost handles empty AUTH_URL, AUTH_TRUST_HOST, VERCEL, and production defaults", () => {
+    expect(
+      resolveTrustHost({
+        NODE_ENV: "production",
+        AUTH_URL: "",
+        AUTH_TRUST_HOST: "true",
+      }),
+    ).toBe(true);
+    expect(
+      resolveTrustHost({
+        NODE_ENV: "production",
+        AUTH_URL: "",
+        VERCEL: "1",
+      }),
+    ).toBe(true);
+    expect(
+      resolveTrustHost({
+        NODE_ENV: "development",
+        AUTH_URL: "",
+        AUTH_TRUST_HOST: "",
+      }),
+    ).toBe(true);
+    expect(
+      resolveTrustHost({
+        NODE_ENV: "production",
+        AUTH_URL: "",
+        AUTH_TRUST_HOST: "",
+      }),
+    ).toBe(false);
+    expect(
+      resolveTrustHost({
+        NODE_ENV: "production",
+        AUTH_URL: "https://fundzakat.example.org",
+      }),
+    ).toBe(true);
   });
 
   it("logoutAction delegates to signOut redirecting to /", async () => {

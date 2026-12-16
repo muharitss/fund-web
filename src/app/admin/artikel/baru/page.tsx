@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Role } from "@prisma/client";
 import { ArrowLeft } from "lucide-react";
 import { ArticleForm } from "@/components/admin/article-form";
 import { PageHeader } from "@/components/admin/page-header";
 import { listAdminArticleCategories } from "@/features/articles/services/manage-categories";
-import { requirePageRole } from "@/lib/auth/guards";
+import { requireAdminPagePermission } from "@/lib/auth/guards";
 import { isCloudinaryConfigured } from "@/lib/cloudinary/upload";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +14,7 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminNewArticlePage() {
-  await requirePageRole("/admin/artikel", Role.ADMIN);
+  await requireAdminPagePermission("/admin/artikel", "MODERATOR_MANAGE");
   const categories = await listAdminArticleCategories();
 
   return (

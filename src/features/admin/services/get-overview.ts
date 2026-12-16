@@ -1,5 +1,6 @@
 import "server-only";
 import {
+  DistributionReportStatus,
   DonationStatus,
   FundType,
   LedgerEntryType,
@@ -7,6 +8,7 @@ import {
   ProgramCategoryType,
   ProgramStatus,
   VerificationStatus,
+  WebhookEventResult,
   WithdrawalStatus,
   type ZakatType,
 } from "@prisma/client";
@@ -55,6 +57,24 @@ export interface OverviewConsistencyIssue {
   adjustmentsSum?: string;
 }
 
+export interface StagnantProgramItem {
+  id: string;
+  title: string;
+  createdAt: Date;
+}
+
+export interface PlatformKpiSummary {
+  checkoutConversionRatePct: number;
+  totalCheckouts30d: number;
+  paidCheckouts30d: number;
+  avgPaymentMinutes: number | null;
+  medianPaymentMinutes: number | null;
+  activeProgramsWithReportCount: number;
+  activeProgramsWithReportPct: number;
+  webhookAnomalyCount: number;
+  stagnantPrograms: StagnantProgramItem[];
+}
+
 export interface AdminOverviewData {
   donationsPaid: { totalAmount: string; count: number };
   zakatPaid: { totalAmount: string; count: number };
@@ -69,6 +89,7 @@ export interface AdminOverviewData {
   recentTransactions: OverviewRecentTransaction[];
   oldestReviewQueue: OverviewQueueItem[];
   consistencyIssues: OverviewConsistencyIssue[];
+  kpis: PlatformKpiSummary;
 }
 
 export interface AdminOverviewRepository {
@@ -130,6 +151,72 @@ export interface AdminOverviewRepository {
       adjustmentsSum?: string;
     }>
   >;
+  getPlatformKpis?: (since: Date, now: Date) => Promise<PlatformKpiSummary>;
+}
+
+const EMPTY_PLATFORM_KPIS: PlatformKpiSummary = {
+  checkoutConversionRatePct: 0,
+  totalCheckouts30d: 0,
+  paidCheckouts30d: 0,
+  avgPaymentMinutes: null,
+  medianPaymentMinutes: null,
+  activeProgramsWithReportCount: 0,
+  activeProgramsWithReportPct: 0,
+  webhookAnomalyCount: 0,
+  stagnantPrograms: [],
+};
+
+export function computePlatformKpis(input: {
+  totalCheckouts30d: number;
+  paidCheckouts30d: number;
+  paymentDurationsMs: number[];
+  activeProgramsCount: number;
+  activeProgramsWithReportCount: number;
+  webhookAnomalyCount: number;
+  stagnantPrograms: StagnantProgramItem[];
+}): PlatformKpiSummary {
+  const checkoutConversionRatePct =
+    input.totalCheckouts30d > 0
+      ? Math.round((input.paidCheckouts30d / input.totalCheckouts30d) * 1000) / 10
+      : 0;
+
+  const validMinutes = input.paymentDurationsMs
+    .filter((ms) => Number.isFinite(ms) && ms >= 0)
+    .map((ms) => ms / 60_000)
+    .sort((a, b) => a - b);
+
+  let avgPaymentMinutes: number | null = null;
+  let medianPaymentMinutes: number | null = null;
+
+  if (validMinutes.length > 0) {
+    const sum = validMinutes.reduce((acc, val) => acc + val, 0);
+    avgPaymentMinutes = Math.round((sum / validMinutes.length) * 10) / 10;
+    const mid = Math.floor(validMinutes.length / 2);
+    const rawMedian =
+      validMinutes.length % 2 === 1
+        ? validMinutes[mid]!
+        : (validMinutes[mid - 1]! + validMinutes[mid]!) / 2;
+    medianPaymentMinutes = Math.round(rawMedian * 10) / 10;
+  }
+
+  const activeProgramsWithReportPct =
+    input.activeProgramsCount > 0
+      ? Math.round(
+          (input.activeProgramsWithReportCount / input.activeProgramsCount) * 1000,
+        ) / 10
+      : 0;
+
+  return {
+    checkoutConversionRatePct,
+    totalCheckouts30d: input.totalCheckouts30d,
+    paidCheckouts30d: input.paidCheckouts30d,
+    avgPaymentMinutes,
+    medianPaymentMinutes,
+    activeProgramsWithReportCount: input.activeProgramsWithReportCount,
+    activeProgramsWithReportPct,
+    webhookAnomalyCount: input.webhookAnomalyCount,
+    stagnantPrograms: input.stagnantPrograms,
+  };
 }
 
 const JAKARTA_DATE_FORMATTER = new Intl.DateTimeFormat("en-CA", {
@@ -415,6 +502,88 @@ const defaultRepo: AdminOverviewRepository = {
       };
     });
   },
+  async getPlatformKpis(since) {
+    const [
+      totalDonations30d,
+      paidDonations30dRows,
+      totalZakat30d,
+      paidZakat30dRows,
+      activeProgramsCount,
+      activeProgramsWithReportCount,
+      webhookAnomalyCount,
+      stagnantPrograms,
+    ] = await Promise.all([
+      prisma.donation.count({ where: { createdAt: { gte: since } } }),
+      prisma.donation.findMany({
+        where: {
+          createdAt: { gte: since },
+          status: DonationStatus.PAID,
+          paidAt: { not: null },
+        },
+        select: { createdAt: true, paidAt: true },
+      }),
+      prisma.zakatTransaction.count({ where: { createdAt: { gte: since } } }),
+      prisma.zakatTransaction.findMany({
+        where: {
+          createdAt: { gte: since },
+          status: DonationStatus.PAID,
+          paidAt: { not: null },
+        },
+        select: { createdAt: true, paidAt: true },
+      }),
+      prisma.program.count({ where: { status: ProgramStatus.ACTIVE } }),
+      prisma.program.count({
+        where: {
+          status: ProgramStatus.ACTIVE,
+          distributionReports: {
+            some: { status: DistributionReportStatus.PUBLISHED },
+          },
+        },
+      }),
+      prisma.paymentWebhookEvent.count({
+        where: {
+          result: {
+            in: [WebhookEventResult.ANOMALY, WebhookEventResult.REJECTED],
+          },
+        },
+      }),
+      prisma.program.findMany({
+        where: {
+          status: ProgramStatus.ACTIVE,
+          createdAt: { lt: since },
+          donations: {
+            none: {
+              status: DonationStatus.PAID,
+              OR: [{ paidAt: { gte: since } }, { createdAt: { gte: since } }],
+            },
+          },
+          updates: {
+            none: {
+              isHidden: false,
+              publishedAt: { gte: since },
+            },
+          },
+        },
+        orderBy: { createdAt: "asc" },
+        take: 10,
+        select: { id: true, title: true, createdAt: true },
+      }),
+    ]);
+
+    const durationsMs = [...paidDonations30dRows, ...paidZakat30dRows]
+      .filter((r): r is { createdAt: Date; paidAt: Date } => Boolean(r.paidAt))
+      .map((r) => r.paidAt.getTime() - r.createdAt.getTime());
+
+    return computePlatformKpis({
+      totalCheckouts30d: totalDonations30d + totalZakat30d,
+      paidCheckouts30d: paidDonations30dRows.length + paidZakat30dRows.length,
+      paymentDurationsMs: durationsMs,
+      activeProgramsCount,
+      activeProgramsWithReportCount,
+      webhookAnomalyCount,
+      stagnantPrograms,
+    });
+  },
 };
 
 export async function getAdminOverview(
@@ -436,6 +605,7 @@ export async function getAdminOverview(
     pendingOrganizers,
     pendingWithdrawals,
     comparisons,
+    kpis,
   ] = await Promise.all([
     repo.getDonationPaidSummary(),
     repo.getZakatPaidSummary(),
@@ -452,6 +622,9 @@ export async function getAdminOverview(
     repo.findOldestPendingOrganizers(5),
     repo.findOldestPendingWithdrawals(5),
     repo.getProgramPaidComparisons(),
+    repo.getPlatformKpis
+      ? repo.getPlatformKpis(since, now)
+      : Promise.resolve(EMPTY_PLATFORM_KPIS),
   ]);
 
   const recentTransactions: OverviewRecentTransaction[] = [
@@ -527,5 +700,6 @@ export async function getAdminOverview(
     recentTransactions,
     oldestReviewQueue,
     consistencyIssues,
+    kpis,
   };
 }

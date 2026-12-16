@@ -1,16 +1,19 @@
 import "server-only";
 import { cache } from "react";
-import type { Role } from "@prisma/client";
+import { AdminSubRole, Role } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
+import { hasAdminPermission, type AdminPermission } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/prisma";
 import { sanitizeCallbackUrl } from "@/lib/validations/auth";
 
 export interface CurrentUser {
   id: string;
   role: Role;
+  adminSubRole?: AdminSubRole | null;
   name?: string | null;
   email?: string | null;
+  image?: string | null;
 }
 
 export class UnauthorizedError extends Error {
@@ -39,10 +42,12 @@ const loadCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     select: {
       id: true,
       role: true,
+      adminSubRole: true,
       isActive: true,
       tokenVersion: true,
       name: true,
       email: true,
+      image: true,
     },
   });
   if (!dbUser || !dbUser.isActive) {
@@ -60,8 +65,12 @@ const loadCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   return {
     id: dbUser.id,
     role: dbUser.role,
+    ...(dbUser.role === Role.ADMIN
+      ? { adminSubRole: dbUser.adminSubRole ?? AdminSubRole.SUPER_ADMIN }
+      : {}),
     name: dbUser.name ?? null,
     email: dbUser.email ?? null,
+    ...(dbUser.image !== undefined ? { image: dbUser.image } : {}),
   };
 });
 
@@ -81,6 +90,27 @@ export async function requireRole(...roles: Role[]): Promise<CurrentUser> {
   const user = await requireUser();
   if (!roles.includes(user.role)) {
     throw new ForbiddenError();
+  }
+  return user;
+}
+
+export async function requireAdminPermission(
+  permission: AdminPermission,
+): Promise<CurrentUser> {
+  const user = await requireRole(Role.ADMIN);
+  if (!hasAdminPermission(user, permission)) {
+    throw new ForbiddenError();
+  }
+  return user;
+}
+
+export async function requireAdminPagePermission(
+  callbackUrl: string,
+  permission: AdminPermission,
+): Promise<CurrentUser> {
+  const user = await requirePageRole(callbackUrl, Role.ADMIN);
+  if (!hasAdminPermission(user, permission)) {
+    redirect("/admin?forbidden=1");
   }
   return user;
 }

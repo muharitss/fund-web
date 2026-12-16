@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { FundraiserApplicationStatus } from "@prisma/client";
 import { FundraiserReviewList } from "@/components/admin/fundraiser-review-list";
+import { FundraiserCampaignModeration } from "@/components/admin/fundraiser-campaign-moderation";
+import { listAdminPersonalCampaigns } from "@/features/fundraisers/services/personal-campaign";
 import { listFundraiserApplications } from "@/features/fundraisers/services/review-application";
+import { requireAdminPagePermission } from "@/lib/auth/guards";
 import { fundraiserStatusFilterSchema } from "@/lib/validations/fundraiser";
 
 export const dynamic = "force-dynamic";
@@ -23,12 +26,16 @@ export default async function AdminFundraiserPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await requireAdminPagePermission("/admin/fundraiser", "VERIFIER_MANAGE");
   const raw = await searchParams;
   const rawStatus = Array.isArray(raw.status) ? raw.status[0] : raw.status;
   const parsed = fundraiserStatusFilterSchema.safeParse(rawStatus);
   const activeStatus = parsed.success ? parsed.data : undefined;
 
-  const items = await listFundraiserApplications(activeStatus);
+  const [items, campaigns] = await Promise.all([
+    listFundraiserApplications(activeStatus),
+    listAdminPersonalCampaigns(),
+  ]);
 
   return (
     <div className="space-y-4">
@@ -67,6 +74,7 @@ export default async function AdminFundraiserPage({
       </div>
 
       <FundraiserReviewList items={items} />
+      <FundraiserCampaignModeration items={campaigns} />
     </div>
   );
 }

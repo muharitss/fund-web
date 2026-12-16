@@ -4,6 +4,7 @@ import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { VerificationStatus } from "@prisma/client";
 import { AlertTriangle, CheckCircle2, ExternalLink, FileText, XCircle } from "lucide-react";
+import { DocumentExpiryPanel } from "@/components/admin/document-expiry-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -152,6 +153,9 @@ export function OrganizerReviewPanel({
                       </p>
                       <p className="text-xs text-ink-500">
                         {doc.mimeType} · {Math.max(1, Math.round(doc.sizeBytes / 1024))} KB
+                        {doc.expiresAt
+                          ? ` · Berlaku s.d. ${formatDate(doc.expiresAt, "short")} WIB`
+                          : ""}
                       </p>
                     </div>
                   </div>
@@ -170,6 +174,15 @@ export function OrganizerReviewPanel({
             </ul>
           )}
         </Card>
+
+        <DocumentExpiryPanel
+          organizerId={detail.id}
+          documents={detail.documents.map((d) => ({
+            id: d.id,
+            docType: d.docType,
+            expiresAt: d.expiresAt,
+          }))}
+        />
       </div>
 
       <div className="space-y-4">

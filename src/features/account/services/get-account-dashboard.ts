@@ -155,7 +155,19 @@ export async function getAccountDashboardData(
     };
   }
 
-  const user = await deps.findUser(currentUser.id);
+  const user =
+    deps === defaultDeps &&
+    currentUser.email &&
+    currentUser.image !== undefined
+      ? {
+          id: currentUser.id,
+          name: currentUser.name ?? null,
+          email: currentUser.email,
+          image: currentUser.image,
+          role: currentUser.role,
+          isActive: true,
+        }
+      : await deps.findUser(currentUser.id);
   if (!user || !user.isActive) {
     return {
       kind: "guest",

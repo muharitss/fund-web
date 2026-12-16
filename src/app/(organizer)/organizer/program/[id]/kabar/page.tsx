@@ -24,6 +24,7 @@ export default async function OrganizerProgramKabarPage({
   const { id } = await params;
   const { organizer } = await requireVerifiedOrganizerPage(
     `/organizer/program/${id}/kabar`,
+    "MANAGE_UPDATES",
   );
 
   const program = await prisma.program.findFirst({

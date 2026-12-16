@@ -1,4 +1,4 @@
-import { AuditActorType, DonationStatus, Role, ZakatType } from "@prisma/client";
+import { AuditActorType, DonationStatus, ZakatType } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
@@ -6,22 +6,22 @@ import {
   buildDonationWhere,
   buildZakatWhere,
 } from "@/features/admin/services/list-transactions";
-import { ForbiddenError, requireRole, UnauthorizedError } from "@/lib/auth/guards";
+import {
+  ForbiddenError,
+  requireAdminPermission,
+  UnauthorizedError,
+} from "@/lib/auth/guards";
 import { prisma } from "@/lib/db/prisma";
+import { escapeCsvCell } from "@/lib/utils/csv";
 import { formatDate } from "@/lib/utils/format";
 import { extractClientIp } from "@/lib/utils/rate-limit";
 
 const MAX_EXPORT_ROWS = 2000;
 
-function escapeCsvCell(raw: string): string {
-  const safePrefix = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
-  return `"${safePrefix.replace(/"/g, '""')}"`;
-}
-
 export async function GET(request: Request) {
   let adminId: string;
   try {
-    const admin = await requireRole(Role.ADMIN);
+    const admin = await requireAdminPermission("FINANCE_MANAGE");
     adminId = admin.id;
   } catch (error) {
     if (error instanceof UnauthorizedError) {

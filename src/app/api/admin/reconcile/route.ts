@@ -1,15 +1,20 @@
 import { NextResponse } from "next/server";
-import { AuditActorType, Role } from "@prisma/client";
+import { AuditActorType } from "@prisma/client";
 import { isAllowedRequestOrigin } from "@/lib/security/origin";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { reconcileTransaction } from "@/features/payments/services/reconcile";
-import { ForbiddenError, requireRole, UnauthorizedError } from "@/lib/auth/guards";
+import {
+  ForbiddenError,
+  requireAdminPermission,
+  UnauthorizedError,
+} from "@/lib/auth/guards";
 import { prisma } from "@/lib/db/prisma";
 import {
+  buildRateLimitExceededHeaders,
   checkReconcileRateLimit,
-  defaultRateLimitStore,
   extractClientIp,
+  getDefaultRateLimitStore,
 } from "@/lib/utils/rate-limit";
 import { reconcileRequestSchema } from "@/lib/validations/donation";
 
@@ -23,7 +28,7 @@ export async function POST(request: Request) {
 
   let adminId: string;
   try {
-    const admin = await requireRole(Role.ADMIN);
+    const admin = await requireAdminPermission("FINANCE_MANAGE");
     adminId = admin.id;
   } catch (error) {
     if (error instanceof UnauthorizedError) {
@@ -48,17 +53,20 @@ export async function POST(request: Request) {
   }
 
   const ip = extractClientIp(request.headers);
-  const limit = checkReconcileRateLimit(
+  const limit = await checkReconcileRateLimit(
     `admin:${adminId}:${ip}`,
     parsed.data.orderId,
-    defaultRateLimitStore,
+    getDefaultRateLimitStore(),
   );
   if (!limit.allowed) {
     return NextResponse.json(
       {
         error: `Terlalu sering memeriksa status. Coba lagi dalam ${limit.retryAfterSeconds} detik.`,
       },
-      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+      {
+        status: 429,
+        headers: buildRateLimitExceededHeaders(limit.retryAfterSeconds),
+      },
     );
   }
 

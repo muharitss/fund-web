@@ -9,12 +9,15 @@ import { openMidtransSnap } from "./snap-loader";
 export interface PayButtonPayload {
   programId: string;
   amount: number;
+  packageId?: string;
+  packageQuantity?: number;
   donorName: string;
   donorEmail?: string;
   donorPhone?: string;
   onBehalfOf?: string;
   isAnonymous: boolean;
   message?: string;
+  wakafPledgeAccepted?: boolean;
 }
 
 export interface PayButtonProps {

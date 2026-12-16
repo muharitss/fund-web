@@ -4,7 +4,7 @@
 - Phase: 12
 - Dependensi: phase-2/task-01, phase-2/task-02, phase-7/task-02
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Memberikan kemampuan kurasi editorial bagi admin untuk menandai program **Mendesak / Darurat**, mengelompokkan program dalam **Kampanye Tematik Musiman** (mis. Ramadan, Qurban, Jumat Berkah, Tanggap Bencana), serta mengatur urutan pin **Hero Carousel** dan banner pengumuman di beranda.
@@ -39,21 +39,21 @@ Memberikan kemampuan kurasi editorial bagi admin untuk menandai program **Mendes
 - `tests/integration/program-curation.test.ts`
 
 ## Acceptance Criteria
-- [ ] Admin dapat mengatur pin urutan hero carousel dan menandai program mendesak.
-- [ ] Filter tag tematik dan mendesak di `/program` berjalan bersama pencarian & pagination.
-- [ ] Tidak terjadi horizontal overflow pada viewport 375px dan 430px.
-- [ ] Lint, typecheck, test terkait lulus.
+- [x] Admin dapat mengatur pin urutan hero carousel dan menandai program mendesak.
+- [x] Filter tag tematik dan mendesak di `/program` berjalan bersama pencarian & pagination.
+- [x] Tidak terjadi horizontal overflow pada viewport 375px dan 430px.
+- [x] Lint, typecheck, test terkait lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Semua perubahan flag kurasi oleh admin wajib tercatat di `AuditLog`.

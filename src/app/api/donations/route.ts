@@ -4,7 +4,7 @@ import { REFERRAL_COOKIE_NAME } from "@/config/fundraiser";
 import { createDonation } from "@/features/donations/services/create-donation";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { isAllowedRequestOrigin } from "@/lib/security/origin";
-import { extractClientIp } from "@/lib/utils/rate-limit";
+import { buildRateLimitExceededHeaders, extractClientIp } from "@/lib/utils/rate-limit";
 
 export async function POST(request: Request) {
   if (!isAllowedRequestOrigin(request)) {
@@ -43,7 +43,7 @@ export async function POST(request: Request) {
     if (!result.ok) {
       const headers =
         result.statusCode === 429 && result.retryAfterSeconds
-          ? { "Retry-After": String(result.retryAfterSeconds) }
+          ? buildRateLimitExceededHeaders(result.retryAfterSeconds)
           : undefined;
       return NextResponse.json(
         {

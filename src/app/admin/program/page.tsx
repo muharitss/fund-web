@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ProgramStatus, Role } from "@prisma/client";
+import { ProgramStatus } from "@prisma/client";
 import { Star } from "lucide-react";
 import { DataTable, type DataTableColumn } from "@/components/admin/data-table";
 import { FilterBar } from "@/components/admin/filter-bar";
 import { PageHeader } from "@/components/admin/page-header";
+import { CampaignTagManager } from "@/components/admin/program-curation-panel";
 import { StatusBadge } from "@/components/admin/status-badge";
+import { Badge } from "@/components/ui/badge";
+import { listCampaignTags } from "@/features/programs/services/curate-program";
 import { listAdminPrograms } from "@/features/programs/services/admin-program-queries";
-import { requirePageRole } from "@/lib/auth/guards";
+import { requireAdminPagePermission } from "@/lib/auth/guards";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +37,7 @@ export default async function AdminProgramListPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requirePageRole("/admin/program", Role.ADMIN);
+  await requireAdminPagePermission("/admin/program", "VERIFIER_MANAGE");
   const raw = await searchParams;
   const q = typeof raw.q === "string" ? raw.q : undefined;
   const statusRaw = typeof raw.status === "string" ? raw.status : undefined;
@@ -46,13 +49,16 @@ export default async function AdminProgramListPage({
   const organizerId = typeof raw.organizerId === "string" && raw.organizerId ? raw.organizerId : undefined;
   const page = Math.max(1, Number(typeof raw.page === "string" ? raw.page : 1) || 1);
 
-  const data = await listAdminPrograms({
-    q,
-    status,
-    categoryId,
-    organizerId,
-    page,
-  });
+  const [data, tags] = await Promise.all([
+    listAdminPrograms({
+      q,
+      status,
+      categoryId,
+      organizerId,
+      page,
+    }),
+    listCampaignTags(false),
+  ]);
 
   const columns: DataTableColumn<ProgramRow>[] = [
     {
@@ -60,7 +66,7 @@ export default async function AdminProgramListPage({
       header: "Program",
       render: (row) => (
         <div className="space-y-0.5">
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <Link
               href={`/admin/program/${row.id}`}
               className="font-semibold text-ink-900 hover:text-primary"
@@ -69,6 +75,10 @@ export default async function AdminProgramListPage({
             </Link>
             {row.isFeatured && (
               <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" aria-label="Unggulan" />
+            )}
+            {row.isUrgent && <Badge variant="danger">Mendesak</Badge>}
+            {row.heroOrder !== null && (
+              <Badge variant="primary">Hero #{row.heroOrder}</Badge>
             )}
           </div>
           <p className="text-xs text-ink-500">
@@ -120,6 +130,8 @@ export default async function AdminProgramListPage({
         title="Manajemen Program"
         description="Tinjau pengajuan, atur status program, dan moderasi kabar program."
       />
+
+      <CampaignTagManager tags={tags} />
 
       <FilterBar
         actionPath="/admin/program"

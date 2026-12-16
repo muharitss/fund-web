@@ -105,12 +105,22 @@ export function HeroCarousel({ programs }: HeroCarouselProps) {
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/25 to-transparent" />
                   <div className="absolute inset-x-0 bottom-0 space-y-1 p-4 text-white">
-                    <Badge
-                      variant="primary"
-                      className="border-white/20 bg-primary/90 text-white"
-                    >
-                      {program.category.name}
-                    </Badge>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge
+                        variant="primary"
+                        className="border-white/20 bg-primary/90 text-white"
+                      >
+                        {program.category.name}
+                      </Badge>
+                      {program.isUrgent && (
+                        <Badge
+                          variant="danger"
+                          className="border-red-400/40 bg-red-600/95 text-white"
+                        >
+                          Mendesak
+                        </Badge>
+                      )}
+                    </div>
                     <h2 className="line-clamp-2 text-base font-bold leading-snug">
                       {program.title}
                     </h2>

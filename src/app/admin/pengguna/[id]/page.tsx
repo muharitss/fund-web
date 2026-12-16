@@ -8,7 +8,7 @@ import { StatusBadge } from "@/components/admin/status-badge";
 import { UserAdminActions } from "@/components/admin/user-admin-actions";
 import { Card } from "@/components/ui/card";
 import { getAdminUserDetail } from "@/features/users/services/list-users";
-import { requirePageRole } from "@/lib/auth/guards";
+import { requireAdminPagePermission } from "@/lib/auth/guards";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +22,7 @@ export default async function AdminUserDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const actor = await requirePageRole("/admin/pengguna", Role.ADMIN);
+  const actor = await requireAdminPagePermission("/admin/pengguna", "USERS_MANAGE");
   const { id } = await params;
   const user = await getAdminUserDetail(id);
   if (!user) notFound();
@@ -39,7 +39,7 @@ export default async function AdminUserDetailPage({
 
       <PageHeader
         title={user.name ?? user.email}
-        description={`${user.email} · Role: ${user.role} · Terdaftar ${formatDate(user.createdAt, "long")}`}
+        description={`${user.email} · Role: ${user.role}${user.role === Role.ADMIN ? ` (${user.adminSubRole ?? "SUPER_ADMIN"})` : ""} · Terdaftar ${formatDate(user.createdAt, "long")}`}
         actions={
           <StatusBadge status={user.isActive ? "USER_ACTIVE" : "USER_INACTIVE"} />
         }
@@ -50,6 +50,7 @@ export default async function AdminUserDetailPage({
         <UserAdminActions
           userId={user.id}
           currentRole={user.role}
+          currentAdminSubRole={user.adminSubRole}
           isActive={user.isActive}
           isSelf={actor.id === user.id}
         />

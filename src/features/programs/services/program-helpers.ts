@@ -1,5 +1,11 @@
 import "server-only";
-import type { Role, VerificationStatus } from "@prisma/client";
+import {
+  OrganizerMemberRole,
+  OrganizerMemberStatus,
+  OrganizerType,
+  Role,
+  VerificationStatus,
+} from "@prisma/client";
 import type { z } from "zod";
 import { PROGRAM_COVER_MAX_BYTES } from "@/config/program";
 import { CLOUDINARY_FOLDERS } from "@/lib/cloudinary/folders";
@@ -58,6 +64,7 @@ export async function findVerifiedOrganizerByUserId(userId: string): Promise<{
   id: string;
   userRole: Role;
   verificationStatus: VerificationStatus;
+  memberRole?: OrganizerMemberRole;
 } | null> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
@@ -66,13 +73,39 @@ export async function findVerifiedOrganizerByUserId(userId: string): Promise<{
       organizerProfile: {
         select: { id: true, verificationStatus: true },
       },
+      organizerMemberships: {
+        where: {
+          status: OrganizerMemberStatus.ACTIVE,
+          organizer: {
+            type: OrganizerType.INSTITUTION,
+            verificationStatus: VerificationStatus.APPROVED,
+          },
+        },
+        orderBy: { createdAt: "asc" },
+        take: 1,
+        select: {
+          memberRole: true,
+          organizer: { select: { id: true, verificationStatus: true } },
+        },
+      },
     },
   });
-  if (!user?.organizerProfile) return null;
+  if (!user) return null;
+  if (user.organizerProfile) {
+    return {
+      id: user.organizerProfile.id,
+      userRole: user.role,
+      verificationStatus: user.organizerProfile.verificationStatus,
+      memberRole: OrganizerMemberRole.OWNER,
+    };
+  }
+  const membership = user.organizerMemberships[0];
+  if (!membership) return null;
   return {
-    id: user.organizerProfile.id,
-    userRole: user.role,
-    verificationStatus: user.organizerProfile.verificationStatus,
+    id: membership.organizer.id,
+    userRole: Role.ORGANIZER,
+    verificationStatus: membership.organizer.verificationStatus,
+    memberRole: membership.memberRole,
   };
 }
 

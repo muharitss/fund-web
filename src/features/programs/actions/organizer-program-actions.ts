@@ -2,11 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import { isVerifiedOrganizerUser } from "@/features/organizers/services/organizer-profile";
+import {
+  resolveOrganizerAccessForUser,
+  type OrganizerPermission,
+} from "@/features/organizers/services/organizer-members";
 import { createOrganizerProgram } from "@/features/programs/services/create-program";
 import { createProgramUpdate } from "@/features/programs/services/create-update";
 import { deleteProgramUpdate } from "@/features/programs/services/delete-update";
-import { findVerifiedOrganizerByUserId } from "@/features/programs/services/program-helpers";
 import {
   reopenRejectedProgram,
   submitProgramForReview,
@@ -23,15 +25,15 @@ export interface OrganizerProgramActionState {
   programId?: string;
 }
 
-async function resolveVerifiedOrganizer(userId: string) {
-  const organizer = await findVerifiedOrganizerByUserId(userId);
-  if (
-    !organizer ||
-    !isVerifiedOrganizerUser(organizer.userRole, organizer.verificationStatus)
-  ) {
+async function resolveVerifiedOrganizer(
+  userId: string,
+  permission: OrganizerPermission,
+) {
+  const access = await resolveOrganizerAccessForUser(userId, permission);
+  if (!access) {
     return null;
   }
-  return { id: organizer.id, userId };
+  return { id: access.organizerId, userId };
 }
 
 async function parseProgramFormData(formData: FormData) {
@@ -56,6 +58,7 @@ async function parseProgramFormData(formData: FormData) {
       endDate: formData.get("endDate") ?? undefined,
       supportingDocUrl: formData.get("supportingDocUrl") ?? undefined,
     },
+    packagesJson: formData.get("packagesJson") ?? undefined,
     coverFile,
   };
 }
@@ -66,14 +69,14 @@ export async function createProgramAction(
 ): Promise<OrganizerProgramActionState> {
   const [user, hdrs] = await Promise.all([requireUser(), headers()]);
   const ip = extractClientIp(hdrs);
-  const { input, coverFile } = await parseProgramFormData(formData);
+  const { input, packagesJson, coverFile } = await parseProgramFormData(formData);
 
   try {
     const result = await createOrganizerProgram(
       user.id,
       input,
       coverFile,
-      { ip },
+      { ip, packagesJson },
     );
 
     if (!result.ok) {
@@ -102,13 +105,13 @@ export async function updateProgramAction(
   formData: FormData,
 ): Promise<OrganizerProgramActionState> {
   const [user, hdrs] = await Promise.all([requireUser(), headers()]);
-  const organizer = await resolveVerifiedOrganizer(user.id);
+  const organizer = await resolveVerifiedOrganizer(user.id, "MANAGE_PROGRAMS");
   if (!organizer) {
     return { status: "error", message: "Akun organizer belum terverifikasi." };
   }
 
   const programId = String(formData.get("programId") ?? "").trim();
-  const { input, coverFile } = await parseProgramFormData(formData);
+  const { input, packagesJson, coverFile } = await parseProgramFormData(formData);
 
   try {
     const result = await updateOrganizerProgram(
@@ -116,7 +119,7 @@ export async function updateProgramAction(
       programId,
       input,
       coverFile,
-      { ip: extractClientIp(hdrs) },
+      { ip: extractClientIp(hdrs), packagesJson },
     );
 
     if (!result.ok) {
@@ -143,7 +146,7 @@ export async function submitProgramAction(
   formData: FormData,
 ): Promise<OrganizerProgramActionState> {
   const [user, hdrs] = await Promise.all([requireUser(), headers()]);
-  const organizer = await resolveVerifiedOrganizer(user.id);
+  const organizer = await resolveVerifiedOrganizer(user.id, "MANAGE_PROGRAMS");
   if (!organizer) {
     return { status: "error", message: "Akun organizer belum terverifikasi." };
   }
@@ -174,7 +177,7 @@ export async function reopenProgramAction(
   formData: FormData,
 ): Promise<OrganizerProgramActionState> {
   const [user, hdrs] = await Promise.all([requireUser(), headers()]);
-  const organizer = await resolveVerifiedOrganizer(user.id);
+  const organizer = await resolveVerifiedOrganizer(user.id, "MANAGE_PROGRAMS");
   if (!organizer) {
     return { status: "error", message: "Akun organizer belum terverifikasi." };
   }
@@ -201,7 +204,7 @@ export async function createProgramUpdateAction(
   formData: FormData,
 ): Promise<OrganizerProgramActionState> {
   const [user, hdrs] = await Promise.all([requireUser(), headers()]);
-  const organizer = await resolveVerifiedOrganizer(user.id);
+  const organizer = await resolveVerifiedOrganizer(user.id, "MANAGE_UPDATES");
   if (!organizer) {
     return { status: "error", message: "Akun organizer belum terverifikasi." };
   }
@@ -253,7 +256,7 @@ export async function editProgramUpdateAction(
   formData: FormData,
 ): Promise<OrganizerProgramActionState> {
   const [user, hdrs] = await Promise.all([requireUser(), headers()]);
-  const organizer = await resolveVerifiedOrganizer(user.id);
+  const organizer = await resolveVerifiedOrganizer(user.id, "MANAGE_UPDATES");
   if (!organizer) {
     return { status: "error", message: "Akun organizer belum terverifikasi." };
   }
@@ -287,7 +290,7 @@ export async function deleteProgramUpdateAction(
   formData: FormData,
 ): Promise<OrganizerProgramActionState> {
   const [user, hdrs] = await Promise.all([requireUser(), headers()]);
-  const organizer = await resolveVerifiedOrganizer(user.id);
+  const organizer = await resolveVerifiedOrganizer(user.id, "MANAGE_UPDATES");
   if (!organizer) {
     return { status: "error", message: "Akun organizer belum terverifikasi." };
   }

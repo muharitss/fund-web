@@ -7,6 +7,7 @@ import { ProgramListSkeleton } from "@/components/public/home-skeletons";
 import { SiteFooter } from "@/components/public/site-footer";
 import { UrlPagination } from "@/components/shared/url-pagination";
 import { EmptyState } from "@/components/ui/empty-state";
+import { listCampaignTags } from "@/features/programs/services/curate-program";
 import { listPrograms } from "@/features/programs/services/list-programs";
 import { getSiteSettings } from "@/features/settings/services/get-site-settings";
 import { parseProgramQuery } from "@/lib/validations/program-query";
@@ -65,9 +66,10 @@ async function ProgramResults({
 export default async function ProgramListPage({
   searchParams,
 }: ProgramListPageProps) {
-  const [rawParams, settings] = await Promise.all([
+  const [rawParams, settings, tags] = await Promise.all([
     searchParams,
     getSiteSettings(),
+    listCampaignTags(true),
   ]);
   const query = parseProgramQuery(rawParams);
 
@@ -81,7 +83,7 @@ export default async function ProgramListPage({
           </p>
         </div>
 
-        <ProgramFilters query={query} />
+        <ProgramFilters query={query} tags={tags} />
 
         <Suspense
           key={JSON.stringify(query)}

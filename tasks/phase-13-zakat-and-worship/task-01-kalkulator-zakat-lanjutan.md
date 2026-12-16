@@ -4,7 +4,7 @@
 - Phase: 13
 - Dependensi: phase-4/task-01, phase-4/task-02, phase-4/task-03
 - Estimasi: L
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Memperluas modul `/zakat` agar mendukung ragam zakat harta yang umum ditunaikan masyarakat Muslim Indonesia: **Zakat Emas & Perak**, **Zakat Perdagangan/Usaha**, **Zakat Investasi/Saham Syariah**, dan **Zakat Pertanian**, tetap berbasis parameter `ZakatCalculationConfig` yang ditetapkan admin.
@@ -38,22 +38,22 @@ Memperluas modul `/zakat` agar mendukung ragam zakat harta yang umum ditunaikan 
 - `tests/unit/zakat-advanced-calculators.test.ts`
 
 ## Acceptance Criteria
-- [ ] Seluruh perhitungan memakai aritmetika desimal presisi dan cocok dengan unit test.
-- [ ] Nominal pembayaran zakat tetap dihitung ulang di server dari input & `config` aktif.
-- [ ] Zakat tetap terpisah dari model `Donation` dan dicatat ke `FundType.ZAKAT`.
-- [ ] Tampilan mobile `/zakat` tetap rapi tanpa horizontal overflow.
-- [ ] Lint, typecheck, test terkait lulus.
+- [x] Seluruh perhitungan memakai aritmetika desimal presisi dan cocok dengan unit test.
+- [x] Nominal pembayaran zakat tetap dihitung ulang di server dari input & `config` aktif.
+- [x] Zakat tetap terpisah dari model `Donation` dan dicatat ke `FundType.ZAKAT`.
+- [x] Tampilan mobile `/zakat` tetap rapi tanpa horizontal overflow.
+- [x] Lint, typecheck, test terkait lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Tambahkan opsi *scrollable pill selector* pada tab jenis zakat di mobile agar 7 jenis zakat tetap rapi dan minimal target sentuh 44px.

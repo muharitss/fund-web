@@ -1,8 +1,9 @@
 import "server-only";
-import { ArticleStatus, AuditActorType, Role } from "@prisma/client";
+import { ArticleStatus, AuditActorType } from "@prisma/client";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import type { CurrentUser } from "@/lib/auth/guards";
+import { hasAdminPermission } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/prisma";
 
 export async function publishArticle(
@@ -11,7 +12,7 @@ export async function publishArticle(
   publishedAt?: Date | null,
   options: { ip?: string | null } = {},
 ): Promise<{ ok: true } | { ok: false; statusCode: 403 | 404 | 409; message: string }> {
-  if (!actor || actor.role !== Role.ADMIN) {
+  if (!hasAdminPermission(actor, "MODERATOR_MANAGE")) {
     return { ok: false, statusCode: 403, message: "Akses ditolak." };
   }
 
@@ -50,7 +51,7 @@ export async function unpublishArticle(
   articleId: string,
   options: { ip?: string | null } = {},
 ): Promise<{ ok: true } | { ok: false; statusCode: 403 | 404; message: string }> {
-  if (!actor || actor.role !== Role.ADMIN) {
+  if (!hasAdminPermission(actor, "MODERATOR_MANAGE")) {
     return { ok: false, statusCode: 403, message: "Akses ditolak." };
   }
 

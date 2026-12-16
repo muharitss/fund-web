@@ -3,12 +3,15 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { AdminSubRole } from "@prisma/client";
 import {
   ArrowLeftRight,
+  BarChart3,
   BookOpenText,
   Building2,
   Calculator,
   FileText,
+  Flag,
   FolderKanban,
   HeartHandshake,
   History,
@@ -18,19 +21,21 @@ import {
   Menu,
   MessageSquareHeart,
   Settings,
+  ShieldAlert,
   ShieldCheck,
   Users,
   Wallet,
   X,
 } from "lucide-react";
 import {
-  ADMIN_NAV_ITEMS,
   getAdminRouteMeta,
+  getVisibleAdminNavItems,
   isAdminNavItemActive,
   type AdminBreadcrumb,
   type AdminNavIconKey,
 } from "@/config/admin-navigation";
 import { logoutAction } from "@/features/auth/actions/auth-actions";
+import { ADMIN_SUB_ROLE_LABELS } from "@/lib/auth/permissions";
 import { cn } from "@/lib/utils/cn";
 import { Breadcrumbs } from "./breadcrumbs";
 
@@ -40,6 +45,7 @@ export interface AdminShellProps {
   title?: string;
   breadcrumbs?: AdminBreadcrumb[];
   userName?: string | null;
+  adminSubRole?: AdminSubRole | null;
   children: ReactNode;
 }
 
@@ -56,6 +62,10 @@ function renderAdminIcon(iconKey: AdminNavIconKey) {
       return <ArrowLeftRight className={cls} aria-hidden="true" />;
     case "zakat-config":
       return <Calculator className={cls} aria-hidden="true" />;
+    case "finance-report":
+      return <BarChart3 className={cls} aria-hidden="true" />;
+    case "reconcile":
+      return <ShieldAlert className={cls} aria-hidden="true" />;
     case "users":
       return <Users className={cls} aria-hidden="true" />;
     case "organizer":
@@ -68,6 +78,8 @@ function renderAdminIcon(iconKey: AdminNavIconKey) {
       return <FileText className={cls} aria-hidden="true" />;
     case "prayer":
       return <MessageSquareHeart className={cls} aria-hidden="true" />;
+    case "report":
+      return <Flag className={cls} aria-hidden="true" />;
     case "article":
       return <FileText className={cls} aria-hidden="true" />;
     case "ai":
@@ -83,6 +95,7 @@ export function AdminShell({
   title,
   breadcrumbs,
   userName,
+  adminSubRole,
   children,
 }: AdminShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -90,6 +103,8 @@ export function AdminShell({
   const routeMeta = getAdminRouteMeta(pathname);
   const resolvedTitle = title ?? routeMeta.title;
   const resolvedBreadcrumbs = breadcrumbs ?? routeMeta.breadcrumbs;
+  const visibleNavItems = getVisibleAdminNavItems(adminSubRole);
+  const subRoleLabel = ADMIN_SUB_ROLE_LABELS[adminSubRole ?? AdminSubRole.SUPER_ADMIN];
 
   const sidebarContent = (
     <div className="flex h-full flex-col">
@@ -111,7 +126,7 @@ export function AdminShell({
         </button>
       </div>
       <nav aria-label="Menu admin" className="flex-1 space-y-1 overflow-y-auto p-3">
-        {ADMIN_NAV_ITEMS.map((item) => {
+        {visibleNavItems.map((item) => {
           if (item.disabled) {
             return (
               <span
@@ -196,6 +211,9 @@ export function AdminShell({
             </h1>
           </div>
           <div className="flex items-center gap-3">
+            <span className="hidden rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-ink-700 md:inline">
+              {subRoleLabel}
+            </span>
             {userName && (
               <span className="hidden truncate text-xs font-medium text-ink-500 sm:inline">
                 {userName}

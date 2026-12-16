@@ -1,12 +1,14 @@
 import "server-only";
 import {
   AuditActorType,
+  OrganizerMemberRole,
   ProgramStatus,
   Role,
   VerificationStatus,
 } from "@prisma/client";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
+import { hasOrganizerPermission } from "@/features/organizers/services/organizer-members";
 import { isVerifiedOrganizerUser } from "@/features/organizers/services/organizer-profile";
 import {
   deleteCloudinaryAsset,
@@ -17,6 +19,11 @@ import { parseJakartaDateBoundary } from "@/lib/utils/format";
 import { sanitizeHtml } from "@/lib/utils/sanitize";
 import { generateUniqueSlug } from "@/lib/utils/slug";
 import { saveProgramSchema } from "@/lib/validations/program";
+import {
+  parsePackagesJson,
+  type ProgramPackageInput,
+} from "@/lib/validations/program-package";
+import { syncProgramPackagesInTx } from "./program-packages";
 import {
   extractZodFieldErrors,
   findVerifiedOrganizerByUserId,
@@ -32,6 +39,7 @@ export interface CreateProgramRepository {
     id: string;
     userRole: Role;
     verificationStatus: VerificationStatus;
+    memberRole?: OrganizerMemberRole;
   } | null>;
   categoryExists(categoryId: string): Promise<boolean>;
   slugExists(slug: string): Promise<boolean>;
@@ -49,6 +57,7 @@ export interface CreateProgramRepository {
     startDate: Date;
     endDate: Date | null;
     supportingDocUrl: string | null;
+    packages?: ProgramPackageInput[];
     ip?: string | null;
   }): Promise<{ id: string; slug: string }>;
 }
@@ -90,6 +99,10 @@ const prismaRepo: CreateProgramRepository = {
         select: { id: true, slug: true },
       });
 
+      if (input.packages && input.packages.length > 0) {
+        await syncProgramPackagesInTx(tx, program.id, input.packages);
+      }
+
       await writeAuditLog(tx, {
         actorId: input.userId,
         actorType: AuditActorType.USER,
@@ -122,7 +135,7 @@ export async function createOrganizerProgram(
   userId: string,
   rawInput: unknown,
   coverFile: CoverUploadInput | null,
-  context: { ip?: string | null } = {},
+  context: { ip?: string | null; packagesJson?: unknown } = {},
   deps: {
     repo?: CreateProgramRepository;
     isStorageConfigured?: () => boolean;
@@ -138,12 +151,16 @@ export async function createOrganizerProgram(
   const organizer = await repo.findVerifiedOrganizerByUserId(userId);
   if (
     !organizer ||
-    !isVerifiedOrganizerUser(organizer.userRole, organizer.verificationStatus)
+    !isVerifiedOrganizerUser(organizer.userRole, organizer.verificationStatus) ||
+    !hasOrganizerPermission(
+      organizer.memberRole ?? OrganizerMemberRole.OWNER,
+      "MANAGE_PROGRAMS",
+    )
   ) {
     return {
       ok: false,
       statusCode: 403,
-      message: "Hanya organizer terverifikasi yang dapat membuat program.",
+      message: "Hanya organizer atau editor program terverifikasi yang dapat membuat program.",
     };
   }
 
@@ -154,6 +171,16 @@ export async function createOrganizerProgram(
       statusCode: 400,
       message: "Data program belum lengkap atau tidak valid.",
       fieldErrors: extractZodFieldErrors(parsed.error),
+    };
+  }
+
+  const parsedPackages = parsePackagesJson(context.packagesJson);
+  if (!parsedPackages.ok) {
+    return {
+      ok: false,
+      statusCode: 400,
+      message: parsedPackages.message,
+      fieldErrors: { packages: parsedPackages.message },
     };
   }
 
@@ -204,6 +231,7 @@ export async function createOrganizerProgram(
           startDate,
           endDate,
           supportingDocUrl: parsed.data.supportingDocUrl ?? null,
+          packages: parsedPackages.packages,
           ip: context.ip,
         });
         return { ok: true, programId: created.id, slug: created.slug };

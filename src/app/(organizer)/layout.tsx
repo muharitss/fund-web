@@ -1,11 +1,14 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { OrganizerType } from "@prisma/client";
 import { ArrowLeft } from "lucide-react";
 import { MobileHeader } from "@/components/shared/mobile-header";
 import { MobileShell } from "@/components/shared/mobile-shell";
-import { isVerifiedOrganizerUser } from "@/features/organizers/services/organizer-profile";
+import {
+  hasOrganizerPermission,
+  resolveOrganizerAccessForUser,
+} from "@/features/organizers/services/organizer-members";
 import { requirePageUser } from "@/lib/auth/guards";
-import { prisma } from "@/lib/db/prisma";
 
 export default async function OrganizerLayout({
   children,
@@ -13,15 +16,12 @@ export default async function OrganizerLayout({
   children: ReactNode;
 }) {
   const user = await requirePageUser("/organizer");
-  const organizerProfile = await prisma.organizerProfile.findUnique({
-    where: { userId: user.id },
-    select: { verificationStatus: true },
-  });
+  const access = await resolveOrganizerAccessForUser(user.id);
 
-  const isVerifiedOrganizer = isVerifiedOrganizerUser(
-    user.role,
-    organizerProfile?.verificationStatus,
-  );
+  const canViewFinance = access
+    ? hasOrganizerPermission(access.memberRole, "VIEW_FINANCE")
+    : false;
+  const canViewTeam = access?.organizerType === OrganizerType.INSTITUTION;
 
   return (
     <MobileShell
@@ -40,35 +40,47 @@ export default async function OrganizerLayout({
               </Link>
             }
           />
-          {isVerifiedOrganizer && (
+          {access && (
             <nav
               aria-label="Navigasi organizer"
-              className="flex items-center gap-1 border-b border-border-subtle px-4 py-2 text-xs font-semibold"
+              className="flex flex-wrap items-center gap-1 border-b border-border-subtle px-4 py-2 text-xs font-semibold"
             >
               <Link
                 href="/organizer"
-                className="inline-flex min-h-9 items-center rounded-lg px-3 text-ink-700 hover:bg-slate-100"
+                className="inline-flex min-h-9 items-center rounded-lg px-2.5 text-ink-700 hover:bg-slate-100"
               >
                 Ringkasan
               </Link>
               <Link
                 href="/organizer/program"
-                className="inline-flex min-h-9 items-center rounded-lg px-3 text-ink-700 hover:bg-slate-100"
+                className="inline-flex min-h-9 items-center rounded-lg px-2.5 text-ink-700 hover:bg-slate-100"
               >
                 Program
               </Link>
-              <Link
-                href="/organizer/pencairan"
-                className="inline-flex min-h-9 items-center rounded-lg px-3 text-ink-700 hover:bg-slate-100"
-              >
-                Pencairan
-              </Link>
-              <Link
-                href="/organizer/profil"
-                className="inline-flex min-h-9 items-center rounded-lg px-3 text-ink-700 hover:bg-slate-100"
-              >
-                Profil
-              </Link>
+              {canViewFinance && (
+                <Link
+                  href="/organizer/pencairan"
+                  className="inline-flex min-h-9 items-center rounded-lg px-2.5 text-ink-700 hover:bg-slate-100"
+                >
+                  Pencairan
+                </Link>
+              )}
+              {canViewTeam && (
+                <Link
+                  href="/organizer/tim"
+                  className="inline-flex min-h-9 items-center rounded-lg px-2.5 text-ink-700 hover:bg-slate-100"
+                >
+                  Tim
+                </Link>
+              )}
+              {access.isOwner && (
+                <Link
+                  href="/organizer/profil"
+                  className="inline-flex min-h-9 items-center rounded-lg px-2.5 text-ink-700 hover:bg-slate-100"
+                >
+                  Profil
+                </Link>
+              )}
             </nav>
           )}
         </div>

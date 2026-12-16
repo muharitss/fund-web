@@ -2,11 +2,12 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Role } from "@prisma/client";
+import { AdminSubRole, Role } from "@prisma/client";
 import { ConfirmDialog } from "@/components/admin/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import {
+  changeAdminSubRoleAction,
   changeUserRoleAction,
   setUserActiveAction,
 } from "@/features/users/actions/admin-user-actions";
@@ -14,6 +15,7 @@ import {
 export interface UserAdminActionsProps {
   userId: string;
   currentRole: Role;
+  currentAdminSubRole?: AdminSubRole | null;
   isActive: boolean;
   isSelf: boolean;
 }
@@ -25,15 +27,25 @@ const ROLE_OPTIONS = [
   { value: Role.ADMIN, label: "ADMIN" },
 ];
 
+const SUB_ROLE_OPTIONS = [
+  { value: AdminSubRole.SUPER_ADMIN, label: "SUPER_ADMIN (Akses Penuh)" },
+  { value: AdminSubRole.FINANCE, label: "FINANCE (Keuangan & Pencairan)" },
+  { value: AdminSubRole.VERIFIER, label: "VERIFIER (Organizer & Program)" },
+  { value: AdminSubRole.MODERATOR, label: "MODERATOR (Doa, Artikel & AI)" },
+];
+
 export function UserAdminActions({
   userId,
   currentRole,
+  currentAdminSubRole,
   isActive,
   isSelf,
 }: UserAdminActionsProps) {
   const router = useRouter();
+  const initialSubRole = currentAdminSubRole ?? AdminSubRole.SUPER_ADMIN;
   const [selectedRole, setSelectedRole] = useState<Role>(currentRole);
-  const [dialog, setDialog] = useState<"role" | "active" | null>(null);
+  const [selectedSubRole, setSelectedSubRole] = useState<AdminSubRole>(initialSubRole);
+  const [dialog, setDialog] = useState<"role" | "subrole" | "active" | null>(null);
   const [isPending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{
     ok: boolean;
@@ -46,8 +58,24 @@ export function UserAdminActions({
       const res = await changeUserRoleAction({
         userId,
         newRole: selectedRole,
+        adminSubRole: selectedRole === Role.ADMIN ? selectedSubRole : undefined,
         reason,
         adminPassword: password || undefined,
+      });
+      setFeedback(res);
+      if (res.ok) {
+        setDialog(null);
+        router.refresh();
+      }
+    });
+  }
+
+  function handleConfirmSubRole({ reason }: { reason: string }) {
+    startTransition(async () => {
+      const res = await changeAdminSubRoleAction({
+        userId,
+        newSubRole: selectedSubRole,
+        reason,
       });
       setFeedback(res);
       if (res.ok) {
@@ -83,6 +111,16 @@ export function UserAdminActions({
             options={ROLE_OPTIONS}
           />
         </div>
+        {(selectedRole === Role.ADMIN || currentRole === Role.ADMIN) && (
+          <div className="w-64">
+            <Select
+              label="Sub-Role Admin (Segregation of Duties)"
+              value={selectedSubRole}
+              onChange={(e) => setSelectedSubRole(e.target.value as AdminSubRole)}
+              options={SUB_ROLE_OPTIONS}
+            />
+          </div>
+        )}
         <Button
           type="button"
           size="sm"
@@ -91,6 +129,17 @@ export function UserAdminActions({
         >
           Simpan Role
         </Button>
+        {currentRole === Role.ADMIN && selectedRole === Role.ADMIN && (
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            disabled={selectedSubRole === initialSubRole || isPending}
+            onClick={() => setDialog("subrole")}
+          >
+            Simpan Sub-Role
+          </Button>
+        )}
         <Button
           type="button"
           size="sm"
@@ -136,6 +185,18 @@ export function UserAdminActions({
         requirePassword={selectedRole === Role.ADMIN}
         loading={isPending}
         onConfirm={handleConfirmRole}
+      />
+
+      <ConfirmDialog
+        open={dialog === "subrole"}
+        onClose={() => setDialog(null)}
+        title={`Ubah Sub-Role Admin menjadi ${selectedSubRole}`}
+        description="Perubahan sub-role langsung memperbarui izin sesi admin target dan dicatat di audit log."
+        confirmLabel="Simpan Sub-Role"
+        confirmVariant="primary"
+        requireReason
+        loading={isPending}
+        onConfirm={handleConfirmSubRole}
       />
 
       <ConfirmDialog

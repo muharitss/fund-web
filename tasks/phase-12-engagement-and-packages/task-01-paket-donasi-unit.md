@@ -4,7 +4,7 @@
 - Phase: 12
 - Dependensi: phase-3/task-01, phase-6/task-02, phase-7/task-02
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Menambahkan opsi **paket donasi terikat dampak** (misalnya *1 Mushaf = Rp100.000*, *1 Paket Pangan = Rp150.000*, *1 m² Wakaf = Rp500.000*) pada program tertentu agar donatur lebih mudah memahami dampak nyatanya.
@@ -38,21 +38,21 @@ Menambahkan opsi **paket donasi terikat dampak** (misalnya *1 Mushaf = Rp100.000
 - `tests/integration/donation-package.test.ts`
 
 ## Acceptance Criteria
-- [ ] Nominal transaksi berbasis paket dihitung di server dari `unitAmount * quantity`.
-- [ ] Perubahan harga paket tidak memengaruhi record `Donation` yang sudah ada.
-- [ ] Opsi nominal bebas tetap tersedia dan checkout guest/user tetap mulus.
-- [ ] Lint, typecheck, test terkait lulus.
+- [x] Nominal transaksi berbasis paket dihitung di server dari `unitAmount * quantity`.
+- [x] Perubahan harga paket tidak memengaruhi record `Donation` yang sudah ada.
+- [x] Opsi nominal bebas tetap tersedia dan checkout guest/user tetap mulus.
+- [x] Lint, typecheck, test terkait lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Gunakan aritmetika `Decimal` atau integer rupiah presisi untuk perkalian `unitAmount * quantity`.

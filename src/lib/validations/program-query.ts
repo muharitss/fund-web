@@ -24,6 +24,15 @@ export const programQuerySchema = z.object({
       z.nativeEnum(ProgramCategoryType).optional(),
     )
     .catch(undefined),
+  tag: stringOrUndefined
+    .transform((val) => (val ? val.toLowerCase().slice(0, 64) : undefined))
+    .catch(undefined),
+  mendesak: z
+    .preprocess((value) => {
+      const first = Array.isArray(value) ? value[0] : value;
+      return first === "1" || first === "true" ? true : undefined;
+    }, z.boolean().optional())
+    .catch(undefined),
   status: z
     .preprocess(
       (value) => (Array.isArray(value) ? value[0] : value),

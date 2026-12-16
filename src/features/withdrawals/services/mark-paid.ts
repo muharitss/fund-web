@@ -12,6 +12,7 @@ import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { recordLedgerEntry } from "@/features/ledger/services/record-ledger-entry";
 import { createNotification } from "@/features/notifications/services/notifications";
 import type { CurrentUser } from "@/lib/auth/guards";
+import { hasAdminPermission } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/prisma";
 import { markWithdrawalPaidSchema } from "@/lib/validations/withdrawal";
 import { canTransitionWithdrawalStatus } from "../withdrawal-status";
@@ -149,11 +150,11 @@ export async function markWithdrawalPaid(
   options: { ip?: string | null; enforceDualControl?: boolean } = {},
   deps: { repo?: MarkPaidRepository } = {},
 ): Promise<MarkPaidResult> {
-  if (!actor || actor.role !== Role.ADMIN) {
+  if (!hasAdminPermission(actor, "FINANCE_MANAGE")) {
     return {
       ok: false,
       statusCode: 403,
-      message: "Hanya admin yang dapat menandai pencairan sebagai lunas.",
+      message: "Hanya admin keuangan yang dapat menandai pencairan sebagai lunas.",
     };
   }
 

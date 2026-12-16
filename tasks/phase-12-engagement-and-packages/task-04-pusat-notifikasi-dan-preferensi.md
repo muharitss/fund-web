@@ -4,7 +4,7 @@
 - Phase: 12
 - Dependensi: phase-5/task-01, phase-5/task-05
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Mengembangkan fitur notifikasi yang saat ini baru berupa kartu ringkas di `/akun` menjadi **Pusat Notifikasi lengkap** (`/akun/notifikasi`) dengan filter, *mark as read*, badge unread, serta pengaturan preferensi notifikasi user.
@@ -38,21 +38,21 @@ Mengembangkan fitur notifikasi yang saat ini baru berupa kartu ringkas di `/akun
 - `tests/integration/notifications-center.test.ts`
 
 ## Acceptance Criteria
-- [ ] User hanya dapat membaca/mengubah notifikasi dan preferensi miliknya sendiri.
-- [ ] `actionUrl` divalidasi agar tidak bisa menjadi open-redirect ke domain eksternal.
-- [ ] Tombol *"Tandai semua dibaca"* berfungsi akurat.
-- [ ] Lint, typecheck, test terkait lulus.
+- [x] User hanya dapat membaca/mengubah notifikasi dan preferensi miliknya sendiri.
+- [x] `actionUrl` divalidasi agar tidak bisa menjadi open-redirect ke domain eksternal.
+- [x] Tombol *"Tandai semua dibaca"* berfungsi akurat.
+- [x] Lint, typecheck, test terkait lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Perhatikan pemanggilan `createNotification` yang sudah ada di fitur lain agar tetap kompatibel dengan default `category`.

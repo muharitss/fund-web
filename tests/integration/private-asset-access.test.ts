@@ -59,6 +59,15 @@ vi.mock("@/lib/auth/guards", () => {
       }
       return mockAuthState.user;
     },
+    requireAdminPermission: async () => {
+      if (!mockAuthState.user) {
+        throw new UnauthorizedError();
+      }
+      if (mockAuthState.user.role !== Role.ADMIN) {
+        throw new ForbiddenError();
+      }
+      return mockAuthState.user;
+    },
   };
 });
 

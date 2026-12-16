@@ -1,8 +1,9 @@
 import "server-only";
-import { AuditActorType, Prisma, Role } from "@prisma/client";
+import { AuditActorType, Prisma } from "@prisma/client";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import type { CurrentUser } from "@/lib/auth/guards";
+import { hasAdminPermission } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/prisma";
 import {
   normalizeIndonesianPhone,
@@ -65,8 +66,8 @@ export async function updateSiteSettings(
   | { ok: true }
   | { ok: false; statusCode: 400 | 403; message: string }
 > {
-  if (!actor || actor.role !== Role.ADMIN) {
-    return { ok: false, statusCode: 403, message: "Hanya admin yang dapat mengubah pengaturan situs." };
+  if (!hasAdminPermission(actor, "SETTINGS_MANAGE")) {
+    return { ok: false, statusCode: 403, message: "Hanya super admin yang dapat mengubah pengaturan situs." };
   }
 
   const parsed = siteSettingsInputSchema.safeParse(rawInput);
@@ -99,6 +100,9 @@ export async function updateSiteSettings(
       key: "legal.items",
       value: data.legalItems as unknown as Prisma.InputJsonValue,
     },
+    { key: "banner.isActive", value: data.bannerIsActive },
+    { key: "banner.text", value: data.bannerText ?? "" },
+    { key: "banner.linkUrl", value: data.bannerLinkUrl ?? "" },
   ];
 
   const repo = deps.repo ?? prismaRepo;

@@ -4,7 +4,7 @@
 - Phase: 14
 - Dependensi: phase-14/task-04
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Membantu fundraiser dan donatur menyebarkan program lebih efektif melalui **Share Kit** berisi template caption siap salin (WhatsApp/Instagram) serta **gambar poster / OpenGraph card dinamis** yang memuat judul program, progres terkini, dan ajakan berdonasi.
@@ -33,20 +33,20 @@ Membantu fundraiser dan donatur menyebarkan program lebih efektif melalui **Shar
 - `tests/integration/og-program-card.test.ts`
 
 ## Acceptance Criteria
-- [ ] Endpoint `/api/og/program/[slug]` menghasilkan PNG valid untuk program aktif dan 404 untuk program draft/rejected.
-- [ ] Fundraiser dapat menyalin caption dan mengunduh/membagikan poster langsung dari ponsel.
-- [ ] Lint, typecheck, test terkait lulus.
+- [x] Endpoint `/api/og/program/[slug]` menghasilkan PNG valid untuk program aktif dan 404 untuk program draft/rejected.
+- [x] Fundraiser dapat menyalin caption dan mengunduh/membagikan poster langsung dari ponsel.
+- [x] Lint, typecheck, test terkait lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Uji tampilan OG image pada rasio 1200x630 (OpenGraph) dan opsi rasio vertikal/square untuk status WhatsApp jika disediakan.

@@ -4,7 +4,7 @@
 - Phase: 15
 - Dependensi: phase-7/task-01, phase-7/task-04
 - Estimasi: L
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Memecah hak akses internal pengelola `/admin` agar mendukung **pemisahan tugas (*segregation of duties*)** — misalnya antara **Super Admin**, **Finance/Bendahara**, **Verifikator Program & Lembaga**, dan **Moderator Konten & AI** — dengan enforcement penuh di server.
@@ -41,22 +41,22 @@ Memecah hak akses internal pengelola `/admin` agar mendukung **pemisahan tugas (
 - `tests/security/admin-rbac.test.ts`
 
 ## Acceptance Criteria
-- [ ] `FINANCE` ditolak (403) saat mencoba approve organizer/program.
-- [ ] `VERIFIER` ditolak (403) saat mencoba approve/pay `Withdrawal` atau membuat `FinancialLedger` adjustment.
-- [ ] `MODERATOR` tidak dapat mengakses dokumen privat organizer atau transaksi keuangan sensitif.
-- [ ] Tidak bisa mencabut satu-satunya `SUPER_ADMIN` aktif.
-- [ ] Lint, typecheck, test terkait lulus.
+- [x] `FINANCE` ditolak (403) saat mencoba approve organizer/program.
+- [x] `VERIFIER` ditolak (403) saat mencoba approve/pay `Withdrawal` atau membuat `FinancialLedger` adjustment.
+- [x] `MODERATOR` tidak dapat mengakses dokumen privat organizer atau transaksi keuangan sensitif.
+- [x] Tidak bisa mencabut satu-satunya `SUPER_ADMIN` aktif.
+- [x] Lint, typecheck, test terkait lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Pastikan admin hasil `bootstrap-production.ts` dan seed default mendapat `SUPER_ADMIN` secara otomatis.

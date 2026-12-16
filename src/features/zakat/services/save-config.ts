@@ -1,7 +1,8 @@
 import "server-only";
-import { AuditActorType, Prisma, Role } from "@prisma/client";
+import { AdminSubRole, AuditActorType, Prisma, Role } from "@prisma/client";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
+import { hasAdminPermission } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/prisma";
 import {
   zakatConfigInputSchema,
@@ -27,13 +28,21 @@ function toAuditSnapshot(config: ActiveZakatConfig): Prisma.InputJsonValue {
     isActive: config.isActive,
     effectiveFrom: config.effectiveFrom,
     goldPricePerGram: config.goldPricePerGram,
+    silverPricePerGram: config.silverPricePerGram,
     nisabGoldGrams: config.nisabGoldGrams,
+    nisabSilverGrams: config.nisabSilverGrams,
     nisabIncomeMonthly: config.nisabIncomeMonthly,
     nisabMaal: config.nisabMaal,
+    nisabAgricultureKg: config.nisabAgricultureKg,
+    agricultureCommodityPricePerKg: config.agricultureCommodityPricePerKg,
     rateIncome: config.rateIncome,
     rateMaal: config.rateMaal,
+    rateAgricultureRain: config.rateAgricultureRain,
+    rateAgricultureIrrigated: config.rateAgricultureIrrigated,
     fitrahAmountPerPerson: config.fitrahAmountPerPerson,
     fitrahRiceKgPerPerson: config.fitrahRiceKgPerPerson,
+    fidyahAmountPerDay: config.fidyahAmountPerDay,
+    kafaratMealUnitAmount: config.kafaratMealUnitAmount,
     hijriYear: config.hijriYear,
     sourceNote: config.sourceNote,
   };
@@ -59,16 +68,26 @@ const prismaRepo: SaveZakatConfigRepository = {
           isActive: true,
           effectiveFrom: data.effectiveFrom,
           goldPricePerGram: String(data.goldPricePerGram),
+          silverPricePerGram: String(data.silverPricePerGram),
           nisabGoldGrams: String(data.nisabGoldGrams),
+          nisabSilverGrams: String(data.nisabSilverGrams),
           nisabIncomeMonthly: String(data.nisabIncomeMonthly),
           nisabMaal: String(data.nisabMaal),
+          nisabAgricultureKg: String(data.nisabAgricultureKg),
+          agricultureCommodityPricePerKg: String(
+            data.agricultureCommodityPricePerKg,
+          ),
           rateIncome: String(data.rateIncome),
           rateMaal: String(data.rateMaal),
+          rateAgricultureRain: String(data.rateAgricultureRain),
+          rateAgricultureIrrigated: String(data.rateAgricultureIrrigated),
           fitrahAmountPerPerson: String(data.fitrahAmountPerPerson),
           fitrahRiceKgPerPerson:
             data.fitrahRiceKgPerPerson !== null
               ? String(data.fitrahRiceKgPerPerson)
               : null,
+          fidyahAmountPerDay: String(data.fidyahAmountPerDay),
+          kafaratMealUnitAmount: String(data.kafaratMealUnitAmount),
           hijriYear: data.hijriYear,
           sourceNote: data.sourceNote,
           createdById: actorId,
@@ -93,7 +112,7 @@ const prismaRepo: SaveZakatConfigRepository = {
 };
 
 export interface SaveZakatConfigContext {
-  actor: { id: string; role: Role } | null;
+  actor: { id: string; role: Role; adminSubRole?: AdminSubRole | null } | null;
   ip?: string | null;
 }
 
@@ -119,11 +138,11 @@ export async function saveAndActivateZakatConfig(
     };
   }
 
-  if (context.actor.role !== Role.ADMIN) {
+  if (!hasAdminPermission(context.actor, "FINANCE_MANAGE")) {
     return {
       ok: false,
       statusCode: 403,
-      message: "Hanya admin yang dapat mengubah konfigurasi nisab zakat.",
+      message: "Hanya admin keuangan yang dapat mengubah konfigurasi nisab zakat.",
     };
   }
 

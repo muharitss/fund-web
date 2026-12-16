@@ -1,5 +1,10 @@
 import "server-only";
-import { AuditActorType, Role, WithdrawalStatus } from "@prisma/client";
+import {
+  AuditActorType,
+  FundType,
+  WithdrawalStatus,
+  ZakatAsnaf,
+} from "@prisma/client";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import {
@@ -7,6 +12,7 @@ import {
   toMoneyCents,
 } from "@/features/withdrawals/services/get-available-balance";
 import type { CurrentUser } from "@/lib/auth/guards";
+import { hasAdminPermission } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/prisma";
 import { createDistributionSchema } from "@/lib/validations/distribution";
 
@@ -19,7 +25,9 @@ export interface CreateDistributionRepository {
     distributedAt: Date;
     recipientDescription: string;
     description: string;
-    fundType: "DONATION" | "ZAKAT";
+    fundType: FundType;
+    zakatAsnaf: ZakatAsnaf | null;
+    beneficiaryCount: number | null;
     isDemo: boolean;
     ip?: string | null;
   }): Promise<
@@ -94,6 +102,8 @@ const prismaRepo: CreateDistributionRepository = {
           recipientDescription: input.recipientDescription,
           description: input.description,
           fundType: input.fundType,
+          zakatAsnaf: input.fundType === FundType.ZAKAT ? input.zakatAsnaf : null,
+          beneficiaryCount: input.beneficiaryCount,
           createdById: input.actorId,
           isDemo: input.isDemo,
         },
@@ -109,6 +119,9 @@ const prismaRepo: CreateDistributionRepository = {
         after: {
           programId: input.programId,
           amount: input.amount,
+          fundType: input.fundType,
+          zakatAsnaf: input.fundType === FundType.ZAKAT ? input.zakatAsnaf : null,
+          beneficiaryCount: input.beneficiaryCount,
           distributedAt: input.distributedAt.toISOString(),
           isDemo: input.isDemo,
         },
@@ -128,7 +141,7 @@ export async function createDistribution(
   | { ok: true; distributionId: string }
   | { ok: false; statusCode: 400 | 403 | 404 | 409; message: string }
 > {
-  if (!actor || actor.role !== Role.ADMIN) {
+  if (!hasAdminPermission(actor, "FINANCE_MANAGE")) {
     return {
       ok: false,
       statusCode: 403,
@@ -149,6 +162,8 @@ export async function createDistribution(
   return repo.createInTx({
     actorId: actor.id,
     ...parsed.data,
+    zakatAsnaf:
+      parsed.data.fundType === FundType.ZAKAT ? parsed.data.zakatAsnaf : null,
     ip: options.ip,
   });
 }

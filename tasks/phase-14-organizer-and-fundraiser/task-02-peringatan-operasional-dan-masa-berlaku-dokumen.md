@@ -4,7 +4,7 @@
 - Phase: 14
 - Dependensi: phase-6/task-03, phase-6/task-04, phase-7/task-05
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Menambahkan sistem peringatan proaktif di portal Organizer dan Admin terkait deadline program yang mendekat, keterlambatan kabar/LPJ setelah pencairan, serta masa berlaku (`expiresAt`) dokumen legalitas organizer.
@@ -37,20 +37,20 @@ Menambahkan sistem peringatan proaktif di portal Organizer dan Admin terkait dea
 - `tests/integration/organizer-operational-alerts.test.ts`
 
 ## Acceptance Criteria
-- [ ] Peringatan di `/organizer` akurat sesuai status program, pencairan, dan dokumen.
-- [ ] Admin dapat menandai masa berlaku dokumen dan mengirim permintaan pembaruan ke organizer.
-- [ ] Lint, typecheck, test terkait lulus.
+- [x] Peringatan di `/organizer` akurat sesuai status program, pencairan, dan dokumen.
+- [x] Admin dapat menandai masa berlaku dokumen dan mengirim permintaan pembaruan ke organizer.
+- [x] Lint, typecheck, test terkait lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Gunakan zona waktu `Asia/Jakarta` saat menampilkan tanggal kedaluwarsa ke organizer dan admin.

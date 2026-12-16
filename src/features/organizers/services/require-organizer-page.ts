@@ -1,8 +1,18 @@
 import "server-only";
-import { Role, VerificationStatus } from "@prisma/client";
+import {
+  OrganizerMemberRole,
+  OrganizerType,
+  Role,
+  VerificationStatus,
+} from "@prisma/client";
 import { redirect } from "next/navigation";
 import { requirePageUser, type CurrentUser } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db/prisma";
+import {
+  hasOrganizerPermission,
+  resolveOrganizerAccessForUser,
+  type OrganizerPermission,
+} from "./organizer-members";
 import { isVerifiedOrganizerUser } from "./organizer-profile";
 
 export { isVerifiedOrganizerUser };
@@ -12,33 +22,51 @@ export interface VerifiedOrganizerContext {
   organizer: {
     id: string;
     name: string;
+    type: OrganizerType;
     verificationStatus: VerificationStatus;
   };
+  memberRole: OrganizerMemberRole;
+  isOwner: boolean;
 }
 
 /**
- * Guard halaman dashboard/program organizer berbasis status DB terbaru.
- * Admin tanpa profil organizer terverifikasi diarahkan ke `/admin/organizer` sesuai spesifikasi task-04.
+ * Guard halaman dashboard/program organizer berbasis status DB terbaru dan peran tim operator.
+ * Admin tanpa profil organizer terverifikasi/keanggotaan diarahkan ke `/admin/organizer`.
  */
 export async function requireVerifiedOrganizerPage(
   callbackUrl: string,
+  requiredPermission?: OrganizerPermission,
 ): Promise<VerifiedOrganizerContext> {
   const user = await requirePageUser(callbackUrl);
+  const access = await resolveOrganizerAccessForUser(user.id);
+
+  if (access) {
+    if (
+      requiredPermission &&
+      !hasOrganizerPermission(access.memberRole, requiredPermission)
+    ) {
+      redirect("/organizer");
+    }
+
+    return {
+      user,
+      organizer: {
+        id: access.organizerId,
+        name: access.organizerName,
+        type: access.organizerType,
+        verificationStatus: access.verificationStatus,
+      },
+      memberRole: access.memberRole,
+      isOwner: access.isOwner,
+    };
+  }
+
   const organizerProfile = await prisma.organizerProfile.findUnique({
     where: { userId: user.id },
-    select: {
-      id: true,
-      name: true,
-      verificationStatus: true,
-    },
+    select: { id: true },
   });
 
-  const verified = isVerifiedOrganizerUser(
-    user.role,
-    organizerProfile?.verificationStatus,
-  );
-
-  if (user.role === Role.ADMIN && !verified) {
+  if (user.role === Role.ADMIN) {
     redirect("/admin/organizer");
   }
 
@@ -46,12 +74,5 @@ export async function requireVerifiedOrganizerPage(
     redirect("/organizer/daftar");
   }
 
-  if (!verified) {
-    redirect("/organizer/profil");
-  }
-
-  return {
-    user,
-    organizer: organizerProfile,
-  };
+  redirect("/organizer/profil");
 }

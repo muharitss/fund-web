@@ -4,7 +4,7 @@
 - Phase: 12
 - Dependensi: phase-11/task-01, phase-12/task-04, phase-6/task-07, phase-7/task-06
 - Estimasi: L
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Menghubungkan siklus transaksi dan penyaluran program dengan pengiriman notifikasi otomatis kepada donatur/muzakki (bukti `PAID`, pengingat `PENDING`, dan pemberitahuan saat program yang pernah didonasi menerbitkan kabar terbaru atau laporan penyaluran).
@@ -37,22 +37,22 @@ Menghubungkan siklus transaksi dan penyaluran program dengan pengiriman notifika
 - `tests/integration/transactional-notifications.test.ts`
 
 ## Acceptance Criteria
-- [ ] Webhook duplikat tidak mengirim notifikasi ganda.
-- [ ] Kegagalan provider email/WA tidak menggagalkan proses settlement pembayaran Midtrans.
-- [ ] User yang menonaktifkan `emailProgramUpdate` tidak dikirimi email kabar program.
-- [ ] Endpoint cron terproteksi secret header (`CRON_SECRET` / timing-safe compare).
-- [ ] Lint, typecheck, test terkait lulus.
+- [x] Webhook duplikat tidak mengirim notifikasi ganda.
+- [x] Kegagalan provider email/WA tidak menggagalkan proses settlement pembayaran Midtrans.
+- [x] User yang menonaktifkan `emailProgramUpdate` tidak dikirimi email kabar program.
+- [x] Endpoint cron terproteksi secret header (`CRON_SECRET` / timing-safe compare).
+- [x] Lint, typecheck, test terkait lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Pastikan link berhenti berlangganan (*unsubscribe*) menggunakan token bertanda tangan HMAC tanpa memerlukan login.

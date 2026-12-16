@@ -21,6 +21,7 @@ export interface FilterBarProps {
   searchValue?: string;
   selects?: FilterSelectField[];
   dates?: FilterDateField[];
+  hiddenFields?: Record<string, string>;
   resetHref?: string;
 }
 
@@ -31,6 +32,7 @@ export function FilterBar({
   searchValue = "",
   selects = [],
   dates = [],
+  hiddenFields,
   resetHref,
 }: FilterBarProps) {
   return (
@@ -39,6 +41,10 @@ export function FilterBar({
       method="GET"
       className="flex flex-wrap items-end gap-2.5 rounded-xl border border-border-subtle bg-white p-3"
     >
+      {hiddenFields &&
+        Object.entries(hiddenFields).map(([k, v]) => (
+          <input key={k} type="hidden" name={k} value={v} />
+        ))}
       <div className="min-w-[200px] flex-1">
         <label className="mb-1 block text-[11px] font-medium text-ink-500">
           Pencarian

@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Role } from "@prisma/client";
 import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/admin/page-header";
 import { Card } from "@/components/ui/card";
 import { getAuditLogDetail } from "@/features/audit/services/list-audit-logs";
-import { requirePageRole } from "@/lib/auth/guards";
+import { requireAdminPagePermission } from "@/lib/auth/guards";
 import { formatDate } from "@/lib/utils/format";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +19,7 @@ export default async function AdminAuditLogDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requirePageRole("/admin/audit-log", Role.ADMIN);
+  await requireAdminPagePermission("/admin/audit-log", "AUDIT_VIEW");
   const { id } = await params;
   const log = await getAuditLogDetail(id);
   if (!log) notFound();

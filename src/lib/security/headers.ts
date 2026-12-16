@@ -20,6 +20,8 @@ export function buildContentSecurityPolicy(isProd: boolean): string {
     "font-src 'self' data:",
     "connect-src 'self' https://app.sandbox.midtrans.com https://app.midtrans.com https://api.sandbox.midtrans.com https://api.midtrans.com https://api.cloudinary.com",
     "frame-src 'self' https://app.sandbox.midtrans.com https://app.midtrans.com",
+    "worker-src 'self'",
+    "manifest-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

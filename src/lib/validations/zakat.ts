@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { DONATION_MAX_AMOUNT } from "@/config/donation";
-import { ZAKAT_INPUT_MAX_AMOUNT, ZAKAT_MAX_PERSON_COUNT } from "@/config/zakat";
+import {
+  ZAKAT_INPUT_MAX_AMOUNT,
+  ZAKAT_MAX_GRAMS,
+  ZAKAT_MAX_HARVEST_KG,
+  ZAKAT_MAX_PERSON_COUNT,
+} from "@/config/zakat";
 import {
   donationHistoryStatusFilterSchema,
   historySearchSchema,
@@ -60,10 +65,68 @@ export const zakatFitrahInputSchema = z
   })
   .strict();
 
+const nonNegativeDecimal = (label: string, max: number) =>
+  z
+    .number({
+      required_error: `${label} wajib diisi`,
+      invalid_type_error: `${label} harus berupa angka`,
+    })
+    .finite(`${label} tidak valid`)
+    .min(0, `${label} tidak boleh negatif`)
+    .max(max, `${label} melebihi batas wajar`);
+
+export const zakatGoldSilverInputSchema = z
+  .object({
+    zakatType: z.literal("GOLD_SILVER"),
+    metalType: z.enum(["GOLD", "SILVER"]).default("GOLD"),
+    grossGrams: nonNegativeDecimal("Berat total logam mulia (gram)", ZAKAT_MAX_GRAMS),
+    wornJewelryGrams: nonNegativeDecimal(
+      "Berat perhiasan pemakaian wajar (gram)",
+      ZAKAT_MAX_GRAMS,
+    ).default(0),
+    haulMet: z.boolean(),
+  })
+  .strict();
+
+export const zakatTradeInputSchema = z
+  .object({
+    zakatType: z.literal("TRADE"),
+    workingCapital: nonNegativeRupiah("Modal berputar / persediaan").default(0),
+    businessCash: nonNegativeRupiah("Kas usaha").default(0),
+    receivables: nonNegativeRupiah("Piutang lancar").default(0),
+    shortTermDebt: nonNegativeRupiah("Utang usaha jatuh tempo").default(0),
+    haulMet: z.boolean(),
+  })
+  .strict();
+
+export const zakatInvestmentInputSchema = z
+  .object({
+    zakatType: z.literal("INVESTMENT"),
+    mode: z.enum(["PORTFOLIO", "DIVIDEND_PROFIT"]).default("PORTFOLIO"),
+    portfolioOrProfitValue: nonNegativeRupiah("Nilai portofolio / keuntungan").default(0),
+    debtDue: nonNegativeRupiah("Kewajiban jatuh tempo").default(0),
+    haulMet: z.boolean(),
+  })
+  .strict();
+
+export const zakatAgricultureInputSchema = z
+  .object({
+    zakatType: z.literal("AGRICULTURE"),
+    inputMode: z.enum(["KG", "RUPIAH"]).default("KG"),
+    harvestKg: nonNegativeDecimal("Hasil panen bersih (kg)", ZAKAT_MAX_HARVEST_KG).default(0),
+    harvestValueRupiah: nonNegativeRupiah("Nilai panen bersih (Rp)").default(0),
+    irrigationType: z.enum(["RAIN_FED", "IRRIGATED"]).default("RAIN_FED"),
+  })
+  .strict();
+
 export const zakatCalculationInputSchema = z.discriminatedUnion("zakatType", [
   zakatIncomeInputSchema,
   zakatMaalInputSchema,
   zakatFitrahInputSchema,
+  zakatGoldSilverInputSchema,
+  zakatTradeInputSchema,
+  zakatInvestmentInputSchema,
+  zakatAgricultureInputSchema,
 ]);
 
 export type ZakatCalculationSchemaInput = z.infer<

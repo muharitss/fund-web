@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  forgotPasswordSchema,
   loginSchema,
+  MAX_EMAIL_LENGTH,
   registerSchema,
   sanitizeCallbackUrl,
 } from "@/lib/validations/auth";
@@ -73,5 +75,32 @@ describe("validasi autentikasi & callbackUrl", () => {
       "/akun",
     );
     expect(sanitizeCallbackUrl("javascript:alert(1)")).toBe("/akun");
+  });
+
+  it("menolak email yang melebihi panjang maksimum 254 karakter", () => {
+    const overlongEmail = `${"a".repeat(246)}@test.com`;
+    expect(overlongEmail.length).toBeGreaterThan(MAX_EMAIL_LENGTH);
+
+    expect(
+      registerSchema.safeParse({
+        name: "Ahmad Demo",
+        email: overlongEmail,
+        password: "Password123",
+        confirmPassword: "Password123",
+      }).success,
+    ).toBe(false);
+
+    expect(
+      loginSchema.safeParse({
+        email: overlongEmail,
+        password: "Password123",
+      }).success,
+    ).toBe(false);
+
+    expect(
+      forgotPasswordSchema.safeParse({
+        email: overlongEmail,
+      }).success,
+    ).toBe(false);
   });
 });

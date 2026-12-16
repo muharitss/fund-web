@@ -1,8 +1,9 @@
 import "server-only";
-import { ArticleStatus, AuditActorType, Role } from "@prisma/client";
+import { ArticleStatus, AuditActorType } from "@prisma/client";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import type { CurrentUser } from "@/lib/auth/guards";
+import { hasAdminPermission } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/prisma";
 import { sanitizeHtml } from "@/lib/utils/sanitize";
 import { generateUniqueSlug } from "@/lib/utils/slug";
@@ -100,8 +101,8 @@ export async function createAdminArticle(
   | { ok: true; id: string; slug: string }
   | { ok: false; statusCode: 400 | 403 | 404 | 409; message: string }
 > {
-  if (!actor || actor.role !== Role.ADMIN) {
-    return { ok: false, statusCode: 403, message: "Hanya admin yang dapat mengelola artikel." };
+  if (!hasAdminPermission(actor, "MODERATOR_MANAGE")) {
+    return { ok: false, statusCode: 403, message: "Hanya moderator admin yang dapat mengelola artikel." };
   }
 
   const parsed = articleInputSchema.safeParse(rawInput);

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, FileDown } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { DONATION_STATUS_META } from "@/config/donation";
@@ -112,6 +112,16 @@ export default async function RiwayatZakatDetailPage({
               <p className="text-ink-500">Acuan: {zakat.summary.sourceNote}</p>
             )}
           </div>
+        )}
+
+        {zakat.status === "PAID" && (
+          <a
+            href={`/api/receipts/${encodeURIComponent(zakat.orderId)}`}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover"
+          >
+            <FileDown className="h-4 w-4" aria-hidden="true" />
+            <span>Unduh Bukti Setor Zakat (PDF)</span>
+          </a>
         )}
 
         {zakat.status === "PENDING" && (

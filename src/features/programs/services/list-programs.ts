@@ -47,7 +47,7 @@ const defaultRepo: ListProgramsRepository = {
 };
 
 export function buildProgramListWhere(
-  query: ProgramQuery,
+  query: Omit<ProgramQuery, "mendesak"> & { mendesak?: boolean },
   now: Date = new Date(),
 ): Prisma.ProgramWhereInput {
   const statusFilter =
@@ -59,6 +59,16 @@ export function buildProgramListWhere(
 
   if (query.kategori) {
     where.category = { type: query.kategori };
+  }
+
+  if (query.mendesak) {
+    where.isUrgent = true;
+  }
+
+  if (query.tag) {
+    where.campaignTags = {
+      some: { tag: { slug: query.tag, isActive: true } },
+    };
   }
 
   if (query.q && query.q.length >= 2) {

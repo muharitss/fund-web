@@ -12,6 +12,11 @@ export interface FundraiserReferralProgramStats {
   clickCount: number;
   paidAmount: string;
   paidCount: number;
+  customTitle?: string | null;
+  personalStory?: string | null;
+  personalTarget?: string | null;
+  isPublished?: boolean;
+  moderatedNote?: string | null;
 }
 
 export interface FundraiserDashboardData {
@@ -48,6 +53,11 @@ export interface FundraiserStatsRepository {
       programSlug: string;
       programTitle: string;
       programStatus: ProgramStatus;
+      customTitle?: string | null;
+      personalStory?: string | null;
+      personalTarget?: string | null;
+      isPublished?: boolean;
+      moderatedNote?: string | null;
       paidDonations: Array<{ amount: { toString(): string } }>;
     }>
   >;
@@ -68,6 +78,11 @@ const prismaRepo: FundraiserStatsRepository = {
         id: true,
         code: true,
         clickCount: true,
+        customTitle: true,
+        personalStory: true,
+        personalTarget: true,
+        isPublished: true,
+        moderatedNote: true,
         programId: true,
         program: {
           select: { slug: true, title: true, status: true },
@@ -91,6 +106,11 @@ const prismaRepo: FundraiserStatsRepository = {
       programSlug: row.program.slug,
       programTitle: row.program.title,
       programStatus: row.program.status,
+      customTitle: row.customTitle,
+      personalStory: row.personalStory,
+      personalTarget: row.personalTarget?.toString() ?? null,
+      isPublished: row.isPublished,
+      moderatedNote: row.moderatedNote,
       paidDonations: row.attributions.map((a) => ({ amount: a.donation.amount })),
     }));
   },
@@ -144,6 +164,11 @@ export async function getFundraiserDashboard(
       clickCount: row.clickCount,
       paidAmount,
       paidCount: row.paidDonations.length,
+      customTitle: row.customTitle ?? null,
+      personalStory: row.personalStory ?? null,
+      personalTarget: row.personalTarget ?? null,
+      isPublished: row.isPublished ?? true,
+      moderatedNote: row.moderatedNote ?? null,
     };
   });
 

@@ -8,6 +8,7 @@ import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { createNotification } from "@/features/notifications/services/notifications";
 import type { CurrentUser } from "@/lib/auth/guards";
+import { hasAdminPermission } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/prisma";
 import { rejectFundraiserSchema } from "@/lib/validations/fundraiser";
 import { generateUniqueReferralCode } from "./generate-referral-code";
@@ -229,7 +230,7 @@ export async function approveFundraiserApplication(
   context: { ip?: string | null } = {},
   deps: { repo?: ReviewFundraiserRepository; now?: () => Date } = {},
 ): Promise<ReviewFundraiserResult> {
-  if (!actor || actor.role !== Role.ADMIN) {
+  if (!hasAdminPermission(actor, "VERIFIER_MANAGE")) {
     return {
       ok: false,
       statusCode: 403,
@@ -283,7 +284,7 @@ export async function rejectFundraiserApplication(
   context: { ip?: string | null } = {},
   deps: { repo?: ReviewFundraiserRepository; now?: () => Date } = {},
 ): Promise<ReviewFundraiserResult> {
-  if (!actor || actor.role !== Role.ADMIN) {
+  if (!hasAdminPermission(actor, "VERIFIER_MANAGE")) {
     return {
       ok: false,
       statusCode: 403,

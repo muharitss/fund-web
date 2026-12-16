@@ -6,6 +6,7 @@ const validProdEnv: Record<string, string> = {
   APP_ENV: "production",
   DATABASE_URL: "postgresql://user:pass@db.example.com:5432/fund_zakat?sslmode=require",
   AUTH_SECRET: "a-very-strong-production-secret-at-least-32-chars",
+  AUTH_TRUST_HOST: "true",
   APP_URL: "https://fundzakat.example.org",
   NEXT_PUBLIC_APP_URL: "https://fundzakat.example.org",
   MIDTRANS_SERVER_KEY: "Mid-server-example-live-key",
@@ -70,6 +71,20 @@ describe("production env validation", () => {
         AUTH_SECRET: "too-short-secret",
       }),
     ).toThrow(/AUTH_SECRET minimal 32/);
+
+    expect(() =>
+      parseServerEnv({
+        ...validProdEnv,
+        AUTH_URL: "http://fundzakat.example.org",
+      }),
+    ).toThrow(/AUTH_URL wajib menggunakan https:\/\//);
+
+    expect(() =>
+      parseServerEnv({
+        ...validProdEnv,
+        AUTH_TRUST_HOST: "false",
+      }),
+    ).toThrow(/AUTH_URL atau AUTH_TRUST_HOST=true/);
   });
 
   it("allows staging environment with Midtrans Sandbox when HTTPS, strong AUTH_SECRET, and non-mock keys are present", () => {

@@ -25,6 +25,7 @@ export default async function EditOrganizerProgramPage({
   const { id } = await params;
   const { organizer } = await requireVerifiedOrganizerPage(
     `/organizer/program/${id}/edit`,
+    "MANAGE_PROGRAMS",
   );
 
   const [program, categories] = await Promise.all([
@@ -71,6 +72,7 @@ export default async function EditOrganizerProgramPage({
               : "",
             coverImageUrl: program.coverImageUrl,
             supportingDocUrl: program.supportingDocUrl ?? "",
+            packages: program.packages,
           }}
         />
       ) : (

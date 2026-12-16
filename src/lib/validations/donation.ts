@@ -4,6 +4,8 @@ import {
   DONATION_MESSAGE_MAX_LENGTH,
   DONATION_MIN_AMOUNT,
 } from "@/config/donation";
+import { formatRupiah } from "@/lib/utils/format";
+import { PACKAGE_MAX_QUANTITY } from "@/lib/validations/program-package";
 
 const CONTROL_CHARS_REGEX = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 export const INDONESIAN_PHONE_REGEX = /^(?:\+62|62|0)8[1-9][0-9]{7,11}$/;
@@ -33,9 +35,20 @@ export const createDonationSchema = z
       .trim()
       .min(1, "Program wajib dipilih")
       .max(64, "ID program tidak valid"),
+    packageId: z
+      .string()
+      .trim()
+      .min(1, "Paket donasi tidak valid")
+      .max(64, "ID paket tidak valid")
+      .optional(),
+    packageQuantity: z
+      .number({ invalid_type_error: "Jumlah unit paket harus berupa angka" })
+      .int("Jumlah unit paket harus bilangan bulat")
+      .min(1, "Jumlah unit paket minimal 1")
+      .max(PACKAGE_MAX_QUANTITY, `Jumlah unit paket maksimal ${PACKAGE_MAX_QUANTITY}`)
+      .optional(),
     amount: z
       .number({
-        required_error: "Nominal donasi wajib diisi",
         invalid_type_error: "Nominal donasi harus berupa angka",
       })
       .int("Nominal donasi harus bilangan bulat Rupiah")
@@ -46,7 +59,8 @@ export const createDonationSchema = z
       .max(
         DONATION_MAX_AMOUNT,
         `Nominal maksimal Rp ${DONATION_MAX_AMOUNT.toLocaleString("id-ID")}`,
-      ),
+      )
+      .optional(),
     donorName: z.preprocess(
       (value) => (typeof value === "string" ? sanitizePlainText(value) : value),
       z
@@ -71,9 +85,31 @@ export const createDonationSchema = z
     }, z.string().min(2, "Nama penerima atas nama minimal 2 karakter").max(100, "Nama penerima atas nama maksimal 100 karakter").optional()),
     isAnonymous: z.boolean().default(false),
     message: optionalTrimmedString(DONATION_MESSAGE_MAX_LENGTH),
+    wakafPledgeAccepted: z.boolean().optional(),
   })
   .strict()
   .superRefine((data, ctx) => {
+    if (data.packageId && data.packageQuantity === undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["packageQuantity"],
+        message: "Jumlah unit paket wajib diisi",
+      });
+    }
+    if (!data.packageId && data.packageQuantity !== undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["packageId"],
+        message: "Paket donasi wajib dipilih",
+      });
+    }
+    if (!data.packageId && data.amount === undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["amount"],
+        message: "Nominal donasi wajib diisi",
+      });
+    }
     if (!data.donorEmail && !data.donorPhone) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -84,6 +120,18 @@ export const createDonationSchema = z
   });
 
 export type CreateDonationInput = z.infer<typeof createDonationSchema>;
+
+/** Susun teks ikrar niat wakaf digital secara konsisten di client dan server. */
+export function buildWakafPledgeText(input: {
+  wakifName: string;
+  onBehalfOf?: string | null;
+  amount: number;
+  programTitle: string;
+}): string {
+  const actorName = input.onBehalfOf?.trim() || input.wakifName.trim();
+  const formatted = formatRupiah(input.amount);
+  return `Saya, ${actorName}, dengan ikhlas berniat mewakafkan dana sebesar ${formatted} untuk program "${input.programTitle}" melalui lembaga pengelola sebagai wakaf tunai/kontribusi wakaf digital.`;
+}
 
 export const idempotencyKeySchema = z
   .string()
@@ -97,14 +145,21 @@ export const createSnapRequestSchema = z
   .object({
     donationId: z.string().trim().min(1).max(64).optional(),
     zakatTransactionId: z.string().trim().min(1).max(64).optional(),
+    fidyahTransactionId: z.string().trim().min(1).max(64).optional(),
     orderId: z.string().trim().min(1).max(64).optional(),
   })
   .strict()
   .refine(
     (data) =>
-      Boolean(data.donationId || data.zakatTransactionId || data.orderId),
+      Boolean(
+        data.donationId ||
+          data.zakatTransactionId ||
+          data.fidyahTransactionId ||
+          data.orderId,
+      ),
     {
-      message: "donationId, zakatTransactionId, atau orderId wajib diisi",
+      message:
+        "donationId, zakatTransactionId, fidyahTransactionId, atau orderId wajib diisi",
     },
   );
 

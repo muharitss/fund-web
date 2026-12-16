@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
 import { AlertCircle, RotateCcw, Sparkles, X } from "lucide-react";
 import { useDialogAccessibility } from "@/components/ui/use-dialog";
 import { useAiChat } from "@/hooks/use-ai-chat";
@@ -15,11 +16,24 @@ export interface ChatSheetProps {
 }
 
 export function ChatSheet({ open, onClose, suggestedFaqs }: ChatSheetProps) {
+  const router = useRouter();
   const panelRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
-  const { messages, loading, error, canRetry, sendMessage, retryLast } =
-    useAiChat();
+  const {
+    messages,
+    loading,
+    error,
+    canRetry,
+    sendMessage,
+    retryLast,
+    submitFeedback,
+  } = useAiChat();
+
+  function handleActionNavigate(href: string) {
+    onClose();
+    router.push(href);
+  }
 
   useDialogAccessibility(open, onClose, panelRef);
 
@@ -115,7 +129,12 @@ export function ChatSheet({ open, onClose, suggestedFaqs }: ChatSheetProps) {
           )}
 
           {messages.map((msg) => (
-            <ChatMessage key={msg.id} message={msg} />
+            <ChatMessage
+              key={msg.id}
+              message={msg}
+              onFeedback={(id, helpful) => void submitFeedback(id, helpful)}
+              onActionNavigate={handleActionNavigate}
+            />
           ))}
 
           {loading && (

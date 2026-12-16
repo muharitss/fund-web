@@ -22,6 +22,7 @@ export interface KnowledgeEntryRecord {
   content: string;
   category: AIKnowledgeCategory;
   sourceReference: string | null;
+  sourceUrl?: string | null;
   status: AIKnowledgeStatus;
   isDemo: boolean;
 }
@@ -43,6 +44,7 @@ export interface RetrievedContextItem {
   content: string;
   category: AIKnowledgeCategory | "ZAKAT_CONFIG";
   sourceReference: string | null;
+  sourceUrl?: string | null;
   score: number;
 }
 
@@ -73,6 +75,7 @@ const defaultRepo: RetrieveContextRepository = {
         content: true,
         category: true,
         sourceReference: true,
+        sourceUrl: true,
         status: true,
         isDemo: true,
       },
@@ -257,6 +260,7 @@ export async function retrieveContext(
         content: entry.content,
         category: entry.category,
         sourceReference: entry.sourceReference,
+        sourceUrl: entry.sourceUrl ?? null,
         score,
       });
     }

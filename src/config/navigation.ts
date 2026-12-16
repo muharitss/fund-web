@@ -4,7 +4,9 @@ export type NavIconKey =
   | "newspaper"
   | "user"
   | "info"
-  | "calculator";
+  | "calculator"
+  | "search"
+  | "shield-check";
 
 export interface NavItem {
   label: string;
@@ -23,14 +25,17 @@ export const BOTTOM_NAV_ITEMS: readonly NavItem[] = [
 export const DRAWER_NAV_ITEMS: readonly NavItem[] = [
   { label: "Beranda", href: "/", icon: "home" },
   { label: "Program", href: "/program", icon: "heart-handshake" },
-  { label: "Tentang Kami", href: "/tentang", icon: "info" },
   { label: "Zakat", href: "/zakat", icon: "calculator" },
+  { label: "Transparansi Dana", href: "/transparansi", icon: "shield-check" },
+  { label: "Lacak Donasi", href: "/donasi/lacak", icon: "search" },
+  { label: "Tentang Kami", href: "/tentang", icon: "info" },
 ] as const;
 
 const HIDDEN_BOTTOM_NAV_PREFIXES = [
   "/masuk",
   "/daftar",
   "/lupa-password",
+  "/reset-password",
   "/donasi",
 ] as const;
 

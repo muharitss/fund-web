@@ -18,6 +18,9 @@ const STATUS_MAP: Record<string, { label: string; variant: BadgeVariant }> = {
   ARCHIVED: { label: "Diarsipkan", variant: "neutral" },
   USER_ACTIVE: { label: "Aktif", variant: "success" },
   USER_INACTIVE: { label: "Nonaktif", variant: "danger" },
+  REVISION_REQUIRED: { label: "Perlu Revisi", variant: "warning" },
+  INVITED: { label: "Diundang", variant: "warning" },
+  REVOKED: { label: "Dicabut", variant: "danger" },
 };
 
 export interface StatusBadgeProps {

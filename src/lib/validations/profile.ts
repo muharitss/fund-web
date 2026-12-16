@@ -98,3 +98,28 @@ export const changePasswordSchema = z
   });
 
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+
+export const ANONYMIZE_CONFIRMATION_TEXT = "HAPUS AKUN SAYA";
+
+export const anonymizeAccountSchema = z.object({
+  currentPassword: z
+    .string({ required_error: "Password saat ini wajib diisi" })
+    .min(1, "Password saat ini wajib diisi")
+    .max(
+      MAX_PASSWORD_BYTES,
+      `Password maksimal ${MAX_PASSWORD_BYTES} karakter`,
+    )
+    .refine(
+      isWithinPasswordByteLimit,
+      `Password maksimal ${MAX_PASSWORD_BYTES} byte`,
+    ),
+  confirmationText: z
+    .string({ required_error: "Konfirmasi penutupan akun wajib diisi" })
+    .trim()
+    .refine(
+      (value) => value.toUpperCase() === ANONYMIZE_CONFIRMATION_TEXT,
+      `Ketik "${ANONYMIZE_CONFIRMATION_TEXT}" untuk mengonfirmasi`,
+    ),
+});
+
+export type AnonymizeAccountInput = z.infer<typeof anonymizeAccountSchema>;

@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CalendarOff } from "lucide-react";
+import { ArrowLeft, CalendarOff, Users } from "lucide-react";
 import { DonationForm } from "@/components/donation/donation-form";
+import { ReferralTracker } from "@/components/program/referral-tracker";
 import { Card } from "@/components/ui/card";
+import { DONATION_MAX_AMOUNT, DONATION_MIN_AMOUNT } from "@/config/donation";
+import { findVerifiedProgramReferral } from "@/features/fundraisers/services/track-referral";
 import { canDonateToProgram } from "@/features/programs/utils/program-metrics";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db/prisma";
@@ -12,6 +15,7 @@ export const dynamic = "force-dynamic";
 
 interface DonateProgramPageProps {
   params: Promise<{ programId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 export async function generateMetadata({
@@ -30,8 +34,17 @@ export async function generateMetadata({
 
 export default async function DonateProgramPage({
   params,
+  searchParams,
 }: DonateProgramPageProps) {
-  const { programId } = await params;
+  const [{ programId }, rawSearch] = await Promise.all([params, searchParams]);
+  const amountRaw =
+    typeof rawSearch.amount === "string" ? Number(rawSearch.amount) : NaN;
+  const initialAmount =
+    Number.isInteger(amountRaw) &&
+    amountRaw >= DONATION_MIN_AMOUNT &&
+    amountRaw <= DONATION_MAX_AMOUNT
+      ? amountRaw
+      : undefined;
 
   const program = await prisma.program.findUnique({
     where: { id: programId },
@@ -41,6 +54,18 @@ export default async function DonateProgramPage({
       title: true,
       status: true,
       endDate: true,
+      category: { select: { type: true } },
+      packages: {
+        where: { isActive: true },
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+        select: {
+          id: true,
+          title: true,
+          description: true,
+          unitLabel: true,
+          unitAmount: true,
+        },
+      },
     },
   });
 
@@ -85,7 +110,12 @@ export default async function DonateProgramPage({
     );
   }
 
-  const currentUser = await getCurrentUser();
+  const refParam =
+    typeof rawSearch.ref === "string" ? rawSearch.ref : undefined;
+  const [currentUser, verifiedReferral] = await Promise.all([
+    getCurrentUser(),
+    refParam ? findVerifiedProgramReferral(refParam, program.id) : Promise.resolve(null),
+  ]);
   let initialPhone: string | null = null;
   if (currentUser) {
     const profile = await prisma.userProfile.findUnique({
@@ -101,6 +131,11 @@ export default async function DonateProgramPage({
 
   return (
     <div className="space-y-3 px-4 py-4">
+      <ReferralTracker
+        referralCode={verifiedReferral?.code}
+        programSlug={program.slug}
+      />
+
       <Link
         href={`/program/${program.slug}`}
         className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-ink-700 hover:text-ink-900"
@@ -109,11 +144,30 @@ export default async function DonateProgramPage({
         <span>Kembali ke Detail Program</span>
       </Link>
 
+      {verifiedReferral && (
+        <Card className="flex items-center gap-2 border-emerald-200 bg-emerald-50/50 p-3 text-xs text-emerald-950">
+          <Users className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+          <span>
+            Donasi Anda terhubung dengan kampanye relawan{" "}
+            <strong>{verifiedReferral.displayName}</strong> dan disalurkan 100% ke program resmi.
+          </span>
+        </Card>
+      )}
+
       <DonationForm
+        initialAmount={initialAmount}
         program={{
           id: program.id,
           slug: program.slug,
           title: program.title,
+          categoryType: program.category.type,
+          packages: program.packages.map((pkg) => ({
+            id: pkg.id,
+            title: pkg.title,
+            description: pkg.description,
+            unitLabel: pkg.unitLabel,
+            unitAmount: Number(pkg.unitAmount.toString()),
+          })),
         }}
         initialUser={
           currentUser

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import {
   Building2,
   ExternalLink,
@@ -180,6 +181,26 @@ export default async function TentangKamiPage() {
           </div>
         </Card>
       )}
+
+      <Card className="space-y-2">
+        <h2 className="text-base font-bold text-ink-900">Layanan &amp; Transparansi</h2>
+        <div className="flex flex-col gap-2">
+          <Link
+            href="/transparansi"
+            className="flex min-h-11 items-center justify-between rounded-lg border border-border-subtle px-3.5 text-sm font-medium text-ink-900 hover:bg-slate-50"
+          >
+            <span>Transparansi Penghimpunan &amp; Penyaluran Dana</span>
+            <span className="text-xs text-primary">Buka →</span>
+          </Link>
+          <Link
+            href="/donasi/lacak"
+            className="flex min-h-11 items-center justify-between rounded-lg border border-border-subtle px-3.5 text-sm font-medium text-ink-900 hover:bg-slate-50"
+          >
+            <span>Lacak Status Donasi &amp; Zakat Guest</span>
+            <span className="text-xs text-primary">Buka →</span>
+          </Link>
+        </div>
+      </Card>
 
       <Card className="space-y-2">
         <h2 className="text-base font-bold text-ink-900">Privasi &amp; Pelacakan</h2>

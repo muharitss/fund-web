@@ -1,6 +1,7 @@
 export const CLOUDINARY_FOLDERS = {
   programs: "fund-zakat/programs",
   updates: "fund-zakat/updates",
+  lpj: "fund-zakat/lpj",
   articles: "fund-zakat/articles",
   avatars: "fund-zakat/avatars",
   branding: "fund-zakat/branding",

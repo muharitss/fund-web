@@ -10,6 +10,8 @@ import {
   Info,
   Mail,
   MessageCircle,
+  Search,
+  ShieldCheck,
   X,
 } from "lucide-react";
 import {
@@ -19,6 +21,7 @@ import {
 } from "@/config/navigation";
 import { useDialogAccessibility } from "@/components/ui/use-dialog";
 import { cn } from "@/lib/utils/cn";
+import { PwaInstallPrompt } from "./pwa-install-prompt";
 
 export interface RightDrawerOrgInfo {
   name: string;
@@ -45,6 +48,10 @@ function renderDrawerIcon(icon: NavIconKey, active: boolean) {
       return <Info className={iconClass} aria-hidden="true" />;
     case "calculator":
       return <Calculator className={iconClass} aria-hidden="true" />;
+    case "search":
+      return <Search className={iconClass} aria-hidden="true" />;
+    case "shield-check":
+      return <ShieldCheck className={iconClass} aria-hidden="true" />;
     default:
       return <Home className={iconClass} aria-hidden="true" />;
   }
@@ -134,7 +141,9 @@ export function RightDrawer({ open, onClose, orgInfo }: RightDrawerProps) {
             </ul>
           </nav>
 
-          <div className="mt-6 rounded-xl border border-border-subtle bg-secondary p-4">
+          <div className="mt-6 space-y-3">
+            <PwaInstallPrompt />
+            <div className="rounded-xl border border-border-subtle bg-secondary p-4">
             <p className="text-sm font-semibold text-ink-900">{orgInfo.name}</p>
             <p className="mt-1 text-xs leading-relaxed text-ink-500">
               {orgInfo.description}
@@ -169,6 +178,7 @@ export function RightDrawer({ open, onClose, orgInfo }: RightDrawerProps) {
                 )}
               </div>
             )}
+            </div>
           </div>
         </div>
       </aside>

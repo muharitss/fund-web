@@ -4,7 +4,7 @@
 - Phase: 11
 - Dependensi: phase-7/task-06, phase-7/task-10
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Menyediakan halaman publik `/transparansi` yang menyajikan ringkasan penghimpunan dan penyaluran dana secara terbuka langsung dari data terverifikasi (`FinancialLedger` & `DistributionReport`), dengan pemisahan tegas antara Donasi Umum dan Zakat.
@@ -36,21 +36,21 @@ Menyediakan halaman publik `/transparansi` yang menyajikan ringkasan penghimpuna
 - `tests/integration/public-transparency.test.ts`
 
 ## Acceptance Criteria
-- [ ] Dana Zakat dan Dana Donasi ditampilkan terpisah dan cocok dengan `FinancialLedger` + transaksi `PAID`.
-- [ ] Tidak ada PII atau data internal sensitif yang terekspos ke publik.
-- [ ] Tidak menambah menu kelima pada bottom navigation.
-- [ ] Lint, typecheck, test terkait lulus.
+- [x] Dana Zakat dan Dana Donasi ditampilkan terpisah dan cocok dengan `FinancialLedger` + transaksi `PAID`.
+- [x] Tidak ada PII atau data internal sensitif yang terekspos ke publik.
+- [x] Tidak menambah menu kelima pada bottom navigation.
+- [x] Lint, typecheck, test terkait lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Pastikan transaksi `isDemo` ditangani konsisten (atau diberi penanda bila berada di mode demo).

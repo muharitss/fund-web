@@ -109,42 +109,42 @@ Centang setiap task setelah selesai sesuai Definition of Done.
 > Phase 11–16 adalah rancangan pengembangan fitur lanjutan pasca-MVP sesuai standar platform filantropi Islam & aturan arsitektur `AGENTS.md`. Pastikan prasyarat verifikasi Phase 9 & deployment Phase 10 yang relevan terpenuhi sebelum mengeksekusi task terkait.
 
 ## Phase 11 — Trust, Conversion & Dokumen Publik
-- [ ] phase-11/task-01 Reset password mandiri via email
-- [ ] phase-11/task-02 Lacak & klaim riwayat donasi guest
-- [ ] phase-11/task-03 Kwitansi donasi & Bukti Setor Zakat (BSZ) PDF
-- [ ] phase-11/task-04 Interaksi "Aamiin" doa & bookmark program
-- [ ] phase-11/task-05 Halaman transparansi publik platform
-- [ ] phase-11/task-06 Halaman profil publik penyelenggara / lembaga
-- [ ] phase-11/task-07 Timeline alur dana & fitur laporkan program
+- [x] phase-11/task-01 Reset password mandiri via email
+- [x] phase-11/task-02 Lacak & klaim riwayat donasi guest
+- [x] phase-11/task-03 Kwitansi donasi & Bukti Setor Zakat (BSZ) PDF
+- [x] phase-11/task-04 Interaksi "Aamiin" doa & bookmark program
+- [x] phase-11/task-05 Halaman transparansi publik platform
+- [x] phase-11/task-06 Halaman profil publik penyelenggara / lembaga
+- [x] phase-11/task-07 Timeline alur dana & fitur laporkan program
 
 ## Phase 12 — Engagement, Paket Dampak & Notifikasi
-- [ ] phase-12/task-01 Paket donasi berbasis unit dampak
-- [ ] phase-12/task-02 Program mendesak, kampanye tematik & kurasi hero
-- [ ] phase-12/task-03 Ikrar & sertifikat wakaf digital
-- [ ] phase-12/task-04 Pusat notifikasi & preferensi kanal user
-- [ ] phase-12/task-05 Notifikasi transaksional & broadcast kabar penyaluran
+- [x] phase-12/task-01 Paket donasi berbasis unit dampak
+- [x] phase-12/task-02 Program mendesak, kampanye tematik & kurasi hero
+- [x] phase-12/task-03 Ikrar & sertifikat wakaf digital
+- [x] phase-12/task-04 Pusat notifikasi & preferensi kanal user
+- [x] phase-12/task-05 Notifikasi transaksional & broadcast kabar penyaluran
 
 ## Phase 13 — Ekspansi Zakat, Fidyah & Pengingat Ibadah
-- [ ] phase-13/task-01 Ekspansi kalkulator zakat lanjutan
-- [ ] phase-13/task-02 Modul fidyah & kafarat
-- [ ] phase-13/task-03 Pengingat haul zakat & sedekah rutin (tanpa auto-debit)
-- [ ] phase-13/task-04 Penyaluran zakat berbasis 8 asnaf
+- [x] phase-13/task-01 Ekspansi kalkulator zakat lanjutan
+- [x] phase-13/task-02 Modul fidyah & kafarat
+- [x] phase-13/task-03 Pengingat haul zakat & sedekah rutin (tanpa auto-debit)
+- [x] phase-13/task-04 Penyaluran zakat berbasis 8 asnaf
 
 ## Phase 14 — Pemberdayaan Organizer & Peer-to-Peer Fundraiser
-- [ ] phase-14/task-01 Pengajuan laporan pertanggungjawaban (LPJ) organizer
-- [ ] phase-14/task-02 Peringatan operasional organizer & masa berlaku dokumen
-- [ ] phase-14/task-03 Tim operator lembaga organizer (co-manager)
-- [ ] phase-14/task-04 Halaman kampanye personal fundraiser (peer-to-peer)
-- [ ] phase-14/task-05 Share kit & generator poster/OG card dinamis
+- [x] phase-14/task-01 Pengajuan laporan pertanggungjawaban (LPJ) organizer
+- [x] phase-14/task-02 Peringatan operasional organizer & masa berlaku dokumen
+- [x] phase-14/task-03 Tim operator lembaga organizer (co-manager)
+- [x] phase-14/task-04 Halaman kampanye personal fundraiser (peer-to-peer)
+- [x] phase-14/task-05 Share kit & generator poster/OG card dinamis
 
 ## Phase 15 — Tata Kelola Admin, Keuangan Lanjutan & AI Analytics
-- [ ] phase-15/task-01 RBAC admin granular (segregation of duties)
-- [ ] phase-15/task-02 Laporan keuangan periodik & ekspor lengkap
-- [ ] phase-15/task-03 Dashboard rekonsiliasi anomali webhook & KPI platform
-- [ ] phase-15/task-04 Feedback jawaban AI & analitik kesenjangan knowledge base
-- [ ] phase-15/task-05 Citation sumber KB & action chips kontekstual pada AI chat
+- [x] phase-15/task-01 RBAC admin granular (segregation of duties)
+- [x] phase-15/task-02 Laporan keuangan periodik & ekspor lengkap
+- [x] phase-15/task-03 Dashboard rekonsiliasi anomali webhook & KPI platform
+- [x] phase-15/task-04 Feedback jawaban AI & analitik kesenjangan knowledge base
+- [x] phase-15/task-05 Citation sumber KB & action chips kontekstual pada AI chat
 
 ## Phase 16 — Platform Engineering, PWA & Kepatuhan UU PDP
-- [ ] phase-16/task-01 PWA manifest, ikon & offline-shell aman
-- [ ] phase-16/task-02 Aktivasi Redis rate limiter & idempotency terdistribusi
-- [ ] phase-16/task-03 Kepatuhan UU PDP — ekspor data pribadi & anonimisasi akun
+- [x] phase-16/task-01 PWA manifest, ikon & offline-shell aman
+- [x] phase-16/task-02 Aktivasi Redis rate limiter & idempotency terdistribusi
+- [x] phase-16/task-03 Kepatuhan UU PDP — ekspor data pribadi & anonimisasi akun

@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Role } from "@prisma/client";
 import { ArrowLeft } from "lucide-react";
 import { AIKnowledgeForm } from "@/components/admin/ai-knowledge-form";
 import { PageHeader } from "@/components/admin/page-header";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { getKnowledgeEntryById } from "@/features/ai-assistant/services/knowledge/list";
-import { requirePageRole } from "@/lib/auth/guards";
+import { requireAdminPagePermission } from "@/lib/auth/guards";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +19,7 @@ export default async function AdminEditKnowledgePage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requirePageRole("/admin/knowledge-base", Role.ADMIN);
+  await requireAdminPagePermission("/admin/knowledge-base", "MODERATOR_MANAGE");
   const { id } = await params;
   const entry = await getKnowledgeEntryById(id);
   if (!entry) notFound();

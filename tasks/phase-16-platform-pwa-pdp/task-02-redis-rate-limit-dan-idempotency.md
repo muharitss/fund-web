@@ -4,7 +4,7 @@
 - Phase: 16
 - Dependensi: phase-8/task-05, phase-10/task-02
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [x] Selesai | [ ] Sedang dikerjakan | [ ] Belum
 
 ## Tujuan
 Menutup technical debt `MemoryRateLimitStore` dengan mengaktifkan rate limiter terdistribusi berbasis Redis (`src/lib/utils/rate-limit-redis.ts`) agar proteksi brute-force dan spam konsisten pada deployment multi-instance / serverless.
@@ -31,20 +31,20 @@ Menutup technical debt `MemoryRateLimitStore` dengan mengaktifkan rate limiter t
 - `tests/unit/rate-limit-redis.test.ts`
 
 ## Acceptance Criteria
-- [ ] Rate limiter mendukung backend Redis saat env terisi dan fallback aman di development/test.
-- [ ] Seluruh endpoint kritis mengembalikan `429` dengan header `Retry-After` saat batas terlampaui.
-- [ ] Lint, typecheck, test terkait lulus.
+- [x] Rate limiter mendukung backend Redis saat env terisi dan fallback aman di development/test.
+- [x] Seluruh endpoint kritis mengembalikan `429` dengan header `Retry-After` (dan `X-RateLimit-Remaining: 0`) saat batas terlampaui.
+- [x] Lint, typecheck, test terkait lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Jika menambah client library Redis (mis. `ioredis` atau `@upstash/redis`), dokumentasikan alasannya di laporan akhir sesuai `AGENTS.md`.

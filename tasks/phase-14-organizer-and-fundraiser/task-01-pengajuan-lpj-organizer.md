@@ -4,7 +4,7 @@
 - Phase: 14
 - Dependensi: phase-6/task-07, phase-7/task-05, phase-7/task-06
 - Estimasi: L
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Memberikan alur kerja bagi **Organizer** untuk menyusun dan mengirimkan **Laporan Pertanggungjawaban (LPJ)** realisasi atas dana pencairan (`Withdrawal`) yang sudah berstatus `PAID`, agar admin cukup mereview dan menerbitkannya menjadi `DistributionReport` publik.
@@ -37,21 +37,21 @@ Memberikan alur kerja bagi **Organizer** untuk menyusun dan mengirimkan **Lapora
 - `tests/integration/organizer-lpj.test.ts`
 
 ## Acceptance Criteria
-- [ ] Organizer tidak dapat mengajukan LPJ untuk `Withdrawal` yang bukan miliknya atau belum `PAID`.
-- [ ] Approval admin secara atomik membuat `Distribution` dan `DistributionReport` serta mencatat `AuditLog`.
-- [ ] Validasi kepemilikan & sanitasi rich text diterapkan di server.
-- [ ] Lint, typecheck, test terkait lulus.
+- [x] Organizer tidak dapat mengajukan LPJ untuk `Withdrawal` yang bukan miliknya atau belum `PAID`.
+- [x] Approval admin secara atomik membuat `Distribution` dan `DistributionReport` serta mencatat `AuditLog`.
+- [x] Validasi kepemilikan & sanitasi rich text diterapkan di server.
+- [x] Lint, typecheck, test terkait lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Fitur ini secara langsung membantu meningkatkan KPI *persentase program aktif yang memiliki laporan penyaluran*.

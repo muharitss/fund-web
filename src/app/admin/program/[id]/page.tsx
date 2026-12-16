@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Role } from "@prisma/client";
 import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/admin/page-header";
 import {
@@ -9,11 +8,14 @@ import {
   ProgramAdminActions,
   ProgramUpdateHideButton,
 } from "@/components/admin/program-admin-actions";
+import { ProgramPackagesAdminCard } from "@/components/admin/program-packages-admin-card";
+import { ProgramCurationEditor } from "@/components/admin/program-curation-panel";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { listCampaignTags } from "@/features/programs/services/curate-program";
 import { getAdminProgramDetail } from "@/features/programs/services/admin-program-queries";
-import { requirePageRole } from "@/lib/auth/guards";
+import { requireAdminPagePermission } from "@/lib/auth/guards";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
 import { sanitizeHtml } from "@/lib/utils/sanitize";
 
@@ -28,9 +30,12 @@ export default async function AdminProgramDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requirePageRole("/admin/program", Role.ADMIN);
+  await requireAdminPagePermission("/admin/program", "VERIFIER_MANAGE");
   const { id } = await params;
-  const program = await getAdminProgramDetail(id);
+  const [program, allTags] = await Promise.all([
+    getAdminProgramDetail(id),
+    listCampaignTags(false),
+  ]);
   if (!program) notFound();
 
   return (
@@ -64,6 +69,19 @@ export default async function AdminProgramDetailPage({
             {program.rejectionReason}
           </p>
         )}
+      </Card>
+
+      <Card className="space-y-3">
+        <h3 className="text-sm font-bold text-ink-900">
+          Kurasi Hero, Program Mendesak &amp; Tag Tematik
+        </h3>
+        <ProgramCurationEditor
+          programId={program.id}
+          initialIsUrgent={program.isUrgent}
+          initialHeroOrder={program.heroOrder}
+          initialTagIds={program.campaignTagIds}
+          allTags={allTags}
+        />
       </Card>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -124,6 +142,16 @@ export default async function AdminProgramDetailPage({
         <div
           className="article-prose text-sm"
           dangerouslySetInnerHTML={{ __html: sanitizeHtml(program.description) }}
+        />
+      </Card>
+
+      <Card className="space-y-3">
+        <h3 className="text-sm font-bold text-ink-900">
+          Paket Donasi Unit ({program.packages.length})
+        </h3>
+        <ProgramPackagesAdminCard
+          programId={program.id}
+          initialPackages={program.packages}
         />
       </Card>
 

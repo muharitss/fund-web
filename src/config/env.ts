@@ -39,7 +39,10 @@ const buildServerEnvSchema = (rawNodeEnv?: string) =>
     APP_ENV: appEnvFromEnv(rawNodeEnv),
     DATABASE_URL: z.string().trim().min(1, "DATABASE_URL wajib diisi"),
     AUTH_SECRET: z.string().trim().min(1, "AUTH_SECRET wajib diisi"),
-    AUTH_URL: optionalNonEmpty,
+    AUTH_URL: z.preprocess(
+      (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+      z.string().trim().url("AUTH_URL harus berupa URL valid").optional(),
+    ),
     AUTH_TRUST_HOST: booleanFromEnv.default(false),
     APP_URL: z.string().trim().url("APP_URL harus berupa URL valid"),
     NEXT_PUBLIC_APP_URL: z
@@ -58,6 +61,12 @@ const buildServerEnvSchema = (rawNodeEnv?: string) =>
     ),
     AI_API_KEY: optionalNonEmpty,
     AI_MODEL: optionalNonEmpty,
+    EMAIL_PROVIDER: z.preprocess(
+      (value) => (typeof value === "string" && value.trim() === "" ? "mock" : value),
+      z.enum(["mock", "resend"]).default("mock"),
+    ),
+    EMAIL_API_KEY: optionalNonEmpty,
+    EMAIL_FROM: optionalNonEmpty,
     RATE_LIMIT_LOGIN_MAX: positiveIntFromEnv(5),
     RATE_LIMIT_LOGIN_IP_MAX: positiveIntFromEnv(25),
     RATE_LIMIT_LOGIN_WINDOW_MS: positiveIntFromEnv(900_000),
@@ -76,6 +85,7 @@ const buildServerEnvSchema = (rawNodeEnv?: string) =>
     ),
     UPSTASH_REDIS_REST_URL: optionalNonEmpty,
     UPSTASH_REDIS_REST_TOKEN: optionalNonEmpty,
+    RATE_LIMIT_REQUIRE_REDIS: booleanFromEnv.default(false),
     TRUST_PROXY_HEADERS: booleanFromEnv.default(false),
     WITHDRAWAL_ENFORCE_DUAL_CONTROL: booleanFromEnv.default(true),
     CRON_SECRET: optionalNonEmpty,
@@ -115,6 +125,28 @@ export function validateProductionEnv(
         "NEXT_PUBLIC_APP_URL wajib menggunakan https:// di staging/production",
       );
     }
+    if (parsed.AUTH_URL && !parsed.AUTH_URL.startsWith("https://")) {
+      errors.push("AUTH_URL wajib menggunakan https:// di staging/production");
+    }
+  }
+
+  if (!parsed.AUTH_URL && !parsed.AUTH_TRUST_HOST && raw.VERCEL !== "1") {
+    errors.push("AUTH_URL atau AUTH_TRUST_HOST=true wajib diatur di production");
+  }
+
+  const hasRedisUrl = Boolean(parsed.UPSTASH_REDIS_REST_URL);
+  const hasRedisToken = Boolean(parsed.UPSTASH_REDIS_REST_TOKEN);
+  if (hasRedisUrl !== hasRedisToken) {
+    errors.push(
+      "UPSTASH_REDIS_REST_URL dan UPSTASH_REDIS_REST_TOKEN harus diisi bersamaan",
+    );
+  }
+  if (
+    parsed.APP_ENV !== "development" &&
+    parsed.UPSTASH_REDIS_REST_URL &&
+    !parsed.UPSTASH_REDIS_REST_URL.startsWith("https://")
+  ) {
+    errors.push("UPSTASH_REDIS_REST_URL wajib menggunakan https:// di staging/production");
   }
 
   if (parsed.APP_ENV === "production") {
@@ -128,6 +160,22 @@ export function validateProductionEnv(
     }
     if (!parsed.CRON_SECRET) {
       errors.push("CRON_SECRET wajib diisi di environment production");
+    }
+    if (parsed.EMAIL_PROVIDER === "resend" && (!parsed.EMAIL_API_KEY || !parsed.EMAIL_FROM)) {
+      errors.push(
+        "EMAIL_API_KEY dan EMAIL_FROM wajib diisi saat EMAIL_PROVIDER=resend di production",
+      );
+    }
+    if (!hasRedisUrl || !hasRedisToken) {
+      if (parsed.RATE_LIMIT_REQUIRE_REDIS) {
+        errors.push(
+          "UPSTASH_REDIS_REST_URL dan UPSTASH_REDIS_REST_TOKEN wajib diisi saat RATE_LIMIT_REQUIRE_REDIS=true di production",
+        );
+      } else {
+        console.warn(
+          "[env] UPSTASH_REDIS_REST_URL/TOKEN belum dikonfigurasi di production; rate limiter menggunakan memory store lokal (tidak disarankan untuk multi-instance).",
+        );
+      }
     }
   }
 
@@ -180,5 +228,14 @@ export function isCloudinaryConfigured(
     raw.CLOUDINARY_CLOUD_NAME?.trim() &&
       raw.CLOUDINARY_API_KEY?.trim() &&
       raw.CLOUDINARY_API_SECRET?.trim(),
+  );
+}
+
+export function isRedisRateLimitConfigured(
+  raw: Record<string, string | undefined> = process.env,
+): boolean {
+  return Boolean(
+    raw.UPSTASH_REDIS_REST_URL?.trim() &&
+      raw.UPSTASH_REDIS_REST_TOKEN?.trim(),
   );
 }

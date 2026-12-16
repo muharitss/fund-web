@@ -19,10 +19,14 @@ export function OrganizerProgramActions({
   programId,
   slug,
   status,
+  canManagePrograms = true,
+  canManageUpdates = true,
 }: {
   programId: string;
   slug: string;
   status: ProgramStatus;
+  canManagePrograms?: boolean;
+  canManageUpdates?: boolean;
 }) {
   const router = useRouter();
   const { showToast } = useToast();
@@ -45,9 +49,11 @@ export function OrganizerProgramActions({
     }
   }, [submitState, reopenState, router, showToast]);
 
-  const canEdit = status === ProgramStatus.DRAFT || status === ProgramStatus.REJECTED;
-  const canSubmit = status === ProgramStatus.DRAFT;
-  const canReopen = status === ProgramStatus.REJECTED;
+  const canEdit =
+    canManagePrograms &&
+    (status === ProgramStatus.DRAFT || status === ProgramStatus.REJECTED);
+  const canSubmit = canManagePrograms && status === ProgramStatus.DRAFT;
+  const canReopen = canManagePrograms && status === ProgramStatus.REJECTED;
   const canViewPublic =
     status === ProgramStatus.ACTIVE || status === ProgramStatus.COMPLETED;
 
@@ -86,13 +92,15 @@ export function OrganizerProgramActions({
 
         {canViewPublic && (
           <>
-            <Link
-              href={`/organizer/program/${programId}/kabar`}
-              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-primary-hover"
-            >
-              <Newspaper className="h-4 w-4" aria-hidden="true" />
-              <span>Kelola Kabar</span>
-            </Link>
+            {canManageUpdates && (
+              <Link
+                href={`/organizer/program/${programId}/kabar`}
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-primary-hover"
+              >
+                <Newspaper className="h-4 w-4" aria-hidden="true" />
+                <span>Kelola Kabar</span>
+              </Link>
+            )}
             <Link
               href={`/program/${slug}`}
               className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border-subtle bg-white px-3 text-xs font-semibold text-ink-900 hover:bg-slate-50"

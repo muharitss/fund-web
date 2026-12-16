@@ -5,6 +5,7 @@ import {
   PrayerStatus,
   ProgramCategoryType,
   ProgramStatus,
+  VerificationStatus,
 } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { sanitizeHtml } from "@/lib/utils/sanitize";
@@ -24,6 +25,7 @@ export interface ProgramDetailPrayerItem {
   id: string;
   authorName: string;
   message: string;
+  amenCount: number;
   createdAt: Date;
 }
 
@@ -50,6 +52,7 @@ export interface ProgramDetailDTO {
   publishedAt: Date | null;
   organizerId: string | null;
   organizerName: string | null;
+  organizerApproved: boolean;
   category: {
     id: string;
     slug: string;
@@ -76,7 +79,7 @@ export interface ProgramDetailRecordLike {
   endDate: Date | null;
   publishedAt: Date | null;
   organizerId: string | null;
-  organizer?: { name: string } | null;
+  organizer?: { name: string; verificationStatus?: VerificationStatus } | null;
   category: {
     id: string;
     slug: string;
@@ -96,6 +99,7 @@ export interface ProgramDetailRecordLike {
     displayName: string;
     isAnonymous: boolean;
     message: string;
+    amenCount?: number;
     createdAt: Date;
   }>;
   donations?: Array<{
@@ -135,7 +139,7 @@ const defaultRepo: ProgramDetailRepository = {
         publishedAt: true,
         organizerId: true,
         organizer: {
-          select: { name: true },
+          select: { name: true, verificationStatus: true },
         },
         category: {
           select: {
@@ -172,6 +176,7 @@ const defaultRepo: ProgramDetailRepository = {
             displayName: true,
             isAnonymous: true,
             message: true,
+            amenCount: true,
             createdAt: true,
           },
         },
@@ -217,6 +222,8 @@ async function loadProgramDetailBySlug(
     publishedAt: program.publishedAt,
     organizerId: program.organizerId,
     organizerName: program.organizer?.name ?? null,
+    organizerApproved:
+      program.organizer?.verificationStatus === VerificationStatus.APPROVED,
     category: program.category,
     updates: program.updates.map((update) => {
       const mergedImages =
@@ -238,6 +245,7 @@ async function loadProgramDetailBySlug(
       id: prayer.id,
       authorName: getPrayerAuthorName(prayer.displayName, prayer.isAnonymous),
       message: prayer.message,
+      amenCount: prayer.amenCount ?? 0,
       createdAt: prayer.createdAt,
     })),
     donors: (program.donations ?? []).map((donation) => ({

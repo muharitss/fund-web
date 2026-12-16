@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Role } from "@prisma/client";
 import { StatusCard } from "@/components/donation/status-card";
 import { isMidtransConfigured } from "@/config/env";
 import { getDonationStatusByOrderId } from "@/features/donations/services/get-donation-status";
+import { getCurrentUser } from "@/lib/auth/guards";
+import { prisma } from "@/lib/db/prisma";
 
 export const dynamic = "force-dynamic";
 
@@ -30,14 +33,25 @@ export default async function DonationStatusPage({
   const isDevMockMode =
     process.env.NODE_ENV !== "production" && !isMidtransConfigured();
 
+  const currentUser = await getCurrentUser();
+  const canDirectDownloadReceipt = currentUser
+    ? currentUser.role === Role.ADMIN ||
+      (await prisma.donation.count({
+        where: { orderId: donation.orderId, userId: currentUser.id },
+      })) > 0
+    : false;
+
   return (
     <div className="px-4 py-6">
       <StatusCard
+        canDirectDownloadReceipt={canDirectDownloadReceipt}
         donation={{
           orderId: donation.orderId,
           programId: donation.programId,
           programSlug: donation.programSlug,
           programTitle: donation.programTitle,
+          isWakaf: donation.isWakaf,
+          hasWakafPledge: donation.hasWakafPledge,
           amount: donation.amount,
           status: donation.status,
           paymentType: donation.paymentType,

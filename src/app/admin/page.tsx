@@ -1,21 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Role } from "@prisma/client";
 import {
+  Activity,
   AlertTriangle,
   ArrowUpRight,
   Building2,
+  Clock,
   Coins,
+  FileCheck2,
   FolderKanban,
   HeartHandshake,
   MessageSquareHeart,
+  ShieldAlert,
   Wallet,
 } from "lucide-react";
 import { PageHeader } from "@/components/admin/page-header";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { Card } from "@/components/ui/card";
 import { getAdminOverview } from "@/features/admin/services/get-overview";
-import { requirePageRole } from "@/lib/auth/guards";
+import { requireAdminPagePermission } from "@/lib/auth/guards";
+import { hasAdminPermission } from "@/lib/auth/permissions";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
 
 export const dynamic = "force-dynamic";
@@ -24,8 +28,17 @@ export const metadata: Metadata = {
   title: "Overview Admin",
 };
 
-export default async function AdminDashboardPage() {
-  await requirePageRole("/admin", Role.ADMIN);
+export default async function AdminDashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const [actor, rawSearch] = await Promise.all([
+    requireAdminPagePermission("/admin", "OVERVIEW_VIEW"),
+    searchParams,
+  ]);
+  const isForbiddenRedirect = rawSearch.forbidden === "1";
+  const canViewFinance = hasAdminPermission(actor, "FINANCE_VIEW");
   const overview = await getAdminOverview();
 
   const maxDaily = Math.max(
@@ -39,6 +52,12 @@ export default async function AdminDashboardPage() {
         title="Ringkasan Platform"
         description="Agregasi transaksi PAID aktual dari basis data. Zakat dan donasi dicatat terpisah."
       />
+
+      {isForbiddenRedirect && (
+        <Card className="border-red-200 bg-red-50 text-xs text-red-900">
+          Anda tidak memiliki izin sub-role untuk mengakses halaman admin yang diminta.
+        </Card>
+      )}
 
       {overview.consistencyIssues.length > 0 && (
         <Card className="border-amber-200 bg-warning-soft/50">
@@ -158,6 +177,92 @@ export default async function AdminDashboardPage() {
         </Card>
       </div>
 
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-bold text-ink-900">KPI Kesehatan Platform (30 Hari Terakhir)</h2>
+          {canViewFinance && (
+            <Link
+              href="/admin/rekonsiliasi"
+              className="text-xs font-semibold text-primary hover:underline"
+            >
+              Lihat Rekonsiliasi Webhook
+            </Link>
+          )}
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <Card className="space-y-1">
+            <div className="flex items-center justify-between text-xs text-ink-500">
+              <span>Konversi Checkout (30h)</span>
+              <Activity className="h-4 w-4 text-primary" aria-hidden="true" />
+            </div>
+            <p className="text-xl font-bold text-ink-900">
+              {overview.kpis.checkoutConversionRatePct}%
+            </p>
+            <p className="text-xs text-ink-500">
+              {overview.kpis.paidCheckouts30d} dari {overview.kpis.totalCheckouts30d} transaksi PAID
+            </p>
+          </Card>
+
+          <Card className="space-y-1">
+            <div className="flex items-center justify-between text-xs text-ink-500">
+              <span>Waktu Penyelesaian Bayar</span>
+              <Clock className="h-4 w-4 text-primary" aria-hidden="true" />
+            </div>
+            <p className="text-xl font-bold text-ink-900">
+              {overview.kpis.medianPaymentMinutes !== null
+                ? `${overview.kpis.medianPaymentMinutes} mnt`
+                : "-"}
+            </p>
+            <p className="text-xs text-ink-500">
+              {overview.kpis.avgPaymentMinutes !== null
+                ? `Median (rata-rata ${overview.kpis.avgPaymentMinutes} mnt)`
+                : "Belum ada transaksi lunas 30h"}
+            </p>
+          </Card>
+
+          <Card className="space-y-1">
+            <div className="flex items-center justify-between text-xs text-ink-500">
+              <span>Cakupan Laporan Penyaluran</span>
+              <FileCheck2 className="h-4 w-4 text-primary" aria-hidden="true" />
+            </div>
+            <p className="text-xl font-bold text-ink-900">
+              {overview.kpis.activeProgramsWithReportPct}%
+            </p>
+            <p className="text-xs text-ink-500">
+              {overview.kpis.activeProgramsWithReportCount} dari {overview.counts.activePrograms} program aktif
+            </p>
+          </Card>
+
+          <Card className="space-y-1">
+            <div className="flex items-center justify-between text-xs text-ink-500">
+              <span>Anomali / Ditolak Webhook</span>
+              <ShieldAlert
+                className={
+                  overview.kpis.webhookAnomalyCount > 0
+                    ? "h-4 w-4 text-amber-600"
+                    : "h-4 w-4 text-primary"
+                }
+                aria-hidden="true"
+              />
+            </div>
+            <p className="text-xl font-bold text-ink-900">
+              {overview.kpis.webhookAnomalyCount} event
+            </p>
+            {canViewFinance ? (
+              <Link
+                href="/admin/rekonsiliasi"
+                className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+              >
+                <span>Tinjau anomali</span>
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            ) : (
+              <p className="text-xs text-ink-500">Dipantau tim Finance</p>
+            )}
+          </Card>
+        </div>
+      </div>
+
       <Card className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -267,6 +372,46 @@ export default async function AdminDashboardPage() {
           )}
         </Card>
       </div>
+
+      <Card className="space-y-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-sm font-bold text-ink-900">
+              Program Aktif Stagnan (&gt; 30 Hari Tanpa Transaksi/Update)
+            </h3>
+            <p className="text-xs text-ink-500">
+              Membantu tim verifikator dan lembaga menindaklanjuti program yang belum bergerak.
+            </p>
+          </div>
+          <Link
+            href="/admin/program?status=ACTIVE"
+            className="text-xs font-semibold text-primary hover:underline"
+          >
+            Kelola Program
+          </Link>
+        </div>
+        {overview.kpis.stagnantPrograms.length === 0 ? (
+          <p className="text-xs text-ink-500">
+            Seluruh program aktif memiliki transaksi atau kabar terbaru dalam 30 hari terakhir.
+          </p>
+        ) : (
+          <ul className="divide-y divide-border-subtle text-xs">
+            {overview.kpis.stagnantPrograms.map((prog) => (
+              <li key={prog.id} className="flex items-center justify-between gap-3 py-2">
+                <Link
+                  href={`/admin/program/${prog.id}`}
+                  className="font-semibold text-ink-900 hover:text-primary"
+                >
+                  {prog.title}
+                </Link>
+                <span className="shrink-0 text-ink-500">
+                  Dibuat {formatDate(prog.createdAt, "short")}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
     </div>
   );
 }

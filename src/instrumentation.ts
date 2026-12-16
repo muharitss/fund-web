@@ -7,7 +7,13 @@ export async function register(): Promise<void> {
     const { getServerEnv } = await import("@/config/env");
     const { createLogger } = await import("@/lib/logger");
     const env = getServerEnv();
-    createLogger("startup").info("Server production siap", {
+    const startupLogger = createLogger("startup");
+    if (process.env.VERCEL !== "1" && !env.TRUST_PROXY_HEADERS) {
+      startupLogger.warn(
+        "TRUST_PROXY_HEADERS belum diaktifkan di production non-Vercel; seluruh request berbagi bucket rate-limit IP 'unknown'.",
+      );
+    }
+    startupLogger.info("Server production siap", {
       meta: {
         appEnv: env.APP_ENV,
         midtransProduction: env.MIDTRANS_IS_PRODUCTION,

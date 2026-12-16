@@ -14,6 +14,13 @@ enum Role {
   ADMIN
 }
 
+enum AdminSubRole {
+  SUPER_ADMIN
+  FINANCE
+  VERIFIER
+  MODERATOR
+}
+
 model User {
   id            String       @id @default(cuid())
   name          String?
@@ -22,8 +29,9 @@ model User {
   passwordHash  String?      @map("password_hash")
   image         String?
   imagePublicId String?      @map("image_public_id")
-  role          Role         @default(USER)
-  isActive      Boolean      @default(true) @map("is_active")
+  role          Role          @default(USER)
+  adminSubRole  AdminSubRole? @map("admin_sub_role")
+  isActive      Boolean       @default(true) @map("is_active")
   tokenVersion  Int          @default(0) @map("token_version")
   createdAt     DateTime     @default(now()) @map("created_at")
   updatedAt     DateTime     @updatedAt @map("updated_at")
@@ -42,9 +50,21 @@ model User {
   createdDistributions Distribution[]          @relation("DistributionCreator")
   createdDistributionReports DistributionReport[] @relation("DistributionReportCreator")
   createdKnowledgeBase AIKnowledgeBase[]       @relation("AIKnowledgeCreator")
+  passwordResetTokens  PasswordResetToken[]
+  prayerAmens          PrayerAmen[]
+  programBookmarks     ProgramBookmark[]
+  reportedPrograms     ProgramReport[]         @relation("ProgramReportReporter")
+  reviewedProgramReports ProgramReport[]       @relation("ProgramReportReviewer")
+  notificationPreference NotificationPreference?
+  fidyahTransactions   FidyahKafaratTransaction[]
+  worshipReminders     WorshipReminder[]
+  lpjSubmissions       OrganizerLPJSubmission[] @relation("LPJSubmitter")
+  reviewedLpjs         OrganizerLPJSubmission[] @relation("LPJReviewer")
+  organizerMemberships OrganizerMember[]        @relation("OrganizerMembershipUser")
+  invitedMemberships   OrganizerMember[]        @relation("OrganizerMembershipInviter")
 
-  @@index([email])
   @@index([role])
+  @@index([role, adminSubRole])
   @@map("users")
 }
 
@@ -113,6 +133,7 @@ enum WebhookEventResult {
 enum LedgerEntryType {
   DONATION_IN
   ZAKAT_IN
+  FIDYAH_KAFARAT_IN
   REFUND_OUT
   WITHDRAWAL_OUT
   ADJUSTMENT
@@ -121,6 +142,7 @@ enum LedgerEntryType {
 enum FundType {
   DONATION
   ZAKAT
+  FIDYAH_KAFARAT
 }
 
 enum AuditActorType {
@@ -134,6 +156,38 @@ enum ZakatType {
   INCOME
   MAAL
   FITRAH
+  GOLD_SILVER
+  TRADE
+  INVESTMENT
+  AGRICULTURE
+}
+
+enum FidyahKafaratType {
+  FIDYAH
+  KAFARAT
+}
+
+enum WorshipReminderType {
+  SEDEKAH_ROUTINE
+  ZAKAT_HAUL
+}
+
+enum WorshipReminderFrequency {
+  DAILY
+  WEEKLY_FRIDAY
+  MONTHLY
+  YEARLY
+}
+
+enum ZakatAsnaf {
+  FAKIR
+  MISKIN
+  AMIL
+  MUALLAF
+  RIQAB
+  GHARIMIN
+  FISABILILLAH
+  IBNU_SABIL
 }
 
 enum OrganizerType {
@@ -152,6 +206,25 @@ enum VerificationDocumentType {
   ID_CARD
   LEGAL_DOC
   SUPPORTING
+}
+
+enum OrganizerLPJStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REVISION_REQUIRED
+}
+
+enum OrganizerMemberRole {
+  OWNER
+  PROGRAM_EDITOR
+  FINANCE_VIEWER
+}
+
+enum OrganizerMemberStatus {
+  INVITED
+  ACTIVE
+  REVOKED
 }
 
 enum FundraiserApplicationStatus {
@@ -173,6 +246,20 @@ enum DistributionReportStatus {
   PUBLISHED
 }
 
+enum ProgramReportReason {
+  SUSPECTED_FRAUD
+  INACCURATE_INFO
+  STALLED_DISTRIBUTION
+  ALREADY_ENDED
+  OTHER
+}
+
+enum ProgramReportStatus {
+  OPEN
+  REVIEWED
+  DISMISSED
+}
+
 enum AIKnowledgeCategory {
   ZAKAT
   SEDEKAH
@@ -189,6 +276,13 @@ enum AIKnowledgeStatus {
   DRAFT
   PUBLISHED
   ARCHIVED
+}
+
+enum NotificationCategory {
+  TRANSACTION
+  PROGRAM_UPDATE
+  SYSTEM
+  REMINDER
 }
 
 model ProgramCategory {
@@ -219,6 +313,8 @@ model Program {
   donorCount         Int             @default(0) @map("donor_count")
   status             ProgramStatus   @default(DRAFT)
   isFeatured         Boolean         @default(false) @map("is_featured")
+  isUrgent           Boolean         @default(false) @map("is_urgent")
+  heroOrder          Int?            @map("hero_order")
   startDate          DateTime        @default(now()) @map("start_date")
   endDate            DateTime?       @map("end_date")
   categoryId         String          @map("category_id")
@@ -237,9 +333,17 @@ model Program {
   withdrawals        Withdrawal[]
   distributions      Distribution[]
   distributionReports DistributionReport[]
+  bookmarks          ProgramBookmark[]
+  reports            ProgramReport[]
+  packages           ProgramPackage[]
+  campaignTags       ProgramCampaignTag[]
+  worshipReminders   WorshipReminder[]
+  lpjSubmissions     OrganizerLPJSubmission[]
 
   @@index([slug])
   @@index([status])
+  @@index([isUrgent, status])
+  @@index([heroOrder])
   @@index([categoryId])
   @@index([organizerId])
   @@index([publishedAt])
@@ -317,9 +421,11 @@ model DonationPrayer {
   moderatedById   String?      @map("moderated_by_id")
   moderatedAt     DateTime?    @map("moderated_at")
   donationId      String?      @unique @map("donation_id")
+  amenCount       Int          @default(0) @map("amen_count")
   createdAt       DateTime     @default(now()) @map("created_at")
   program         Program      @relation(fields: [programId], references: [id], onDelete: Cascade)
   donation        Donation?    @relation(fields: [donationId], references: [id], onDelete: SetNull)
+  amens           PrayerAmen[]
 
   @@index([programId])
   @@index([status])
@@ -343,12 +449,18 @@ model Donation {
   status               DonationStatus        @default(PENDING)
   paidAt               DateTime?             @map("paid_at")
   fundraiserReferralId String?               @map("fundraiser_referral_id")
+  packageId            String?               @map("package_id")
+  packageQuantity      Int?                  @map("package_quantity")
+  packageSnapshot      Json?                 @map("package_snapshot")
+  wakafPledgeText      String?               @map("wakaf_pledge_text") @db.Text
+  wakafAcceptedAt      DateTime?             @map("wakaf_accepted_at")
   isDemo               Boolean               @default(false) @map("is_demo")
   createdAt            DateTime              @default(now()) @map("created_at")
   updatedAt            DateTime              @updatedAt @map("updated_at")
   program              Program               @relation(fields: [programId], references: [id], onDelete: Restrict)
   user                 User?                 @relation(fields: [userId], references: [id], onDelete: SetNull)
   fundraiserReferral   FundraiserReferral?   @relation(fields: [fundraiserReferralId], references: [id], onDelete: SetNull)
+  package              ProgramPackage?       @relation(fields: [packageId], references: [id], onDelete: SetNull)
   payment              PaymentTransaction?
   prayer               DonationPrayer?
   fundraiserAttribution FundraiserAttribution?
@@ -356,6 +468,7 @@ model Donation {
   @@index([programId])
   @@index([userId])
   @@index([fundraiserReferralId])
+  @@index([packageId])
   @@index([status])
   @@index([orderId])
   @@index([createdAt])
@@ -369,6 +482,7 @@ model PaymentTransaction {
   provider              PaymentProvider @default(MIDTRANS)
   donationId            String?         @unique @map("donation_id")
   zakatTransactionId    String?         @unique @map("zakat_transaction_id")
+  fidyahTransactionId   String?         @unique @map("fidyah_transaction_id")
   grossAmount           Decimal         @map("gross_amount") @db.Decimal(15, 2)
   currency              String          @default("IDR")
   snapToken             String?         @map("snap_token")
@@ -382,6 +496,7 @@ model PaymentTransaction {
   updatedAt             DateTime          @updatedAt @map("updated_at")
   donation              Donation?         @relation(fields: [donationId], references: [id], onDelete: Restrict)
   zakatTransaction      ZakatTransaction? @relation(fields: [zakatTransactionId], references: [id], onDelete: Restrict)
+  fidyahTransaction     FidyahKafaratTransaction? @relation(fields: [fidyahTransactionId], references: [id], onDelete: Restrict)
 
   @@index([orderId])
   @@index([status])
@@ -460,21 +575,30 @@ model ZakatCalculationConfig {
   id                    String             @id @default(cuid())
   isActive              Boolean            @default(false) @map("is_active")
   effectiveFrom         DateTime           @default(now()) @map("effective_from")
-  goldPricePerGram      Decimal            @map("gold_price_per_gram") @db.Decimal(15, 2)
-  nisabGoldGrams        Decimal            @map("nisab_gold_grams") @db.Decimal(10, 4)
-  nisabIncomeMonthly    Decimal            @map("nisab_income_monthly") @db.Decimal(15, 2)
-  nisabMaal             Decimal            @map("nisab_maal") @db.Decimal(15, 2)
-  rateIncome            Decimal            @map("rate_income") @db.Decimal(6, 5)
-  rateMaal              Decimal            @map("rate_maal") @db.Decimal(6, 5)
-  fitrahAmountPerPerson Decimal            @map("fitrah_amount_per_person") @db.Decimal(15, 2)
-  fitrahRiceKgPerPerson Decimal?           @map("fitrah_rice_kg_per_person") @db.Decimal(6, 3)
-  hijriYear             Int?               @map("hijri_year")
-  sourceNote            String             @map("source_note") @db.Text
-  createdById           String?            @map("created_by_id")
-  createdAt             DateTime           @default(now()) @map("created_at")
-  updatedAt             DateTime           @updatedAt @map("updated_at")
-  createdBy             User?              @relation("ZakatConfigCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  transactions          ZakatTransaction[]
+  goldPricePerGram              Decimal            @map("gold_price_per_gram") @db.Decimal(15, 2)
+  silverPricePerGram            Decimal            @default(15000) @map("silver_price_per_gram") @db.Decimal(15, 2)
+  nisabGoldGrams                Decimal            @map("nisab_gold_grams") @db.Decimal(10, 4)
+  nisabSilverGrams              Decimal            @default(595) @map("nisab_silver_grams") @db.Decimal(10, 4)
+  nisabIncomeMonthly            Decimal            @map("nisab_income_monthly") @db.Decimal(15, 2)
+  nisabMaal                     Decimal            @map("nisab_maal") @db.Decimal(15, 2)
+  nisabAgricultureKg            Decimal            @default(653) @map("nisab_agriculture_kg") @db.Decimal(10, 3)
+  agricultureCommodityPricePerKg Decimal           @default(7000) @map("agriculture_commodity_price_per_kg") @db.Decimal(15, 2)
+  rateIncome                    Decimal            @map("rate_income") @db.Decimal(6, 5)
+  rateMaal                      Decimal            @map("rate_maal") @db.Decimal(6, 5)
+  rateAgricultureRain           Decimal            @default(0.10000) @map("rate_agriculture_rain") @db.Decimal(6, 5)
+  rateAgricultureIrrigated      Decimal            @default(0.05000) @map("rate_agriculture_irrigated") @db.Decimal(6, 5)
+  fitrahAmountPerPerson         Decimal            @map("fitrah_amount_per_person") @db.Decimal(15, 2)
+  fitrahRiceKgPerPerson         Decimal?           @map("fitrah_rice_kg_per_person") @db.Decimal(6, 3)
+  fidyahAmountPerDay            Decimal            @default(45000) @map("fidyah_amount_per_day") @db.Decimal(15, 2)
+  kafaratMealUnitAmount         Decimal            @default(30000) @map("kafarat_meal_unit_amount") @db.Decimal(15, 2)
+  hijriYear                     Int?               @map("hijri_year")
+  sourceNote                    String             @map("source_note") @db.Text
+  createdById                   String?            @map("created_by_id")
+  createdAt                     DateTime           @default(now()) @map("created_at")
+  updatedAt                     DateTime           @updatedAt @map("updated_at")
+  createdBy                     User?              @relation("ZakatConfigCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  transactions                  ZakatTransaction[]
+  fidyahTransactions            FidyahKafaratTransaction[]
 
   @@index([isActive])
   @@index([effectiveFrom])
@@ -513,6 +637,57 @@ model ZakatTransaction {
   @@map("zakat_transactions")
 }
 
+model FidyahKafaratTransaction {
+  id                  String                 @id @default(cuid())
+  orderId             String                 @unique @map("order_id")
+  idempotencyKey      String?                @unique @map("idempotency_key")
+  userId              String?                @map("user_id")
+  payerName           String                 @map("payer_name")
+  payerEmail          String?                @map("payer_email")
+  payerPhone          String?                @map("payer_phone")
+  type                FidyahKafaratType
+  amount              Decimal                @db.Decimal(15, 2)
+  calculationSnapshot Json                   @map("calculation_snapshot")
+  configId            String                 @map("config_id")
+  status              DonationStatus         @default(PENDING)
+  paidAt              DateTime?              @map("paid_at")
+  isAnonymous         Boolean                @default(false) @map("is_anonymous")
+  isDemo              Boolean                @default(false) @map("is_demo")
+  createdAt           DateTime               @default(now()) @map("created_at")
+  updatedAt           DateTime               @updatedAt @map("updated_at")
+  user                User?                  @relation(fields: [userId], references: [id], onDelete: SetNull)
+  config              ZakatCalculationConfig @relation(fields: [configId], references: [id], onDelete: Restrict)
+  payment             PaymentTransaction?
+
+  @@index([userId])
+  @@index([status])
+  @@index([orderId])
+  @@index([type])
+  @@index([createdAt])
+  @@map("fidyah_kafarat_transactions")
+}
+
+model WorshipReminder {
+  id              String                   @id @default(cuid())
+  userId          String                   @map("user_id")
+  type            WorshipReminderType
+  title           String?
+  programId       String?                  @map("program_id")
+  suggestedAmount Decimal?                 @map("suggested_amount") @db.Decimal(15, 2)
+  frequency       WorshipReminderFrequency
+  nextRunAt       DateTime                 @map("next_run_at")
+  isActive        Boolean                  @default(true) @map("is_active")
+  lastNotifiedAt  DateTime?                @map("last_notified_at")
+  createdAt       DateTime                 @default(now()) @map("created_at")
+  updatedAt       DateTime                 @updatedAt @map("updated_at")
+  user            User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  program         Program?                 @relation(fields: [programId], references: [id], onDelete: SetNull)
+
+  @@index([userId, isActive])
+  @@index([isActive, nextRunAt])
+  @@map("worship_reminders")
+}
+
 model OrganizerProfile {
   id                 String                 @id @default(cuid())
   userId             String                 @unique @map("user_id")
@@ -535,6 +710,8 @@ model OrganizerProfile {
   documents          VerificationDocument[]
   programs           Program[]
   withdrawals        Withdrawal[]
+  lpjSubmissions     OrganizerLPJSubmission[]
+  members            OrganizerMember[]
 
   @@index([userId])
   @@index([verificationStatus])
@@ -549,26 +726,85 @@ model VerificationDocument {
   resourceType String                   @default("image") @map("resource_type")
   mimeType     String                   @map("mime_type")
   sizeBytes    Int                      @map("size_bytes")
+  expiresAt    DateTime?                @map("expires_at")
   createdAt    DateTime                 @default(now()) @map("created_at")
   organizer    OrganizerProfile         @relation(fields: [organizerId], references: [id], onDelete: Cascade)
 
   @@index([organizerId])
+  @@index([expiresAt])
   @@map("verification_documents")
 }
 
+model OrganizerMember {
+  id          String                @id @default(cuid())
+  organizerId String                @map("organizer_id")
+  userId      String                @map("user_id")
+  memberRole  OrganizerMemberRole   @map("member_role")
+  invitedById String                @map("invited_by_id")
+  status      OrganizerMemberStatus @default(INVITED)
+  createdAt   DateTime              @default(now()) @map("created_at")
+  updatedAt   DateTime              @updatedAt @map("updated_at")
+  organizer   OrganizerProfile      @relation(fields: [organizerId], references: [id], onDelete: Cascade)
+  user        User                  @relation("OrganizerMembershipUser", fields: [userId], references: [id], onDelete: Cascade)
+  invitedBy   User                  @relation("OrganizerMembershipInviter", fields: [invitedById], references: [id], onDelete: Restrict)
+
+  @@unique([organizerId, userId])
+  @@index([userId, status])
+  @@index([organizerId, status])
+  @@map("organizer_members")
+}
+
 model Notification {
-  id        String    @id @default(cuid())
-  userId    String    @map("user_id")
+  id        String               @id @default(cuid())
+  userId    String               @map("user_id")
   type      String
+  category  NotificationCategory @default(SYSTEM)
   title     String
-  body      String    @db.Text
-  readAt    DateTime? @map("read_at")
-  createdAt DateTime  @default(now()) @map("created_at")
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  body      String               @db.Text
+  actionUrl String?              @map("action_url")
+  readAt    DateTime?            @map("read_at")
+  createdAt DateTime             @default(now()) @map("created_at")
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, readAt])
   @@index([userId, createdAt])
+  @@index([userId, category, createdAt])
   @@map("notifications")
+}
+
+model NotificationPreference {
+  id                 String   @id @default(cuid())
+  userId             String   @unique @map("user_id")
+  emailReceipt       Boolean  @default(true) @map("email_receipt")
+  emailProgramUpdate Boolean  @default(true) @map("email_program_update")
+  emailReminder      Boolean  @default(true) @map("email_reminder")
+  whatsappOptIn      Boolean  @default(false) @map("whatsapp_opt_in")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_preferences")
+}
+
+model NotificationDispatchLog {
+  id        String   @id @default(cuid())
+  dedupeKey String   @unique @map("dedupe_key")
+  channel   String
+  eventType String   @map("event_type")
+  recipient String
+  status    String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([eventType, createdAt])
+  @@map("notification_dispatch_logs")
+}
+
+model NotificationOptOut {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("notification_opt_outs")
 }
 
 model FundraiserApplication {
@@ -607,21 +843,27 @@ model FundraiserProfile {
 }
 
 model FundraiserReferral {
-  id           String                  @id @default(cuid())
-  fundraiserId String                  @map("fundraiser_id")
-  programId    String                  @map("program_id")
-  code         String                  @unique
-  clickCount   Int                     @default(0) @map("click_count")
-  createdAt    DateTime                @default(now()) @map("created_at")
-  updatedAt    DateTime                @updatedAt @map("updated_at")
-  fundraiser   FundraiserProfile       @relation(fields: [fundraiserId], references: [id], onDelete: Cascade)
-  program      Program                 @relation(fields: [programId], references: [id], onDelete: Cascade)
-  donations    Donation[]
-  attributions FundraiserAttribution[]
+  id             String                  @id @default(cuid())
+  fundraiserId   String                  @map("fundraiser_id")
+  programId      String                  @map("program_id")
+  code           String                  @unique
+  clickCount     Int                     @default(0) @map("click_count")
+  customTitle    String?                 @map("custom_title")
+  personalStory  String?                 @map("personal_story") @db.Text
+  personalTarget Decimal?                @map("personal_target") @db.Decimal(15, 2)
+  isPublished    Boolean                 @default(true) @map("is_published")
+  moderatedNote  String?                 @map("moderated_note") @db.Text
+  createdAt      DateTime                @default(now()) @map("created_at")
+  updatedAt      DateTime                @updatedAt @map("updated_at")
+  fundraiser     FundraiserProfile       @relation(fields: [fundraiserId], references: [id], onDelete: Cascade)
+  program        Program                 @relation(fields: [programId], references: [id], onDelete: Cascade)
+  donations      Donation[]
+  attributions   FundraiserAttribution[]
 
   @@unique([fundraiserId, programId])
   @@index([code])
   @@index([programId])
+  @@index([isPublished])
   @@map("fundraiser_referrals")
 }
 
@@ -664,6 +906,7 @@ model Withdrawal {
   reviewedBy        User?            @relation("WithdrawalReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
   paidBy            User?            @relation("WithdrawalPayer", fields: [paidById], references: [id], onDelete: SetNull)
   distributions     Distribution[]
+  lpjSubmissions    OrganizerLPJSubmission[]
 
   @@index([programId, status])
   @@index([organizerId, status])
@@ -680,6 +923,8 @@ model Distribution {
   recipientDescription String                   @map("recipient_description") @db.Text
   description          String                   @db.Text
   fundType             FundType                 @default(DONATION) @map("fund_type")
+  zakatAsnaf           ZakatAsnaf?              @map("zakat_asnaf")
+  beneficiaryCount     Int?                     @map("beneficiary_count")
   createdById          String                   @map("created_by_id")
   isDemo               Boolean                  @default(false) @map("is_demo")
   createdAt            DateTime                 @default(now()) @map("created_at")
@@ -688,9 +933,11 @@ model Distribution {
   withdrawal           Withdrawal?              @relation(fields: [withdrawalId], references: [id], onDelete: SetNull)
   createdBy            User                     @relation("DistributionCreator", fields: [createdById], references: [id], onDelete: Restrict)
   reportItems          DistributionReportItem[]
+  lpjSubmission        OrganizerLPJSubmission?
 
   @@index([programId, distributedAt])
   @@index([withdrawalId])
+  @@index([fundType, zakatAsnaf])
   @@map("distributions")
 }
 
@@ -716,9 +963,46 @@ model DistributionReport {
   revisions        DistributionReport[]     @relation("DistributionReportRevision")
   createdBy        User                     @relation("DistributionReportCreator", fields: [createdById], references: [id], onDelete: Restrict)
   items            DistributionReportItem[]
+  lpjSubmission    OrganizerLPJSubmission?
 
   @@index([programId, status, publishedAt])
   @@map("distribution_reports")
+}
+
+model OrganizerLPJSubmission {
+  id                   String              @id @default(cuid())
+  withdrawalId         String              @map("withdrawal_id")
+  programId            String              @map("program_id")
+  organizerId          String              @map("organizer_id")
+  submittedById        String              @map("submitted_by_id")
+  title                String
+  realizedAmount       Decimal             @map("realized_amount") @db.Decimal(15, 2)
+  distributedAt        DateTime            @map("distributed_at")
+  recipientDescription String              @map("recipient_description") @db.Text
+  activitySummary      String              @map("activity_summary") @db.Text
+  evidenceUrls         Json                @map("evidence_urls")
+  evidencePublicIds    String[]            @default([]) @map("evidence_public_ids")
+  status               OrganizerLPJStatus  @default(DRAFT)
+  revisionNote         String?             @map("revision_note") @db.Text
+  reviewedById         String?             @map("reviewed_by_id")
+  reviewedAt           DateTime?           @map("reviewed_at")
+  distributionId       String?             @unique @map("distribution_id")
+  distributionReportId String?             @unique @map("distribution_report_id")
+  createdAt            DateTime            @default(now()) @map("created_at")
+  updatedAt            DateTime            @updatedAt @map("updated_at")
+  withdrawal           Withdrawal          @relation(fields: [withdrawalId], references: [id], onDelete: Restrict)
+  program              Program             @relation(fields: [programId], references: [id], onDelete: Restrict)
+  organizer            OrganizerProfile    @relation(fields: [organizerId], references: [id], onDelete: Restrict)
+  submittedBy          User                @relation("LPJSubmitter", fields: [submittedById], references: [id], onDelete: Restrict)
+  reviewedBy           User?               @relation("LPJReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  distribution         Distribution?       @relation(fields: [distributionId], references: [id], onDelete: SetNull)
+  distributionReport   DistributionReport? @relation(fields: [distributionReportId], references: [id], onDelete: SetNull)
+
+  @@index([withdrawalId, status])
+  @@index([programId, status])
+  @@index([organizerId, createdAt])
+  @@index([status, createdAt])
+  @@map("organizer_lpj_submissions")
 }
 
 model DistributionReportItem {
@@ -765,4 +1049,128 @@ model AIFAQ {
 
   @@index([status, category, sortOrder])
   @@map("ai_faqs")
+}
+
+model AIChatFeedbackLog {
+  id                    String               @id @default(cuid())
+  messageId             String               @unique @map("message_id")
+  topicCategory         AIKnowledgeCategory? @map("topic_category")
+  kbHitCount            Int                  @default(0) @map("kb_hit_count")
+  wasOutOfScope         Boolean              @default(false) @map("was_out_of_scope")
+  isHelpful             Boolean?             @map("is_helpful")
+  sanitizedQuerySnippet String?              @map("sanitized_query_snippet") @db.VarChar(160)
+  createdAt             DateTime             @default(now()) @map("created_at")
+
+  @@index([kbHitCount, createdAt])
+  @@index([isHelpful, createdAt])
+  @@index([topicCategory, createdAt])
+  @@map("ai_chat_feedback_logs")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String    @map("user_id")
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tokenHash])
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("password_reset_tokens")
+}
+
+model PrayerAmen {
+  id          String         @id @default(cuid())
+  prayerId    String         @map("prayer_id")
+  userId      String?        @map("user_id")
+  visitorHash String?        @map("visitor_hash")
+  createdAt   DateTime       @default(now()) @map("created_at")
+  prayer      DonationPrayer @relation(fields: [prayerId], references: [id], onDelete: Cascade)
+  user        User?          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([prayerId, userId])
+  @@unique([prayerId, visitorHash])
+  @@index([prayerId])
+  @@map("prayer_amens")
+}
+
+model ProgramBookmark {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  programId String   @map("program_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  program   Program  @relation(fields: [programId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, programId])
+  @@index([userId, createdAt])
+  @@map("program_bookmarks")
+}
+
+model ProgramReport {
+  id             String              @id @default(cuid())
+  programId      String              @map("program_id")
+  reporterUserId String?             @map("reporter_user_id")
+  reporterEmail  String?             @map("reporter_email")
+  reason         ProgramReportReason
+  details        String              @db.Text
+  status         ProgramReportStatus @default(OPEN)
+  adminNote      String?             @map("admin_note") @db.Text
+  reviewedById   String?             @map("reviewed_by_id")
+  reviewedAt     DateTime?           @map("reviewed_at")
+  createdAt      DateTime            @default(now()) @map("created_at")
+  updatedAt      DateTime            @updatedAt @map("updated_at")
+  program        Program             @relation(fields: [programId], references: [id], onDelete: Cascade)
+  reporterUser   User?               @relation("ProgramReportReporter", fields: [reporterUserId], references: [id], onDelete: SetNull)
+  reviewedBy     User?               @relation("ProgramReportReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([programId, status])
+  @@index([status, createdAt])
+  @@map("program_reports")
+}
+
+model ProgramPackage {
+  id          String     @id @default(cuid())
+  programId   String     @map("program_id")
+  title       String
+  description String?    @db.Text
+  unitLabel   String     @map("unit_label")
+  unitAmount  Decimal    @map("unit_amount") @db.Decimal(15, 2)
+  sortOrder   Int        @default(0) @map("sort_order")
+  isActive    Boolean    @default(true) @map("is_active")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+  program     Program    @relation(fields: [programId], references: [id], onDelete: Cascade)
+  donations   Donation[]
+
+  @@index([programId, isActive, sortOrder])
+  @@map("program_packages")
+}
+
+model CampaignTag {
+  id        String               @id @default(cuid())
+  slug      String               @unique
+  name      String
+  isActive  Boolean              @default(true) @map("is_active")
+  sortOrder Int                  @default(0) @map("sort_order")
+  createdAt DateTime             @default(now()) @map("created_at")
+  updatedAt DateTime             @updatedAt @map("updated_at")
+  programs  ProgramCampaignTag[]
+
+  @@index([isActive, sortOrder])
+  @@map("campaign_tags")
+}
+
+model ProgramCampaignTag {
+  programId String      @map("program_id")
+  tagId     String      @map("tag_id")
+  program   Program     @relation(fields: [programId], references: [id], onDelete: Cascade)
+  tag       CampaignTag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([programId, tagId])
+  @@index([tagId])
+  @@map("program_campaign_tags")
 }

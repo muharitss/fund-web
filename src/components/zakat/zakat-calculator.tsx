@@ -7,28 +7,59 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DONATION_MAX_AMOUNT } from "@/config/donation";
-import { ZAKAT_DISCLAIMER } from "@/config/zakat";
+import { ZAKAT_DISCLAIMER, ZAKAT_TAB_SHORT_LABELS } from "@/config/zakat";
 import {
-  calculateFitrahZakat,
-  calculateIncomeZakat,
-  calculateMaalZakat,
+  calculateZakat,
+  type AgricultureInputMode,
+  type AgricultureIrrigationType,
   type FitrahPaymentMode,
   type IncomePeriod,
+  type InvestmentCalculationMode,
+  type MetalType,
   type ZakatCalculationInput,
 } from "@/features/zakat/calculators";
 import { formatDecimalId } from "@/features/zakat/calculators/decimal-math";
 import type { ActiveZakatConfig } from "@/features/zakat/services/get-active-config";
 import { cn } from "@/lib/utils/cn";
 import { formatRupiah } from "@/lib/utils/format";
+import { AgricultureTab } from "./agriculture-tab";
+import { FidyahTab } from "./fidyah-tab";
 import { FitrahTab } from "./fitrah-tab";
+import { GoldSilverTab } from "./gold-silver-tab";
 import { IncomeTab } from "./income-tab";
+import { InvestmentTab } from "./investment-tab";
 import { MaalTab } from "./maal-tab";
+import { TradeTab } from "./trade-tab";
 import { ZakatCheckoutSheet } from "./zakat-checkout-sheet";
 
-type TabId = "INCOME" | "MAAL" | "FITRAH";
+export type ZakatCalculatorTabId =
+  | "INCOME"
+  | "MAAL"
+  | "FITRAH"
+  | "GOLD_SILVER"
+  | "TRADE"
+  | "INVESTMENT"
+  | "AGRICULTURE"
+  | "FIDYAH";
+
+const ZAKAT_TABS: Array<{ id: ZakatCalculatorTabId; label: string }> = [
+  ...(
+    [
+      "INCOME",
+      "MAAL",
+      "FITRAH",
+      "GOLD_SILVER",
+      "TRADE",
+      "INVESTMENT",
+      "AGRICULTURE",
+    ] as const
+  ).map((id) => ({ id, label: ZAKAT_TAB_SHORT_LABELS[id] })),
+  { id: "FIDYAH", label: "Fidyah & Kafarat" },
+];
 
 export interface ZakatCalculatorProps {
   config: ActiveZakatConfig;
+  initialTab?: ZakatCalculatorTabId;
   initialUser?: { name: string | null; email: string | null } | null;
   midtransClientKey?: string;
   midtransIsProduction: boolean;
@@ -36,11 +67,12 @@ export interface ZakatCalculatorProps {
 
 export function ZakatCalculator({
   config,
+  initialTab = "INCOME",
   initialUser,
   midtransClientKey,
   midtransIsProduction,
 }: ZakatCalculatorProps) {
-  const [activeTab, setActiveTab] = useState<TabId>("INCOME");
+  const [activeTab, setActiveTab] = useState<ZakatCalculatorTabId>(initialTab);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
 
   const [incomePeriod, setIncomePeriod] = useState<IncomePeriod>("MONTHLY");
@@ -61,20 +93,74 @@ export function ZakatCalculator({
   const [personCount, setPersonCount] = useState(1);
   const [paymentMode, setPaymentMode] = useState<FitrahPaymentMode>("MONEY");
 
+  const [metalType, setMetalType] = useState<MetalType>("GOLD");
+  const [grossGrams, setGrossGrams] = useState(0);
+  const [wornJewelryGrams, setWornJewelryGrams] = useState(0);
+  const [goldHaulMet, setGoldHaulMet] = useState(false);
+
+  const [tradeState, setTradeState] = useState({
+    workingCapital: 0,
+    businessCash: 0,
+    receivables: 0,
+    shortTermDebt: 0,
+    haulMet: false,
+  });
+
+  const [investmentMode, setInvestmentMode] =
+    useState<InvestmentCalculationMode>("PORTFOLIO");
+  const [portfolioOrProfitValue, setPortfolioOrProfitValue] = useState(0);
+  const [investmentDebtDue, setInvestmentDebtDue] = useState(0);
+  const [investmentHaulMet, setInvestmentHaulMet] = useState(false);
+
+  const [agricultureInputMode, setAgricultureInputMode] =
+    useState<AgricultureInputMode>("KG");
+  const [harvestKg, setHarvestKg] = useState(0);
+  const [harvestValueRupiah, setHarvestValueRupiah] = useState(0);
+  const [irrigationType, setIrrigationType] =
+    useState<AgricultureIrrigationType>("RAIN_FED");
+
   const calculationInput: ZakatCalculationInput = useMemo(() => {
-    if (activeTab === "INCOME") {
-      return {
-        zakatType: "INCOME",
-        period: incomePeriod,
-        monthlyIncome,
-        otherMonthlyIncome,
-        monthlyDebt,
-      };
+    switch (activeTab) {
+      case "FIDYAH":
+      case "INCOME":
+        return {
+          zakatType: "INCOME",
+          period: incomePeriod,
+          monthlyIncome,
+          otherMonthlyIncome,
+          monthlyDebt,
+        };
+      case "MAAL":
+        return { zakatType: "MAAL", ...maalState };
+      case "FITRAH":
+        return { zakatType: "FITRAH", personCount, paymentMode };
+      case "GOLD_SILVER":
+        return {
+          zakatType: "GOLD_SILVER",
+          metalType,
+          grossGrams,
+          wornJewelryGrams,
+          haulMet: goldHaulMet,
+        };
+      case "TRADE":
+        return { zakatType: "TRADE", ...tradeState };
+      case "INVESTMENT":
+        return {
+          zakatType: "INVESTMENT",
+          mode: investmentMode,
+          portfolioOrProfitValue,
+          debtDue: investmentDebtDue,
+          haulMet: investmentHaulMet,
+        };
+      case "AGRICULTURE":
+        return {
+          zakatType: "AGRICULTURE",
+          inputMode: agricultureInputMode,
+          harvestKg,
+          harvestValueRupiah,
+          irrigationType,
+        };
     }
-    if (activeTab === "MAAL") {
-      return { zakatType: "MAAL", ...maalState };
-    }
-    return { zakatType: "FITRAH", personCount, paymentMode };
   }, [
     activeTab,
     incomePeriod,
@@ -84,17 +170,25 @@ export function ZakatCalculator({
     maalState,
     personCount,
     paymentMode,
+    metalType,
+    grossGrams,
+    wornJewelryGrams,
+    goldHaulMet,
+    tradeState,
+    investmentMode,
+    portfolioOrProfitValue,
+    investmentDebtDue,
+    investmentHaulMet,
+    agricultureInputMode,
+    harvestKg,
+    harvestValueRupiah,
+    irrigationType,
   ]);
 
-  const result = useMemo(() => {
-    if (calculationInput.zakatType === "INCOME") {
-      return calculateIncomeZakat(calculationInput, config);
-    }
-    if (calculationInput.zakatType === "MAAL") {
-      return calculateMaalZakat(calculationInput, config);
-    }
-    return calculateFitrahZakat(calculationInput, config);
-  }, [calculationInput, config]);
+  const result = useMemo(
+    () => calculateZakat(calculationInput, config),
+    [calculationInput, config],
+  );
 
   const isObligatory = result.isObligatory && result.zakatAmount > 0;
   const exceedsOnlineMax = result.zakatAmount > DONATION_MAX_AMOUNT;
@@ -102,14 +196,12 @@ export function ZakatCalculator({
 
   return (
     <div className="space-y-4">
-      <div role="tablist" className="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-1">
-        {(
-          [
-            { id: "INCOME", label: "Penghasilan" },
-            { id: "MAAL", label: "Maal" },
-            { id: "FITRAH", label: "Fitrah" },
-          ] as const
-        ).map((tab) => (
+      <div
+        role="tablist"
+        aria-label="Jenis Zakat dan Fidyah"
+        className="flex gap-1.5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {ZAKAT_TABS.map((tab) => (
           <button
             key={tab.id}
             type="button"
@@ -117,10 +209,10 @@ export function ZakatCalculator({
             aria-selected={activeTab === tab.id}
             onClick={() => setActiveTab(tab.id)}
             className={cn(
-              "min-h-11 rounded-md px-2 text-xs font-semibold transition-colors",
+              "min-h-11 shrink-0 rounded-full border px-3.5 text-xs font-semibold transition-colors",
               activeTab === tab.id
-                ? "bg-white text-ink-900 shadow-xs"
-                : "text-ink-500 hover:text-ink-900",
+                ? "border-primary bg-primary text-white shadow-xs"
+                : "border-border-subtle bg-white text-ink-700 hover:bg-slate-50",
             )}
           >
             {tab.label}
@@ -128,7 +220,16 @@ export function ZakatCalculator({
         ))}
       </div>
 
-      <Card className="space-y-4">
+      {activeTab === "FIDYAH" ? (
+        <FidyahTab
+          config={config}
+          initialUser={initialUser}
+          midtransClientKey={midtransClientKey}
+          midtransIsProduction={midtransIsProduction}
+        />
+      ) : (
+        <>
+          <Card className="space-y-4">
         {activeTab === "INCOME" && (
           <IncomeTab
             period={incomePeriod}
@@ -162,6 +263,56 @@ export function ZakatCalculator({
             onPaymentModeChange={setPaymentMode}
           />
         )}
+        {activeTab === "GOLD_SILVER" && (
+          <GoldSilverTab
+            metalType={metalType}
+            grossGrams={grossGrams}
+            wornJewelryGrams={wornJewelryGrams}
+            haulMet={goldHaulMet}
+            onMetalTypeChange={setMetalType}
+            onGrossGramsChange={setGrossGrams}
+            onWornJewelryGramsChange={setWornJewelryGrams}
+            onHaulMetChange={setGoldHaulMet}
+          />
+        )}
+        {activeTab === "TRADE" && (
+          <TradeTab
+            {...tradeState}
+            onChange={(field, value) =>
+              setTradeState((prev) => ({ ...prev, [field]: value }))
+            }
+            onHaulMetChange={(haulMet) =>
+              setTradeState((prev) => ({ ...prev, haulMet }))
+            }
+          />
+        )}
+        {activeTab === "INVESTMENT" && (
+          <InvestmentTab
+            mode={investmentMode}
+            portfolioOrProfitValue={portfolioOrProfitValue}
+            debtDue={investmentDebtDue}
+            haulMet={investmentHaulMet}
+            onModeChange={setInvestmentMode}
+            onValueChange={(field, value) =>
+              field === "portfolioOrProfitValue"
+                ? setPortfolioOrProfitValue(value)
+                : setInvestmentDebtDue(value)
+            }
+            onHaulMetChange={setInvestmentHaulMet}
+          />
+        )}
+        {activeTab === "AGRICULTURE" && (
+          <AgricultureTab
+            inputMode={agricultureInputMode}
+            harvestKg={harvestKg}
+            harvestValueRupiah={harvestValueRupiah}
+            irrigationType={irrigationType}
+            onInputModeChange={setAgricultureInputMode}
+            onHarvestKgChange={setHarvestKg}
+            onHarvestValueRupiahChange={setHarvestValueRupiah}
+            onIrrigationTypeChange={setIrrigationType}
+          />
+        )}
       </Card>
 
       <Card className="space-y-3 border-emerald-200 bg-emerald-50/40">
@@ -183,6 +334,11 @@ export function ZakatCalculator({
           {result.zakatType === "FITRAH" && result.riceKgTotal && (
             <p className="text-xs text-ink-700">
               Setara {formatDecimalId(result.riceKgTotal)} kg beras
+            </p>
+          )}
+          {result.zakatType === "AGRICULTURE" && result.zakatKg && (
+            <p className="text-xs text-ink-700">
+              Setara {formatDecimalId(result.zakatKg)} kg hasil panen
             </p>
           )}
         </div>
@@ -236,6 +392,8 @@ export function ZakatCalculator({
         midtransClientKey={midtransClientKey}
         midtransIsProduction={midtransIsProduction}
       />
+        </>
+      )}
     </div>
   );
 }

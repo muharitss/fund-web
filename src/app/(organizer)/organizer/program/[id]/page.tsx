@@ -8,6 +8,7 @@ import { OrganizerProgramActions } from "@/components/program/organizer-program-
 import { OrganizerStatusBadge } from "@/components/program/organizer-status-badge";
 import { Card } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress-bar";
+import { hasOrganizerPermission } from "@/features/organizers/services/organizer-members";
 import { requireVerifiedOrganizerPage } from "@/features/organizers/services/require-organizer-page";
 import { getOrganizerProgramStats } from "@/features/programs/services/get-program-stats";
 import { calculateProgramProgress } from "@/features/programs/utils/program-metrics";
@@ -24,7 +25,9 @@ export default async function OrganizerProgramDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const { organizer } = await requireVerifiedOrganizerPage("/organizer/program");
+  const { organizer, memberRole } = await requireVerifiedOrganizerPage("/organizer/program");
+  const canManagePrograms = hasOrganizerPermission(memberRole, "MANAGE_PROGRAMS");
+  const canManageUpdates = hasOrganizerPermission(memberRole, "MANAGE_UPDATES");
   const { id } = await params;
   const stats = await getOrganizerProgramStats(organizer.id, id);
   if (!stats) {
@@ -75,6 +78,8 @@ export default async function OrganizerProgramDetailPage({
           programId={stats.id}
           slug={stats.slug}
           status={stats.status}
+          canManagePrograms={canManagePrograms}
+          canManageUpdates={canManageUpdates}
         />
       </Card>
 

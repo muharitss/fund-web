@@ -1,8 +1,9 @@
 import "server-only";
-import { AIKnowledgeStatus, AuditActorType, Role } from "@prisma/client";
+import { AIKnowledgeStatus, AuditActorType } from "@prisma/client";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import type { CurrentUser } from "@/lib/auth/guards";
+import { hasAdminPermission } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/prisma";
 import {
   aiFaqInputSchema,
@@ -16,7 +17,7 @@ export async function updateKnowledgeEntry(
   rawInput: unknown,
   options: { ip?: string | null } = {},
 ) {
-  if (!actor || actor.role !== Role.ADMIN) {
+  if (!hasAdminPermission(actor, "MODERATOR_MANAGE")) {
     return { ok: false as const, statusCode: 403 as const, message: "Akses ditolak." };
   }
 
@@ -79,7 +80,7 @@ export async function updateAiFaq(
   rawInput: unknown,
   options: { ip?: string | null } = {},
 ) {
-  if (!actor || actor.role !== Role.ADMIN) {
+  if (!hasAdminPermission(actor, "MODERATOR_MANAGE")) {
     return { ok: false as const, statusCode: 403 as const, message: "Akses ditolak." };
   }
 

@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Calculator, HeartHandshake, SearchX } from "lucide-react";
+import { ClaimHistoryBanner } from "@/components/account/claim-history-banner";
 import { DonationHistoryItem } from "@/components/account/donation-history-item";
 import { HistorySearch } from "@/components/account/history-search";
 import { ZakatHistoryItem } from "@/components/account/zakat-history-item";
 import { UrlPagination } from "@/components/shared/url-pagination";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { getClaimableGuestSummary } from "@/features/donations/services/claim-guest-transactions";
 import { listUserDonations } from "@/features/donations/services/list-user-donations";
 import { listUserZakat } from "@/features/zakat/services/list-user-zakat";
 import { requirePageUser } from "@/lib/auth/guards";
@@ -48,10 +50,14 @@ export default async function RiwayatPage({ searchParams }: RiwayatPageProps) {
   });
 
   const activeTab = query.tab;
-  const zakatResult =
-    activeTab === "zakat" ? await listUserZakat(user.id, rawQuery) : null;
-  const donationResult =
-    activeTab === "donasi" ? await listUserDonations(user.id, rawQuery) : null;
+  const rawClaimToken = Array.isArray(rawQuery.claimToken)
+    ? rawQuery.claimToken[0]
+    : rawQuery.claimToken;
+  const [claimSummary, zakatResult, donationResult] = await Promise.all([
+    getClaimableGuestSummary(user.id),
+    activeTab === "zakat" ? listUserZakat(user.id, rawQuery) : null,
+    activeTab === "donasi" ? listUserDonations(user.id, rawQuery) : null,
+  ]);
 
   const currentFilter =
     zakatResult?.filter ?? donationResult?.filter ?? "semua";
@@ -67,6 +73,15 @@ export default async function RiwayatPage({ searchParams }: RiwayatPageProps) {
           Pantau riwayat donasi dan zakat Anda secara terpisah.
         </p>
       </div>
+
+      {claimSummary && (
+        <ClaimHistoryBanner
+          totalClaimable={claimSummary.totalClaimable}
+          emailVerified={claimSummary.emailVerified}
+          email={claimSummary.email}
+          claimToken={rawClaimToken}
+        />
+      )}
 
       <div
         role="tablist"

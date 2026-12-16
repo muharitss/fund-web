@@ -6,6 +6,7 @@ import {
   checkLoginRateLimit,
   checkRegisterRateLimit,
   getDefaultAuthRateLimitStore,
+  isLoginIpRateLimited,
   resetLoginRateLimit,
   type AnyRateLimitStore,
 } from "@/lib/utils/rate-limit";
@@ -121,6 +122,7 @@ export async function registerUser(
 
   const existing = await repo.findUserByEmail(parsed.data.email);
   if (existing) {
+    await verifyPassword(parsed.data.password, DUMMY_PASSWORD_HASH);
     return {
       ok: false,
       message: "Pendaftaran tidak dapat diproses dengan email tersebut.",
@@ -175,9 +177,16 @@ export async function authenticateCredentials(
     return { ok: false, reason: "INVALID_CREDENTIALS" };
   }
 
-  const ipLimit = await checkLoginIpRateLimit(clientIp, store);
-  if (!ipLimit.allowed) {
-    return { ok: false, reason: "RATE_LIMITED" };
+  const ipPeek = await isLoginIpRateLimited(clientIp, store);
+  if (ipPeek !== null) {
+    if (!ipPeek.allowed) {
+      return { ok: false, reason: "RATE_LIMITED" };
+    }
+  } else {
+    const ipLimit = await checkLoginIpRateLimit(clientIp, store);
+    if (!ipLimit.allowed) {
+      return { ok: false, reason: "RATE_LIMITED" };
+    }
   }
 
   const limit = await checkLoginRateLimit(clientIp, parsed.data.email, store);
@@ -188,11 +197,17 @@ export async function authenticateCredentials(
   const user = await repo.findUserByEmail(parsed.data.email);
   if (!user || !user.passwordHash || !user.isActive) {
     await verifyPassword(parsed.data.password, DUMMY_PASSWORD_HASH);
+    if (ipPeek !== null) {
+      await checkLoginIpRateLimit(clientIp, store);
+    }
     return { ok: false, reason: "INVALID_CREDENTIALS" };
   }
 
   const valid = await verifyPassword(parsed.data.password, user.passwordHash);
   if (!valid) {
+    if (ipPeek !== null) {
+      await checkLoginIpRateLimit(clientIp, store);
+    }
     return { ok: false, reason: "INVALID_CREDENTIALS" };
   }
 

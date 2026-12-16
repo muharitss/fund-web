@@ -22,6 +22,7 @@ const INITIAL_STATE: KnowledgeActionState = { status: "idle" };
 
 export function AIKnowledgeForm({
   initial,
+  prefill,
 }: {
   initial?: {
     id: string;
@@ -33,10 +34,14 @@ export function AIKnowledgeForm({
     status: AIKnowledgeStatus;
     isDemo: boolean;
   };
+  prefill?: {
+    title?: string;
+    category?: AIKnowledgeCategory;
+  };
 }) {
   const router = useRouter();
   const [category, setCategory] = useState<AIKnowledgeCategory>(
-    initial?.category ?? AIKnowledgeCategory.ZAKAT,
+    initial?.category ?? prefill?.category ?? AIKnowledgeCategory.ZAKAT,
   );
   const [content, setContent] = useState(initial?.content ?? "");
   const [state, formAction, isPending] = useActionState(
@@ -73,7 +78,7 @@ export function AIKnowledgeForm({
           <Input
             label="Judul Pengetahuan (maks. 150 karakter)"
             name="title"
-            defaultValue={initial?.title ?? ""}
+            defaultValue={initial?.title ?? prefill?.title ?? ""}
             required
           />
           <Select

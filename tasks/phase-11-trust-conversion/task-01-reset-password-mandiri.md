@@ -4,7 +4,7 @@
 - Phase: 11
 - Dependensi: phase-1/task-06
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Mengganti halaman statis `/lupa-password` dengan alur reset password mandiri yang aman menggunakan token sekali pakai berbatas waktu melalui abstraksi layanan email.
@@ -50,22 +50,22 @@ Mengganti halaman statis `/lupa-password` dengan alur reset password mandiri yan
 - `tests/integration/password-reset.test.ts`
 
 ## Acceptance Criteria
-- [ ] Permintaan reset password tidak membocorkan apakah email terdaftar atau tidak.
-- [ ] Token hanya valid sekali pakai dan ditolak setelah kedaluwarsa.
-- [ ] Sesi lama otomatis tidak valid setelah reset password berhasil (`tokenVersion` naik).
-- [ ] Fallback `EmailProvider` di development bekerja tanpa kredensial SMTP/provider eksternal.
-- [ ] Lint, typecheck, test terkait lulus.
+- [x] Permintaan reset password tidak membocorkan apakah email terdaftar atau tidak.
+- [x] Token hanya valid sekali pakai dan ditolak setelah kedaluwarsa.
+- [x] Sesi lama otomatis tidak valid setelah reset password berhasil (`tokenVersion` naik).
+- [x] Fallback `EmailProvider` di development bekerja tanpa kredensial SMTP/provider eksternal.
+- [x] Lint, typecheck, test terkait lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Seluruh variabel env baru untuk provider email wajib didokumentasikan di `.env.example` dan `docs/environment.md`.

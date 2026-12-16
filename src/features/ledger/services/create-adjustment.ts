@@ -6,7 +6,6 @@ import {
   LedgerEntryType,
   PrayerStatus,
   ProgramCategoryType,
-  Role,
 } from "@prisma/client";
 import { z } from "zod";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
@@ -14,6 +13,7 @@ import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { recordLedgerEntry } from "@/features/ledger/services/record-ledger-entry";
 import { recalculateProgramCollectedAmount } from "@/features/ledger/services/recalculate-program-total";
 import type { CurrentUser } from "@/lib/auth/guards";
+import { hasAdminPermission } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/prisma";
 import { formatMoneyCents, toMoneyCents } from "@/lib/utils/money";
 
@@ -252,11 +252,11 @@ export async function createLedgerAdjustment(
   options: { ip?: string | null } = {},
   deps: { repo?: AdjustmentRepository } = {},
 ): Promise<CreateAdjustmentResult> {
-  if (!actor || actor.role !== Role.ADMIN) {
+  if (!hasAdminPermission(actor, "FINANCE_MANAGE")) {
     return {
       ok: false,
       statusCode: 403,
-      message: "Hanya admin yang dapat membuat entri adjustment atau pencatatan refund.",
+      message: "Hanya admin keuangan yang dapat membuat entri adjustment atau pencatatan refund.",
     };
   }
 

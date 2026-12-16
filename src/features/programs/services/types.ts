@@ -15,6 +15,8 @@ export interface PublicProgramCardItem {
   collectedAmount: string;
   donorCount: number;
   status: ProgramStatus;
+  isUrgent: boolean;
+  heroOrder: number | null;
   endDate: Date | null;
   publishedAt: Date | null;
   category: {
@@ -35,6 +37,8 @@ export interface ProgramRecordLike {
   collectedAmount: { toString(): string };
   donorCount: number;
   status: ProgramStatus;
+  isUrgent?: boolean;
+  heroOrder?: number | null;
   endDate: Date | null;
   publishedAt: Date | null;
   category: {
@@ -56,6 +60,8 @@ export function mapProgramCard(item: ProgramRecordLike): PublicProgramCardItem {
     collectedAmount: item.collectedAmount.toString(),
     donorCount: item.donorCount,
     status: item.status,
+    isUrgent: item.isUrgent ?? false,
+    heroOrder: item.heroOrder ?? null,
     endDate: item.endDate,
     publishedAt: item.publishedAt,
     category: item.category,
@@ -72,6 +78,8 @@ export const PUBLIC_PROGRAM_CARD_SELECT = {
   collectedAmount: true,
   donorCount: true,
   status: true,
+  isUrgent: true,
+  heroOrder: true,
   endDate: true,
   publishedAt: true,
   category: {

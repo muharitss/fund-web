@@ -3,12 +3,13 @@
 import { AuthError } from "next-auth";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
+import { anonymizeUserAccount } from "@/features/users/services/anonymize-account";
 import { changeUserPassword } from "@/features/users/services/change-password";
 import {
   updateUserAvatar,
   updateUserProfile,
 } from "@/features/users/services/update-profile";
-import { signIn } from "@/lib/auth";
+import { signIn, signOut } from "@/lib/auth";
 import { requireUser } from "@/lib/auth/guards";
 import { extractClientIp } from "@/lib/utils/rate-limit";
 
@@ -154,6 +155,46 @@ export async function changePasswordAction(
     return {
       status: "error",
       message: "Terjadi kesalahan saat mengubah password.",
+    };
+  }
+}
+
+export async function anonymizeAccountAction(
+  _prev: ProfileActionState,
+  formData: FormData,
+): Promise<ProfileActionState> {
+  const [user, hdrs] = await Promise.all([requireUser(), headers()]);
+  const ip = extractClientIp(hdrs);
+
+  try {
+    const result = await anonymizeUserAccount(
+      user.id,
+      {
+        currentPassword: formData.get("currentPassword"),
+        confirmationText: formData.get("confirmationText"),
+      },
+      ip,
+    );
+
+    if (!result.ok) {
+      return {
+        status: "error",
+        message: result.message,
+        fieldErrors: result.fieldErrors,
+      };
+    }
+
+    await signOut({ redirect: false });
+    return {
+      status: "success",
+      message:
+        "Akun Anda telah ditutup dan identitas pribadi Anda telah dianonimkan.",
+    };
+  } catch (error) {
+    console.error("[akun/profil] Gagal menganonimkan akun", error);
+    return {
+      status: "error",
+      message: "Terjadi kesalahan saat menutup dan menganonimkan akun.",
     };
   }
 }

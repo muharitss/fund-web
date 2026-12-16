@@ -37,6 +37,8 @@ export async function listAdminPrograms(params: {
         title: true,
         status: true,
         isFeatured: true,
+        isUrgent: true,
+        heroOrder: true,
         targetAmount: true,
         collectedAmount: true,
         donorCount: true,
@@ -103,6 +105,21 @@ export async function getAdminProgramDetail(programId: string) {
           publishedAt: true,
         },
       },
+      packages: {
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+        select: {
+          id: true,
+          title: true,
+          description: true,
+          unitLabel: true,
+          unitAmount: true,
+          sortOrder: true,
+          isActive: true,
+        },
+      },
+      campaignTags: {
+        select: { tagId: true },
+      },
     },
   });
 
@@ -133,6 +150,16 @@ export async function getAdminProgramDetail(programId: string) {
     ...program,
     targetAmount: program.targetAmount.toString(),
     collectedAmount: program.collectedAmount.toString(),
+    packages: program.packages.map((pkg) => ({
+      id: pkg.id,
+      title: pkg.title,
+      description: pkg.description ?? "",
+      unitLabel: pkg.unitLabel,
+      unitAmount: Number(pkg.unitAmount.toString()),
+      sortOrder: pkg.sortOrder,
+      isActive: pkg.isActive,
+    })),
+    campaignTagIds: program.campaignTags.map((t) => t.tagId),
     paidSum: paidStats._sum.amount?.toString() ?? "0",
     paidCount: paidStats._count._all,
     statusLogs,

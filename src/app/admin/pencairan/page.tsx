@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Role, WithdrawalStatus } from "@prisma/client";
+import { WithdrawalStatus } from "@prisma/client";
 import { DataTable, type DataTableColumn } from "@/components/admin/data-table";
 import { FilterBar } from "@/components/admin/filter-bar";
 import { PageHeader } from "@/components/admin/page-header";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { listAdminWithdrawals } from "@/features/withdrawals/services/list-withdrawals";
-import { requirePageRole } from "@/lib/auth/guards";
+import { requireAdminPagePermission } from "@/lib/auth/guards";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +22,7 @@ export default async function AdminWithdrawalsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requirePageRole("/admin/pencairan", Role.ADMIN);
+  await requireAdminPagePermission("/admin/pencairan", "FINANCE_VIEW");
   const raw = await searchParams;
   const q = typeof raw.q === "string" ? raw.q : undefined;
   const statusRaw = typeof raw.status === "string" ? raw.status : undefined;

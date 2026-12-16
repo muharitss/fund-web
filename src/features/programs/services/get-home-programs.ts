@@ -11,6 +11,7 @@ import {
 
 export interface HomeProgramsRepository {
   findActivePrograms: (take: number) => Promise<ProgramRecordLike[]>;
+  findHeroPrograms?: (take: number) => Promise<ProgramRecordLike[]>;
 }
 
 const defaultRepo: HomeProgramsRepository = {
@@ -21,7 +22,23 @@ const defaultRepo: HomeProgramsRepository = {
         status: ProgramStatus.ACTIVE,
         OR: [{ endDate: null }, { endDate: { gt: now } }],
       },
-      orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+      orderBy: [{ isUrgent: "desc" }, { publishedAt: "desc" }, { createdAt: "desc" }],
+      take,
+      select: PUBLIC_PROGRAM_CARD_SELECT,
+    });
+  },
+  findHeroPrograms: (take) => {
+    const now = new Date();
+    return prisma.program.findMany({
+      where: {
+        status: ProgramStatus.ACTIVE,
+        OR: [{ endDate: null }, { endDate: { gt: now } }],
+      },
+      orderBy: [
+        { heroOrder: { sort: "asc", nulls: "last" } },
+        { publishedAt: "desc" },
+        { createdAt: "desc" },
+      ],
       take,
       select: PUBLIC_PROGRAM_CARD_SELECT,
     });
@@ -32,13 +49,31 @@ const getCachedActiveHomePrograms = cache(() =>
   defaultRepo.findActivePrograms(5),
 );
 
+const getCachedHeroPrograms = cache(() =>
+  defaultRepo.findHeroPrograms!(4),
+);
+
+export function sortHeroPrograms(rows: ProgramRecordLike[]): ProgramRecordLike[] {
+  return [...rows].sort((a, b) => {
+    const ao = a.heroOrder ?? Number.POSITIVE_INFINITY;
+    const bo = b.heroOrder ?? Number.POSITIVE_INFINITY;
+    if (ao !== bo) return ao - bo;
+    const ap = a.publishedAt?.getTime() ?? 0;
+    const bp = b.publishedAt?.getTime() ?? 0;
+    return bp - ap;
+  });
+}
+
 export async function getHeroPrograms(
   repo: HomeProgramsRepository = defaultRepo,
 ): Promise<PublicProgramCardItem[]> {
-  const rows =
-    repo === defaultRepo
-      ? (await getCachedActiveHomePrograms()).slice(0, 4)
-      : await repo.findActivePrograms(4);
+  if (repo === defaultRepo) {
+    const rows = await getCachedHeroPrograms();
+    return rows.map(mapProgramCard);
+  }
+  const rows = repo.findHeroPrograms
+    ? await repo.findHeroPrograms(4)
+    : sortHeroPrograms(await repo.findActivePrograms(4)).slice(0, 4);
   return rows.map(mapProgramCard);
 }
 

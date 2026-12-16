@@ -10,10 +10,11 @@ import {
 } from "@/lib/midtrans";
 import { isAllowedRequestOrigin } from "@/lib/security/origin";
 import {
+  buildRateLimitExceededHeaders,
   checkReconcileRateLimit,
-  defaultRateLimitStore,
   extractClientIp,
-  type RateLimitStore,
+  getDefaultRateLimitStore,
+  type AnyRateLimitStore,
 } from "@/lib/utils/rate-limit";
 import { reconcileRequestSchema } from "@/lib/validations/donation";
 import {
@@ -48,6 +49,9 @@ const prismaReconcileRepo: ReconcileRepository = {
         zakatTransaction: {
           select: { orderId: true, status: true, paidAt: true, amount: true, createdAt: true },
         },
+        fidyahTransaction: {
+          select: { orderId: true, status: true, paidAt: true, amount: true, createdAt: true },
+        },
       },
     });
     if (payment?.donation) {
@@ -72,6 +76,17 @@ const prismaReconcileRepo: ReconcileRepository = {
         expiresAt: payment.expiresAt,
       };
     }
+    if (payment?.fidyahTransaction) {
+      return {
+        orderId: payment.fidyahTransaction.orderId,
+        status: payment.fidyahTransaction.status,
+        paidAt: payment.fidyahTransaction.paidAt,
+        paymentType: payment.paymentType,
+        amount: payment.fidyahTransaction.amount.toString(),
+        createdAt: payment.fidyahTransaction.createdAt,
+        expiresAt: payment.expiresAt,
+      };
+    }
 
     const donation = await prisma.donation.findUnique({
       where: { orderId },
@@ -93,14 +108,30 @@ const prismaReconcileRepo: ReconcileRepository = {
       where: { orderId },
       select: { orderId: true, status: true, paidAt: true, amount: true, createdAt: true },
     });
-    if (!zakat) return null;
+    if (zakat) {
+      return {
+        orderId: zakat.orderId,
+        status: zakat.status,
+        paidAt: zakat.paidAt,
+        paymentType: null,
+        amount: zakat.amount.toString(),
+        createdAt: zakat.createdAt,
+        expiresAt: null,
+      };
+    }
+
+    const fidyah = await prisma.fidyahKafaratTransaction.findUnique({
+      where: { orderId },
+      select: { orderId: true, status: true, paidAt: true, amount: true, createdAt: true },
+    });
+    if (!fidyah) return null;
     return {
-      orderId: zakat.orderId,
-      status: zakat.status,
-      paidAt: zakat.paidAt,
+      orderId: fidyah.orderId,
+      status: fidyah.status,
+      paidAt: fidyah.paidAt,
       paymentType: null,
-      amount: zakat.amount.toString(),
-      createdAt: zakat.createdAt,
+      amount: fidyah.amount.toString(),
+      createdAt: fidyah.createdAt,
       expiresAt: null,
     };
   },
@@ -268,7 +299,7 @@ export async function reconcileTransaction(
 }
 
 export interface ReconcileHandlerDeps {
-  rateLimitStore?: RateLimitStore;
+  rateLimitStore?: AnyRateLimitStore;
   reconcile?: typeof reconcileTransaction;
 }
 
@@ -302,10 +333,10 @@ export async function handleReconcileRequest(
   }
 
   const ip = extractClientIp(request.headers);
-  const limit = checkReconcileRateLimit(
+  const limit = await checkReconcileRateLimit(
     ip,
     parsed.data.orderId,
-    deps.rateLimitStore ?? defaultRateLimitStore,
+    deps.rateLimitStore ?? getDefaultRateLimitStore(),
   );
   if (!limit.allowed) {
     return NextResponse.json(
@@ -314,7 +345,7 @@ export async function handleReconcileRequest(
       },
       {
         status: 429,
-        headers: { "Retry-After": String(limit.retryAfterSeconds) },
+        headers: buildRateLimitExceededHeaders(limit.retryAfterSeconds),
       },
     );
   }

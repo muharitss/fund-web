@@ -15,6 +15,7 @@ import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { confirmDonationAttribution } from "@/features/fundraisers/services/attribute-donation";
 import { recalculateProgramCollectedAmount } from "@/features/ledger/services/recalculate-program-total";
 import { recordLedgerEntry } from "@/features/ledger/services/record-ledger-entry";
+import { dispatchTransactionReceipt } from "@/features/notifications/services/dispatch-transaction-receipt";
 import { prisma } from "@/lib/db/prisma";
 import {
   amountsMatch,
@@ -36,7 +37,7 @@ export interface PaymentEventInput {
   ip?: string | null;
 }
 
-export type PaymentOrderEntityType = "DONATION" | "ZAKAT";
+export type PaymentOrderEntityType = "DONATION" | "ZAKAT" | "FIDYAH_KAFARAT";
 
 export interface PaymentOrderRecord {
   entityType: PaymentOrderEntityType;
@@ -195,6 +196,15 @@ const prismaRepo: PaymentEventRepository = {
             paidAt: true,
           },
         },
+        fidyahTransaction: {
+          select: {
+            id: true,
+            orderId: true,
+            amount: true,
+            status: true,
+            paidAt: true,
+          },
+        },
       },
     });
 
@@ -226,6 +236,22 @@ const prismaRepo: PaymentEventRepository = {
         amount: payment.zakatTransaction.amount,
         status: payment.zakatTransaction.status,
         paidAt: payment.zakatTransaction.paidAt,
+        payment: {
+          id: payment.id,
+          currency: payment.currency,
+          status: payment.status,
+        },
+      };
+    }
+
+    if (payment?.fidyahTransaction) {
+      return {
+        entityType: "FIDYAH_KAFARAT",
+        entityId: payment.fidyahTransaction.id,
+        orderId: payment.fidyahTransaction.orderId,
+        amount: payment.fidyahTransaction.amount,
+        status: payment.fidyahTransaction.status,
+        paidAt: payment.fidyahTransaction.paidAt,
         payment: {
           id: payment.id,
           currency: payment.currency,
@@ -290,6 +316,28 @@ const prismaRepo: PaymentEventRepository = {
       };
     }
 
+    const fidyah = await prisma.fidyahKafaratTransaction.findUnique({
+      where: { orderId },
+      select: {
+        id: true,
+        orderId: true,
+        amount: true,
+        status: true,
+        paidAt: true,
+      },
+    });
+    if (fidyah) {
+      return {
+        entityType: "FIDYAH_KAFARAT",
+        entityId: fidyah.id,
+        orderId: fidyah.orderId,
+        amount: fidyah.amount,
+        status: fidyah.status,
+        paidAt: fidyah.paidAt,
+        payment: null,
+      };
+    }
+
     return null;
   },
   recordAnomalyAudit: (input) =>
@@ -297,7 +345,11 @@ const prismaRepo: PaymentEventRepository = {
       actorType: input.actorType,
       action: AUDIT_ACTIONS.PAYMENT_AMOUNT_ANOMALY,
       entityType:
-        input.entityType === "ZAKAT" ? "ZakatTransaction" : "Donation",
+        input.entityType === "ZAKAT"
+          ? "ZakatTransaction"
+          : input.entityType === "FIDYAH_KAFARAT"
+            ? "FidyahKafaratTransaction"
+            : "Donation",
       entityId: input.entityId,
       before: {
         orderId: input.orderId,
@@ -320,13 +372,21 @@ const prismaRepo: PaymentEventRepository = {
                 paidAt: input.paidAt,
               },
             })
-          : await tx.donation.updateMany({
-              where: { id: input.entityId, status: input.fromStatus },
-              data: {
-                status: input.toStatus,
-                paidAt: input.paidAt,
-              },
-            });
+          : input.entityType === "FIDYAH_KAFARAT"
+            ? await tx.fidyahKafaratTransaction.updateMany({
+                where: { id: input.entityId, status: input.fromStatus },
+                data: {
+                  status: input.toStatus,
+                  paidAt: input.paidAt,
+                },
+              })
+            : await tx.donation.updateMany({
+                where: { id: input.entityId, status: input.fromStatus },
+                data: {
+                  status: input.toStatus,
+                  paidAt: input.paidAt,
+                },
+              });
 
       if (updated.count === 0) {
         return { applied: false };
@@ -340,6 +400,8 @@ const prismaRepo: PaymentEventRepository = {
           donationId: input.entityType === "DONATION" ? input.entityId : null,
           zakatTransactionId:
             input.entityType === "ZAKAT" ? input.entityId : null,
+          fidyahTransactionId:
+            input.entityType === "FIDYAH_KAFARAT" ? input.entityId : null,
           grossAmount: input.amount,
           currency: "IDR",
           status: input.toStatus,
@@ -441,13 +503,39 @@ const prismaRepo: PaymentEventRepository = {
             description: `Refund zakat ${input.orderId}`,
           });
         }
+      } else if (input.entityType === "FIDYAH_KAFARAT") {
+        if (isFirstPaid) {
+          await recordLedgerEntry(tx, {
+            entryType: LedgerEntryType.FIDYAH_KAFARAT_IN,
+            fundType: FundType.FIDYAH_KAFARAT,
+            amount: input.amount,
+            programId: null,
+            referenceType: "FidyahKafaratTransaction",
+            referenceId: input.entityId,
+            description: `Fidyah/Kafarat masuk ${input.orderId}`,
+          });
+        } else if (isRefund) {
+          await recordLedgerEntry(tx, {
+            entryType: LedgerEntryType.REFUND_OUT,
+            fundType: FundType.FIDYAH_KAFARAT,
+            amount: input.amount,
+            programId: null,
+            referenceType: "FidyahKafaratTransaction",
+            referenceId: input.entityId,
+            description: `Refund fidyah/kafarat ${input.orderId}`,
+          });
+        }
       }
 
       await writeAuditLog(tx, {
         actorType: input.actorType,
         action: AUDIT_ACTIONS.PAYMENT_STATUS_CHANGED,
         entityType:
-          input.entityType === "ZAKAT" ? "ZakatTransaction" : "Donation",
+          input.entityType === "ZAKAT"
+            ? "ZakatTransaction"
+            : input.entityType === "FIDYAH_KAFARAT"
+              ? "FidyahKafaratTransaction"
+              : "Donation",
         entityId: input.entityId,
         before: { status: input.fromStatus },
         after: {
@@ -528,7 +616,11 @@ async function recordWebhookOutcomeSafe(
 
 export async function processPaymentEvent(
   input: PaymentEventInput,
-  deps: { repo?: PaymentEventRepository; now?: () => Date } = {},
+  deps: {
+    repo?: PaymentEventRepository;
+    now?: () => Date;
+    onPaidSettled?: (orderId: string) => Promise<unknown> | void;
+  } = {},
 ): Promise<ProcessPaymentResult> {
   const repo = deps.repo ?? prismaRepo;
   const now = (deps.now ?? (() => new Date()))();
@@ -664,6 +756,21 @@ export async function processPaymentEvent(
       return { outcome: "DUPLICATE" };
     }
     throw error;
+  }
+
+  if (targetStatus === DonationStatus.PAID) {
+    const notifyPaid =
+      deps.onPaidSettled ??
+      (!deps.repo ? (id: string) => dispatchTransactionReceipt(id) : undefined);
+    if (notifyPaid) {
+      // Non-blocking agar webhook Midtrans tetap cepat mengembalikan 200 OK.
+      void Promise.resolve(notifyPaid(record.orderId)).catch((err) => {
+        console.warn("[payment] Gagal memicu notifikasi bukti bayar", {
+          orderId: record.orderId,
+          error: err instanceof Error ? err.message : "unknown",
+        });
+      });
+    }
   }
 
   return {

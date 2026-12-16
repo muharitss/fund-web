@@ -4,7 +4,7 @@
 - Phase: 15
 - Dependensi: phase-3/task-05, phase-7/task-01, phase-7/task-03
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Menambahkan panel operasional untuk memantau anomali webhook pembayaran (`PaymentWebhookEvent`) dan menyajikan **KPI produk inti** dari `prd.md` secara langsung di `/admin`.
@@ -33,20 +33,20 @@ Menambahkan panel operasional untuk memantau anomali webhook pembayaran (`Paymen
 - `tests/integration/admin-kpi-reconcile.test.ts`
 
 ## Acceptance Criteria
-- [ ] KPI di `/admin` dihitung akurat dari data database aktual tanpa angka dummy.
-- [ ] Event `ANOMALY`/`REJECTED` dapat ditinjau dan ditindaklanjuti via rekonsiliasi terverifikasi Midtrans.
-- [ ] Lint, typecheck, test terkait lulus.
+- [x] KPI di `/admin` dihitung akurat dari data database aktual tanpa angka dummy.
+- [x] Event `ANOMALY`/`REJECTED` dapat ditinjau dan ditindaklanjuti via rekonsiliasi terverifikasi Midtrans.
+- [x] Lint, typecheck, test terkait lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Jaga query overview tetap efisien dengan agregasi database/index yang ada agar load time `/admin` tidak melambat.

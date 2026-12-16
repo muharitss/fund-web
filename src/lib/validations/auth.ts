@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const MAX_PASSWORD_BYTES = 72;
+export const MAX_EMAIL_LENGTH = 254;
 
 const textEncoder = new TextEncoder();
 
@@ -19,6 +20,7 @@ export const registerSchema = z
       .string()
       .trim()
       .toLowerCase()
+      .max(MAX_EMAIL_LENGTH, `Email maksimal ${MAX_EMAIL_LENGTH} karakter`)
       .email("Format email tidak valid"),
     password: z
       .string()
@@ -48,6 +50,7 @@ export const loginSchema = z.object({
     .string()
     .trim()
     .toLowerCase()
+    .max(MAX_EMAIL_LENGTH, `Email maksimal ${MAX_EMAIL_LENGTH} karakter`)
     .email("Format email tidak valid"),
   password: z
     .string()
@@ -58,6 +61,45 @@ export const loginSchema = z.object({
       `Password maksimal ${MAX_PASSWORD_BYTES} byte`,
     ),
 });
+
+export const forgotPasswordSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(MAX_EMAIL_LENGTH, `Email maksimal ${MAX_EMAIL_LENGTH} karakter`)
+    .email("Format email tidak valid"),
+});
+
+export const resetPasswordSchema = z
+  .object({
+    token: z
+      .string()
+      .trim()
+      .min(32, "Tautan reset password tidak valid")
+      .max(256, "Tautan reset password tidak valid"),
+    password: z
+      .string()
+      .min(8, "Password minimal 8 karakter")
+      .max(MAX_PASSWORD_BYTES, `Password maksimal ${MAX_PASSWORD_BYTES} karakter`)
+      .regex(/[A-Za-z]/, "Password harus mengandung huruf")
+      .regex(/[0-9]/, "Password harus mengandung angka")
+      .refine(
+        isWithinPasswordByteLimit,
+        `Password maksimal ${MAX_PASSWORD_BYTES} byte`,
+      ),
+    confirmPassword: z
+      .string()
+      .min(1, "Konfirmasi password wajib diisi")
+      .max(
+        MAX_PASSWORD_BYTES,
+        `Konfirmasi password maksimal ${MAX_PASSWORD_BYTES} karakter`,
+      ),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Konfirmasi password tidak cocok",
+    path: ["confirmPassword"],
+  });
 
 /** Hanya izinkan path internal relatif untuk mencegah open redirect. */
 export function sanitizeCallbackUrl(
