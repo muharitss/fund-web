@@ -1,6 +1,6 @@
 import { FundType, LedgerEntryType } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
-import { handleFinanceReportExportRequest } from "@/app/api/admin/reports/export/route";
+import { handleFinanceReportExportRequest } from "@/features/ledger/services/handle-finance-report-export";
 import {
   getPeriodicFinanceReport,
   type PeriodicReportRepository,

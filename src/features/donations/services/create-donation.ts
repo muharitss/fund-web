@@ -13,8 +13,8 @@ import { formatMoneyCents, toMoneyCents } from "@/lib/utils/money";
 import { generateDonationOrderId } from "@/lib/utils/order-id";
 import {
   checkDonationCreateRateLimit,
-  defaultRateLimitStore,
-  type RateLimitStore,
+  getDefaultRateLimitStore,
+  type AnyRateLimitStore,
 } from "@/lib/utils/rate-limit";
 import {
   buildWakafPledgeText,
@@ -195,7 +195,7 @@ export interface CreateDonationContext {
 
 export interface CreateDonationDeps {
   repo?: CreateDonationRepository;
-  rateLimitStore?: RateLimitStore;
+  rateLimitStore?: AnyRateLimitStore;
   generateOrderId?: () => string;
 }
 
@@ -249,10 +249,10 @@ export async function createDonation(
   deps: CreateDonationDeps = {},
 ): Promise<CreateDonationResult> {
   const repo = deps.repo ?? prismaRepo;
-  const store = deps.rateLimitStore ?? defaultRateLimitStore;
+  const store = deps.rateLimitStore ?? getDefaultRateLimitStore();
   const nextOrderId = deps.generateOrderId ?? generateDonationOrderId;
 
-  const limit = checkDonationCreateRateLimit(context.clientIp, store);
+  const limit = await checkDonationCreateRateLimit(context.clientIp, store);
   if (!limit.allowed) {
     return {
       ok: false,

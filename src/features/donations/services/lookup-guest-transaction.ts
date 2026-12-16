@@ -5,8 +5,8 @@ import { prisma } from "@/lib/db/prisma";
 import { signPayloadToken } from "@/lib/security/signed-token";
 import {
   checkGuestLookupRateLimit,
-  defaultRateLimitStore,
-  type RateLimitStore,
+  getDefaultRateLimitStore,
+  type AnyRateLimitStore,
 } from "@/lib/utils/rate-limit";
 import {
   guestLookupSchema,
@@ -109,10 +109,10 @@ export type GuestLookupResult =
 export async function lookupGuestTransaction(
   rawInput: unknown,
   clientIp: string,
-  deps: { repo?: GuestLookupRepository; rateLimitStore?: RateLimitStore } = {},
+  deps: { repo?: GuestLookupRepository; rateLimitStore?: AnyRateLimitStore } = {},
 ): Promise<GuestLookupResult> {
-  const store = deps.rateLimitStore ?? defaultRateLimitStore;
-  const limit = checkGuestLookupRateLimit(clientIp, store);
+  const store = deps.rateLimitStore ?? getDefaultRateLimitStore();
+  const limit = await checkGuestLookupRateLimit(clientIp, store);
   if (!limit.allowed) {
     return {
       ok: false,

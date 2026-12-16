@@ -6,7 +6,10 @@ import {
   VISITOR_COOKIE_NAME,
 } from "@/features/prayers/services/amen-prayer";
 import { getCurrentUser } from "@/lib/auth/guards";
-import { extractClientIp } from "@/lib/utils/rate-limit";
+import {
+  buildRateLimitExceededHeaders,
+  extractClientIp,
+} from "@/lib/utils/rate-limit";
 
 export async function POST(
   request: NextRequest,
@@ -31,9 +34,13 @@ export async function POST(
   });
 
   if (!result.ok) {
+    const headers =
+      result.statusCode === 429 && result.retryAfterSeconds
+        ? buildRateLimitExceededHeaders(result.retryAfterSeconds)
+        : undefined;
     return NextResponse.json(
       { error: result.message },
-      { status: result.statusCode },
+      { status: result.statusCode, headers },
     );
   }
 

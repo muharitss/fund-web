@@ -145,6 +145,6 @@ Centang setiap task setelah selesai sesuai Definition of Done.
 - [x] phase-15/task-05 Citation sumber KB & action chips kontekstual pada AI chat
 
 ## Phase 16 — Platform Engineering, PWA & Kepatuhan UU PDP
-- [ ] phase-16/task-01 PWA manifest, ikon & offline-shell aman
-- [ ] phase-16/task-02 Aktivasi Redis rate limiter & idempotency terdistribusi
-- [ ] phase-16/task-03 Kepatuhan UU PDP — ekspor data pribadi & anonimisasi akun
+- [x] phase-16/task-01 PWA manifest, ikon & offline-shell aman
+- [x] phase-16/task-02 Aktivasi Redis rate limiter & idempotency terdistribusi
+- [x] phase-16/task-03 Kepatuhan UU PDP — ekspor data pribadi & anonimisasi akun

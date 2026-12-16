@@ -4,7 +4,7 @@
 - Phase: 16
 - Dependensi: phase-5/task-05, phase-15/task-01
 - Estimasi: L
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [x] Selesai | [ ] Sedang dikerjakan | [ ] Belum
 
 ## Tujuan
 Menyiapkan fitur hak subjek data sesuai **UU Perlindungan Data Pribadi (UU PDP)** — yaitu **Unduh Data Pribadi (Portabilitas)** dan **Permintaan Penghapusan / Anonimisasi Identitas Akun** — dengan tetap menjaga aturan ketat bahwa **record transaksi finansial bersifat immutable dan tidak boleh dihapus**.
@@ -38,21 +38,21 @@ Menyiapkan fitur hak subjek data sesuai **UU Perlindungan Data Pribadi (UU PDP)*
 - `tests/integration/account-pdp-privacy.test.ts`
 
 ## Acceptance Criteria
-- [ ] User dapat mengunduh salinan data pribadinya dengan aman (tanpa field `passwordHash`).
-- [ ] Anonimisasi akun tidak pernah menghapus atau mengubah nominal transaksi finansial maupun saldo `FinancialLedger` / `Program.collectedAmount`.
-- [ ] Organizer dengan program aktif atau pencairan pending dicegah menutup akun sebelum diselesaikan.
-- [ ] Lint, typecheck, test terkait lulus.
+- [x] User dapat mengunduh salinan data pribadinya dengan aman (tanpa field `passwordHash`).
+- [x] Anonimisasi akun tidak pernah menghapus atau mengubah nominal transaksi finansial maupun saldo `FinancialLedger` / `Program.collectedAmount`.
+- [x] Organizer dengan program aktif atau pencairan pending dicegah menutup akun sebelum diselesaikan.
+- [x] Lint, typecheck, test terkait lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Pastikan `scripts/verify-finance.ts` tetap lulus 100% setelah ada akun yang dianonimkan.

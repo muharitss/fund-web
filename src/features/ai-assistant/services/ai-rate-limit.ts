@@ -1,8 +1,8 @@
 import "server-only";
 import {
-  defaultRateLimitStore,
+  getDefaultRateLimitStore,
+  type AnyRateLimitStore,
   type RateLimitResult,
-  type RateLimitStore,
 } from "@/lib/utils/rate-limit";
 
 export const DEFAULT_AI_GUEST_MAX = 10;
@@ -19,7 +19,7 @@ export interface AiRateLimitLogEntry {
 export interface CheckAiRateLimitParams {
   ip: string;
   userId?: string | null;
-  store?: RateLimitStore;
+  store?: AnyRateLimitStore;
   env?: Record<string, string | undefined>;
   now?: Date;
   logger?: (entry: AiRateLimitLogEntry) => void;
@@ -44,14 +44,14 @@ function defaultLogger(entry: AiRateLimitLogEntry): void {
   console.warn("[ai/rate-limit]", JSON.stringify(entry));
 }
 
-export function checkAiChatRateLimit({
+export async function checkAiChatRateLimit({
   ip,
   userId,
-  store = defaultRateLimitStore,
+  store = getDefaultRateLimitStore(),
   env = process.env,
   now = new Date(),
   logger = defaultLogger,
-}: CheckAiRateLimitParams): AiRateLimitCheckResult {
+}: CheckAiRateLimitParams): Promise<AiRateLimitCheckResult> {
   const windowMs = readPositiveInt(
     env.RATE_LIMIT_AI_WINDOW_MS,
     DEFAULT_AI_WINDOW_MS,
@@ -69,7 +69,7 @@ export function checkAiChatRateLimit({
     ? `ai:user:${userId!.trim()}`
     : `ai:guest:${ip.trim() || "unknown"}`;
 
-  const subjectResult = store.increment(subjectKey, windowMs, max);
+  const subjectResult = await store.increment(subjectKey, windowMs, max);
   if (!subjectResult.allowed) {
     logger({
       scope,
@@ -81,7 +81,7 @@ export function checkAiChatRateLimit({
 
   if (dailyGlobalMax !== null) {
     const dayKey = now.toISOString().slice(0, 10);
-    const globalResult = store.increment(
+    const globalResult = await store.increment(
       `ai:global:${dayKey}`,
       DAY_MS,
       dailyGlobalMax,

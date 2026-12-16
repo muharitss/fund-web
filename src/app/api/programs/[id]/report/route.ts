@@ -1,7 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { submitProgramReport } from "@/features/programs/services/program-abuse-report";
 import { getCurrentUser } from "@/lib/auth/guards";
-import { extractClientIp } from "@/lib/utils/rate-limit";
+import {
+  buildRateLimitExceededHeaders,
+  extractClientIp,
+} from "@/lib/utils/rate-limit";
 
 export async function POST(
   request: NextRequest,
@@ -32,9 +35,13 @@ export async function POST(
   );
 
   if (!result.ok) {
+    const headers =
+      result.statusCode === 429 && result.retryAfterSeconds
+        ? buildRateLimitExceededHeaders(result.retryAfterSeconds)
+        : undefined;
     return NextResponse.json(
       { error: result.message, fieldErrors: result.fieldErrors },
-      { status: result.statusCode },
+      { status: result.statusCode, headers },
     );
   }
 

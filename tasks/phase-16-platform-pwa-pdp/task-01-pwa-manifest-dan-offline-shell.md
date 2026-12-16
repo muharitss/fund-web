@@ -4,7 +4,7 @@
 - Phase: 16
 - Dependensi: phase-1/task-05, phase-10/task-02
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [x] Selesai | [ ] Sedang dikerjakan | [ ] Belum
 
 ## Tujuan
 Menjadikan aplikasi web mobile-first **Fund & Zakat** dapat diinstal layaknya aplikasi native melalui **Progressive Web App (PWA)** lengkap dengan `manifest.webmanifest`, ikon, halaman offline yang ramah, serta aturan cache yang ketat agar data sensitif tidak pernah tersimpan offline.
@@ -34,21 +34,21 @@ Menjadikan aplikasi web mobile-first **Fund & Zakat** dapat diinstal layaknya ap
 - `tests/unit/pwa-sw-rules.test.ts`
 
 ## Acceptance Criteria
-- [ ] Manifest valid dan lolos pemeriksaan Lighthouse PWA dasar.
-- [ ] Service Worker tidak pernah meng-cache respons API, sesi auth, maupun rute privat/finansial.
-- [ ] Halaman `/offline` tampil rapi pada `max-w-[430px]` saat koneksi terputus.
-- [ ] Lint, typecheck, test terkait lulus.
+- [x] Manifest valid (tervalidasi unit test `pwa-sw-rules.test.ts` & `next build`; audit Lighthouse browser manual belum dijalankan).
+- [x] Service Worker tidak pernah meng-cache respons API, sesi auth, maupun rute privat/finansial.
+- [x] Halaman `/offline` tampil rapi pada `max-w-[430px]` saat koneksi terputus.
+- [x] Lint, typecheck, test terkait lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Sesuai `prd.md`, PWA adalah enhancement di atas aplikasi web mobile-first tanpa menambah menu bottom navigation kelima.

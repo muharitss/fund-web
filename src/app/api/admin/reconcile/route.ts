@@ -11,9 +11,10 @@ import {
 } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db/prisma";
 import {
+  buildRateLimitExceededHeaders,
   checkReconcileRateLimit,
-  defaultRateLimitStore,
   extractClientIp,
+  getDefaultRateLimitStore,
 } from "@/lib/utils/rate-limit";
 import { reconcileRequestSchema } from "@/lib/validations/donation";
 
@@ -52,17 +53,20 @@ export async function POST(request: Request) {
   }
 
   const ip = extractClientIp(request.headers);
-  const limit = checkReconcileRateLimit(
+  const limit = await checkReconcileRateLimit(
     `admin:${adminId}:${ip}`,
     parsed.data.orderId,
-    defaultRateLimitStore,
+    getDefaultRateLimitStore(),
   );
   if (!limit.allowed) {
     return NextResponse.json(
       {
         error: `Terlalu sering memeriksa status. Coba lagi dalam ${limit.retryAfterSeconds} detik.`,
       },
-      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+      {
+        status: 429,
+        headers: buildRateLimitExceededHeaders(limit.retryAfterSeconds),
+      },
     );
   }
 

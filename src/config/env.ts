@@ -82,6 +82,7 @@ const buildServerEnvSchema = (rawNodeEnv?: string) =>
     ),
     UPSTASH_REDIS_REST_URL: optionalNonEmpty,
     UPSTASH_REDIS_REST_TOKEN: optionalNonEmpty,
+    RATE_LIMIT_REQUIRE_REDIS: booleanFromEnv.default(false),
     TRUST_PROXY_HEADERS: booleanFromEnv.default(false),
     WITHDRAWAL_ENFORCE_DUAL_CONTROL: booleanFromEnv.default(true),
     CRON_SECRET: optionalNonEmpty,
@@ -123,6 +124,21 @@ export function validateProductionEnv(
     }
   }
 
+  const hasRedisUrl = Boolean(parsed.UPSTASH_REDIS_REST_URL);
+  const hasRedisToken = Boolean(parsed.UPSTASH_REDIS_REST_TOKEN);
+  if (hasRedisUrl !== hasRedisToken) {
+    errors.push(
+      "UPSTASH_REDIS_REST_URL dan UPSTASH_REDIS_REST_TOKEN harus diisi bersamaan",
+    );
+  }
+  if (
+    parsed.APP_ENV !== "development" &&
+    parsed.UPSTASH_REDIS_REST_URL &&
+    !parsed.UPSTASH_REDIS_REST_URL.startsWith("https://")
+  ) {
+    errors.push("UPSTASH_REDIS_REST_URL wajib menggunakan https:// di staging/production");
+  }
+
   if (parsed.APP_ENV === "production") {
     if (!parsed.MIDTRANS_IS_PRODUCTION) {
       errors.push("MIDTRANS_IS_PRODUCTION wajib true di environment production");
@@ -139,6 +155,17 @@ export function validateProductionEnv(
       errors.push(
         "EMAIL_API_KEY dan EMAIL_FROM wajib diisi saat EMAIL_PROVIDER=resend di production",
       );
+    }
+    if (!hasRedisUrl || !hasRedisToken) {
+      if (parsed.RATE_LIMIT_REQUIRE_REDIS) {
+        errors.push(
+          "UPSTASH_REDIS_REST_URL dan UPSTASH_REDIS_REST_TOKEN wajib diisi saat RATE_LIMIT_REQUIRE_REDIS=true di production",
+        );
+      } else {
+        console.warn(
+          "[env] UPSTASH_REDIS_REST_URL/TOKEN belum dikonfigurasi di production; rate limiter menggunakan memory store lokal (tidak disarankan untuk multi-instance).",
+        );
+      }
     }
   }
 
@@ -191,5 +218,14 @@ export function isCloudinaryConfigured(
     raw.CLOUDINARY_CLOUD_NAME?.trim() &&
       raw.CLOUDINARY_API_KEY?.trim() &&
       raw.CLOUDINARY_API_SECRET?.trim(),
+  );
+}
+
+export function isRedisRateLimitConfigured(
+  raw: Record<string, string | undefined> = process.env,
+): boolean {
+  return Boolean(
+    raw.UPSTASH_REDIS_REST_URL?.trim() &&
+      raw.UPSTASH_REDIS_REST_TOKEN?.trim(),
   );
 }

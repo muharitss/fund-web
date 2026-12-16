@@ -4,8 +4,8 @@ import { PrayerStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import {
   checkPrayerAmenRateLimit,
-  defaultRateLimitStore,
-  type RateLimitStore,
+  getDefaultRateLimitStore,
+  type AnyRateLimitStore,
 } from "@/lib/utils/rate-limit";
 
 export const VISITOR_COOKIE_NAME = "fz_visitor";
@@ -114,19 +114,20 @@ const prismaRepo: AmenRepository = {
 
 export type TogglePrayerAmenResult =
   | { ok: true; amened: boolean; amenCount: number }
-  | { ok: false; statusCode: number; message: string };
+  | { ok: false; statusCode: number; message: string; retryAfterSeconds?: number };
 
 export async function togglePrayerAmen(
   input: ToggleAmenInput,
-  deps: { repo?: AmenRepository; rateLimitStore?: RateLimitStore } = {},
+  deps: { repo?: AmenRepository; rateLimitStore?: AnyRateLimitStore } = {},
 ): Promise<TogglePrayerAmenResult> {
-  const store = deps.rateLimitStore ?? defaultRateLimitStore;
-  const limit = checkPrayerAmenRateLimit(input.clientIp, store);
+  const store = deps.rateLimitStore ?? getDefaultRateLimitStore();
+  const limit = await checkPrayerAmenRateLimit(input.clientIp, store);
   if (!limit.allowed) {
     return {
       ok: false,
       statusCode: 429,
       message: `Terlalu banyak interaksi. Coba lagi dalam ${limit.retryAfterSeconds} detik.`,
+      retryAfterSeconds: limit.retryAfterSeconds,
     };
   }
 

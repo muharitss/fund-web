@@ -1,6 +1,6 @@
 import { AIKnowledgeCategory } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
-import { handleAiFeedbackRequest } from "@/app/api/ai/feedback/route";
+import { handleAiFeedbackRequest } from "@/features/ai-assistant/services/handle-feedback-request";
 import {
   getAiFeedbackAnalytics,
   signAiFeedbackToken,

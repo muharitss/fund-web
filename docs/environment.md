@@ -45,8 +45,9 @@ Salin `.env.example` menjadi `.env` (atau `.env.local`) untuk pengembangan lokal
 | `RATE_LIMIT_AI_USER_MAX` | Server | Opsional (`30`) | Opsional | Opsional | `30` | Batas pesan AI user login per window. |
 | `RATE_LIMIT_AI_WINDOW_MS` | Server | Opsional (`600000`) | Opsional | Opsional | `600000` | Window AI chat dalam milidetik (default 10 menit). |
 | `RATE_LIMIT_AI_DAILY_GLOBAL_MAX` | Server | Opsional | Opsional | Disarankan | `5000` | Batas kuota global harian permintaan AI untuk kontrol biaya LLM. |
-| `UPSTASH_REDIS_REST_URL` | Server | Opsional | Disarankan | Disarankan | `https://example.upstash.io` | URL REST Upstash Redis untuk rate limiter auth terdistribusi lintas instance. |
-| `UPSTASH_REDIS_REST_TOKEN` | Server | Opsional | Disarankan | Disarankan | `example-upstash-rest-token` | Token REST Upstash Redis untuk autentikasi pipeline rate limiter auth. |
+| `UPSTASH_REDIS_REST_URL` | Server | Opsional | Disarankan | Disarankan | `https://example.upstash.io` | URL REST Upstash Redis untuk rate limiter terdistribusi lintas instance. |
+| `UPSTASH_REDIS_REST_TOKEN` | Server | Opsional | Disarankan | Disarankan | `example-upstash-rest-token` | Token REST Upstash Redis untuk autentikasi pipeline rate limiter terdistribusi. |
+| `RATE_LIMIT_REQUIRE_REDIS` | Server | Opsional (`false`) | Opsional (`false`) | Disarankan (`true` di multi-instance) | `true` | Jika `true` di production, startup menolak berjalan bila Redis rate limiter belum terkonfigurasi. |
 | `CRON_SECRET` | Server | Opsional | Disarankan | Wajib | `contoh-cron-secret-64-hex` | Token Bearer untuk `/api/cron/reconcile-pending`. Di Vercel, otomatis dikirim oleh Vercel Cron jika diset. |
 | `HEALTH_READY_TOKEN` | Server | Opsional | Opsional | Disarankan | `contoh-health-token` | Bila diisi, `GET /api/health/ready` mewajibkan header `Authorization: Bearer <token>` atau `x-health-token`. |
 | `SENTRY_DSN` | Server | Opsional | Opsional | Disarankan | `https://example@o0.ingest.sentry.io/0` | DSN pelacakan error (interface siap di `src/lib/monitoring/error-tracker.ts`; SDK Sentry belum terpasang default). |
@@ -94,8 +95,8 @@ Salin `.env.example` menjadi `.env` (atau `.env.local`) untuk pengembangan lokal
 1. Pilih `AI_PROVIDER` (`gemini`, `openai`, `anthropic`, atau `none`).
 2. Isi `AI_API_KEY` dan opsional `AI_MODEL`. Atur `RATE_LIMIT_AI_DAILY_GLOBAL_MAX` untuk mencegah lonjakan biaya.
 
-### E. Store Rate Limit (Catatan Serverless)
-Rate limiter auth (`src/lib/utils/rate-limit.ts` + `src/lib/utils/rate-limit-redis.ts`) otomatis menggunakan Upstash Redis REST API jika `UPSTASH_REDIS_REST_URL` dan `UPSTASH_REDIS_REST_TOKEN` diisi, dan fallback ke store in-memory lokal saat belum diset atau tidak terjangkau. Pada serverless multi-instance (Vercel), isi kedua variabel Upstash tersebut agar batas login, registrasi, dan ubah password konsisten lintas instance.
+### E. Store Rate Limit (Catatan Serverless & Multi-Instance)
+Seluruh rate limiter (`src/lib/utils/rate-limit.ts` + `src/lib/utils/rate-limit-redis.ts`) — mencakup auth (login, registrasi, reset password, ubah password), donasi, zakat, fidyah, Snap, rekonsiliasi, AI chat & feedback, pelacakan guest, interaksi doa, laporan program, dan ekspor/anonimisasi akun — otomatis menggunakan Upstash Redis REST API jika `UPSTASH_REDIS_REST_URL` dan `UPSTASH_REDIS_REST_TOKEN` diisi, dan fallback aman ke store in-memory lokal saat belum diset atau tidak terjangkau. Pada serverless multi-instance (Vercel), isi kedua variabel Upstash tersebut (dan aktifkan `RATE_LIMIT_REQUIRE_REDIS="true"`) agar batas rate limit konsisten lintas instance.
 
 ---
 

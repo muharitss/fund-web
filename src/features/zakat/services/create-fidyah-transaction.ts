@@ -12,8 +12,8 @@ import { toMoneyCents } from "@/lib/utils/money";
 import { generateFidyahOrderId } from "@/lib/utils/order-id";
 import {
   checkZakatCreateRateLimit,
-  defaultRateLimitStore,
-  type RateLimitStore,
+  getDefaultRateLimitStore,
+  type AnyRateLimitStore,
 } from "@/lib/utils/rate-limit";
 import { idempotencyKeySchema } from "@/lib/validations/donation";
 import { createFidyahTransactionSchema } from "@/lib/validations/fidyah";
@@ -118,15 +118,15 @@ export async function createFidyahTransaction(
   context: CreateFidyahContext,
   deps: {
     repo?: CreateFidyahRepository;
-    rateLimitStore?: RateLimitStore;
+    rateLimitStore?: AnyRateLimitStore;
     generateOrderId?: () => string;
   } = {},
 ): Promise<CreateFidyahResult> {
   const repo = deps.repo ?? prismaRepo;
-  const store = deps.rateLimitStore ?? defaultRateLimitStore;
+  const store = deps.rateLimitStore ?? getDefaultRateLimitStore();
   const nextOrderId = deps.generateOrderId ?? generateFidyahOrderId;
 
-  const limit = checkZakatCreateRateLimit(context.clientIp, store);
+  const limit = await checkZakatCreateRateLimit(context.clientIp, store);
   if (!limit.allowed) {
     return {
       ok: false,

@@ -12,8 +12,8 @@ import { toMoneyCents } from "@/lib/utils/money";
 import { generateZakatOrderId } from "@/lib/utils/order-id";
 import {
   checkZakatCreateRateLimit,
-  defaultRateLimitStore,
-  type RateLimitStore,
+  getDefaultRateLimitStore,
+  type AnyRateLimitStore,
 } from "@/lib/utils/rate-limit";
 import { idempotencyKeySchema } from "@/lib/validations/donation";
 import { createZakatTransactionSchema } from "@/lib/validations/zakat";
@@ -100,7 +100,7 @@ export interface CreateZakatContext {
 
 export interface CreateZakatDeps {
   repo?: CreateZakatRepository;
-  rateLimitStore?: RateLimitStore;
+  rateLimitStore?: AnyRateLimitStore;
   generateOrderId?: () => string;
 }
 
@@ -143,10 +143,10 @@ export async function createZakatTransaction(
   deps: CreateZakatDeps = {},
 ): Promise<CreateZakatResult> {
   const repo = deps.repo ?? prismaRepo;
-  const store = deps.rateLimitStore ?? defaultRateLimitStore;
+  const store = deps.rateLimitStore ?? getDefaultRateLimitStore();
   const nextOrderId = deps.generateOrderId ?? generateZakatOrderId;
 
-  const limit = checkZakatCreateRateLimit(context.clientIp, store);
+  const limit = await checkZakatCreateRateLimit(context.clientIp, store);
   if (!limit.allowed) {
     return {
       ok: false,

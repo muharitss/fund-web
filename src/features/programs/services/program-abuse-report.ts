@@ -14,8 +14,8 @@ import { hasAdminPermission } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/prisma";
 import {
   checkProgramReportRateLimit,
-  defaultRateLimitStore,
-  type RateLimitStore,
+  getDefaultRateLimitStore,
+  type AnyRateLimitStore,
 } from "@/lib/utils/rate-limit";
 import {
   createProgramReportSchema,
@@ -145,20 +145,22 @@ export type SubmitProgramReportResult =
       statusCode: number;
       message: string;
       fieldErrors?: Record<string, string>;
+      retryAfterSeconds?: number;
     };
 
 export async function submitProgramReport(
   rawInput: unknown,
   context: { userId: string | null; clientIp: string },
-  deps: { repo?: ProgramReportRepository; rateLimitStore?: RateLimitStore } = {},
+  deps: { repo?: ProgramReportRepository; rateLimitStore?: AnyRateLimitStore } = {},
 ): Promise<SubmitProgramReportResult> {
-  const store = deps.rateLimitStore ?? defaultRateLimitStore;
-  const limit = checkProgramReportRateLimit(context.clientIp, store);
+  const store = deps.rateLimitStore ?? getDefaultRateLimitStore();
+  const limit = await checkProgramReportRateLimit(context.clientIp, store);
   if (!limit.allowed) {
     return {
       ok: false,
       statusCode: 429,
       message: `Terlalu banyak laporan dikirim. Coba lagi dalam ${limit.retryAfterSeconds} detik.`,
+      retryAfterSeconds: limit.retryAfterSeconds,
     };
   }
 

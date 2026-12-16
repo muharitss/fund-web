@@ -10,10 +10,11 @@ import {
 } from "@/lib/midtrans";
 import { isAllowedRequestOrigin } from "@/lib/security/origin";
 import {
+  buildRateLimitExceededHeaders,
   checkReconcileRateLimit,
-  defaultRateLimitStore,
   extractClientIp,
-  type RateLimitStore,
+  getDefaultRateLimitStore,
+  type AnyRateLimitStore,
 } from "@/lib/utils/rate-limit";
 import { reconcileRequestSchema } from "@/lib/validations/donation";
 import {
@@ -298,7 +299,7 @@ export async function reconcileTransaction(
 }
 
 export interface ReconcileHandlerDeps {
-  rateLimitStore?: RateLimitStore;
+  rateLimitStore?: AnyRateLimitStore;
   reconcile?: typeof reconcileTransaction;
 }
 
@@ -332,10 +333,10 @@ export async function handleReconcileRequest(
   }
 
   const ip = extractClientIp(request.headers);
-  const limit = checkReconcileRateLimit(
+  const limit = await checkReconcileRateLimit(
     ip,
     parsed.data.orderId,
-    deps.rateLimitStore ?? defaultRateLimitStore,
+    deps.rateLimitStore ?? getDefaultRateLimitStore(),
   );
   if (!limit.allowed) {
     return NextResponse.json(
@@ -344,7 +345,7 @@ export async function handleReconcileRequest(
       },
       {
         status: 429,
-        headers: { "Retry-After": String(limit.retryAfterSeconds) },
+        headers: buildRateLimitExceededHeaders(limit.retryAfterSeconds),
       },
     );
   }

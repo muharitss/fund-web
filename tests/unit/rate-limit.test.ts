@@ -30,21 +30,23 @@ describe("rate-limit & AI rate limit", () => {
     expect(store.increment("k1", 10_000, 2).remaining).toBe(1);
   });
 
-  it("enforces guest (10/10m) and user (30/10m) limits and optional daily global cap", () => {
+  it("enforces guest (10/10m) and user (30/10m) limits and optional daily global cap", async () => {
     const store = new MemoryRateLimitStore();
     const logs: unknown[] = [];
 
     for (let i = 0; i < 10; i++) {
       expect(
-        checkAiChatRateLimit({
-          ip: "203.0.113.1",
-          store,
-          logger: (e) => logs.push(e),
-        }).allowed,
+        (
+          await checkAiChatRateLimit({
+            ip: "203.0.113.1",
+            store,
+            logger: (e) => logs.push(e),
+          })
+        ).allowed,
       ).toBe(true);
     }
 
-    const guestBlocked = checkAiChatRateLimit({
+    const guestBlocked = await checkAiChatRateLimit({
       ip: "203.0.113.1",
       store,
       logger: (e) => logs.push(e),
@@ -55,16 +57,18 @@ describe("rate-limit & AI rate limit", () => {
 
     for (let i = 0; i < 30; i++) {
       expect(
-        checkAiChatRateLimit({
-          ip: "203.0.113.1",
-          userId: "user_1",
-          store,
-          logger: () => {},
-        }).allowed,
+        (
+          await checkAiChatRateLimit({
+            ip: "203.0.113.1",
+            userId: "user_1",
+            store,
+            logger: () => {},
+          })
+        ).allowed,
       ).toBe(true);
     }
 
-    const userBlocked = checkAiChatRateLimit({
+    const userBlocked = await checkAiChatRateLimit({
       ip: "203.0.113.1",
       userId: "user_1",
       store,
@@ -75,22 +79,26 @@ describe("rate-limit & AI rate limit", () => {
 
     const globalStore = new MemoryRateLimitStore();
     expect(
-      checkAiChatRateLimit({
-        ip: "1.1.1.1",
-        store: globalStore,
-        env: { RATE_LIMIT_AI_DAILY_GLOBAL_MAX: "2" },
-        logger: () => {},
-      }).allowed,
+      (
+        await checkAiChatRateLimit({
+          ip: "1.1.1.1",
+          store: globalStore,
+          env: { RATE_LIMIT_AI_DAILY_GLOBAL_MAX: "2" },
+          logger: () => {},
+        })
+      ).allowed,
     ).toBe(true);
     expect(
-      checkAiChatRateLimit({
-        ip: "2.2.2.2",
-        store: globalStore,
-        env: { RATE_LIMIT_AI_DAILY_GLOBAL_MAX: "2" },
-        logger: () => {},
-      }).allowed,
+      (
+        await checkAiChatRateLimit({
+          ip: "2.2.2.2",
+          store: globalStore,
+          env: { RATE_LIMIT_AI_DAILY_GLOBAL_MAX: "2" },
+          logger: () => {},
+        })
+      ).allowed,
     ).toBe(true);
-    const globalBlocked = checkAiChatRateLimit({
+    const globalBlocked = await checkAiChatRateLimit({
       ip: "3.3.3.3",
       store: globalStore,
       env: { RATE_LIMIT_AI_DAILY_GLOBAL_MAX: "2" },

@@ -10,6 +10,8 @@ export interface UpstashRedisRateLimitStoreOptions {
   fallback: RateLimitStore;
   fetchFn?: typeof fetch;
   timeoutMs?: number;
+  keyPrefix?: string;
+  logger?: (message: string) => void;
 }
 
 interface UpstashPipelineItem {
@@ -29,6 +31,8 @@ export class UpstashRedisRateLimitStore implements AsyncRateLimitStore {
   private readonly fallback: RateLimitStore;
   private readonly fetchFn: typeof fetch;
   private readonly timeoutMs: number;
+  private readonly keyPrefix: string;
+  private readonly logger: (message: string) => void;
 
   constructor(options: UpstashRedisRateLimitStoreOptions) {
     this.baseUrl = options.url.replace(/\/+$/, "");
@@ -36,6 +40,12 @@ export class UpstashRedisRateLimitStore implements AsyncRateLimitStore {
     this.fallback = options.fallback;
     this.fetchFn = options.fetchFn ?? fetch;
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    this.keyPrefix = options.keyPrefix ?? "rl:";
+    this.logger = options.logger ?? ((msg) => console.warn(msg));
+  }
+
+  private prefixedKey(key: string): string {
+    return `${this.keyPrefix}${key}`;
   }
 
   private async runPipeline(
@@ -86,10 +96,11 @@ export class UpstashRedisRateLimitStore implements AsyncRateLimitStore {
     windowMs: number,
     max: number,
   ): Promise<RateLimitResult> {
+    const redisKey = this.prefixedKey(key);
     try {
       const results = await this.runPipeline([
-        ["INCR", key],
-        ["PTTL", key],
+        ["INCR", redisKey],
+        ["PTTL", redisKey],
       ]);
 
       const count = Number(results[0]?.result);
@@ -100,7 +111,7 @@ export class UpstashRedisRateLimitStore implements AsyncRateLimitStore {
 
       let effectiveTtlMs = pttl;
       if (count === 1 || pttl < 0) {
-        await this.runPipeline([["PEXPIRE", key, windowMs]]);
+        await this.runPipeline([["PEXPIRE", redisKey, windowMs]]);
         effectiveTtlMs = windowMs;
       }
 
@@ -115,21 +126,24 @@ export class UpstashRedisRateLimitStore implements AsyncRateLimitStore {
         retryAfterSeconds,
       };
     } catch (error) {
-      console.warn(
-        "[rate-limit/redis] Gagal mengakses Redis saat increment, memakai fallback lokal:",
-        error instanceof Error ? error.message : "unknown error",
+      this.logger(
+        `[rate-limit/redis] Gagal mengakses Redis saat increment, memakai fallback lokal: ${
+          error instanceof Error ? error.message : "unknown error"
+        }`,
       );
       return this.fallback.increment(key, windowMs, max);
     }
   }
 
   async reset(key: string): Promise<void> {
+    const redisKey = this.prefixedKey(key);
     try {
-      await this.runPipeline([["DEL", key]]);
+      await this.runPipeline([["DEL", redisKey]]);
     } catch (error) {
-      console.warn(
-        "[rate-limit/redis] Gagal mengakses Redis saat reset, memakai fallback lokal:",
-        error instanceof Error ? error.message : "unknown error",
+      this.logger(
+        `[rate-limit/redis] Gagal mengakses Redis saat reset, memakai fallback lokal: ${
+          error instanceof Error ? error.message : "unknown error"
+        }`,
       );
       this.fallback.reset(key);
     }

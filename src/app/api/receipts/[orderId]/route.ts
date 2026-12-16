@@ -6,6 +6,7 @@ import { getCurrentUser } from "@/lib/auth/guards";
 import { hasAdminPermission } from "@/lib/auth/permissions";
 import { verifyPayloadToken } from "@/lib/security/signed-token";
 import {
+  buildRateLimitExceededHeaders,
   checkGuestLookupRateLimit,
   extractClientIp,
 } from "@/lib/utils/rate-limit";
@@ -55,13 +56,16 @@ export async function GET(
 
   if (!authorized && contact) {
     const ip = extractClientIp(request.headers);
-    const limit = checkGuestLookupRateLimit(ip);
+    const limit = await checkGuestLookupRateLimit(ip);
     if (!limit.allowed) {
       return NextResponse.json(
         {
           error: `Terlalu banyak percobaan. Coba lagi dalam ${limit.retryAfterSeconds} detik.`,
         },
-        { status: 429 },
+        {
+          status: 429,
+          headers: buildRateLimitExceededHeaders(limit.retryAfterSeconds),
+        },
       );
     }
     if (matchesTransactionContact(contact, data.donorEmail, data.donorPhone)) {

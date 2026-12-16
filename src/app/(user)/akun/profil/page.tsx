@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { ChangePasswordForm } from "@/components/account/change-password-form";
 import { NotificationPreferencesForm } from "@/components/account/notification-preferences-form";
+import { PrivacyActionsCard } from "@/components/account/privacy-actions-card";
 import { ProfileForm } from "@/components/account/profile-form";
 import { getNotificationPreferences } from "@/features/notifications/services/preferences";
 import { getUserProfile } from "@/features/users/services/get-user-profile";
@@ -49,6 +50,7 @@ export default async function ProfilPage() {
       <ProfileForm profile={profile} canUploadAvatar={canUploadAvatar} />
       <NotificationPreferencesForm initialPreferences={preferences} />
       <ChangePasswordForm />
+      <PrivacyActionsCard />
     </div>
   );
 }
