@@ -169,6 +169,47 @@ function sanitizeBannerLink(raw: string | null): string | null {
   return sanitizeHttpUrl(raw);
 }
 
+/** Normalisasi objek SiteSettings (termasuk payload cache lama) agar selalu lengkap. */
+export function normalizeSiteSettings(
+  raw: Partial<SiteSettings> | null | undefined,
+): SiteSettings {
+  const org = raw?.org;
+  const contact = raw?.contact;
+  const social = raw?.social;
+  const legal = raw?.legal;
+  const banner = raw?.banner;
+
+  return {
+    org: {
+      name: asNonEmptyString(org?.name) ?? DEFAULT_SITE_SETTINGS.org.name,
+      description:
+        asNonEmptyString(org?.description) ??
+        DEFAULT_SITE_SETTINGS.org.description,
+      logoUrl: asNonEmptyString(org?.logoUrl),
+      address: asNonEmptyString(org?.address),
+    },
+    contact: {
+      whatsapp: asNonEmptyString(contact?.whatsapp),
+      email: asNonEmptyString(contact?.email),
+      website: asNonEmptyString(contact?.website),
+    },
+    social: {
+      instagram: asNonEmptyString(social?.instagram),
+      facebook: asNonEmptyString(social?.facebook),
+      youtube: asNonEmptyString(social?.youtube),
+      tiktok: asNonEmptyString(social?.tiktok),
+    },
+    legal: {
+      items: parseLegalItems(legal?.items),
+    },
+    banner: {
+      isActive: banner?.isActive === true,
+      text: asNonEmptyString(banner?.text),
+      linkUrl: sanitizeBannerLink(asNonEmptyString(banner?.linkUrl)),
+    },
+  };
+}
+
 export interface SiteSettingsRepository {
   findAll: () => Promise<SiteSettingRow[]>;
 }
@@ -189,10 +230,19 @@ export async function fetchSiteSettings(
 
 const getCachedSiteSettings = unstable_cache(
   async () => fetchSiteSettings(),
-  ["site-settings"],
+  ["site-settings-v2"],
   { tags: ["site-settings"], revalidate: 300 },
 );
 
 export async function getSiteSettings(): Promise<SiteSettings> {
-  return getCachedSiteSettings();
+  try {
+    const cached = await getCachedSiteSettings();
+    return normalizeSiteSettings(cached);
+  } catch (error) {
+    console.error(
+      "[getSiteSettings] Gagal memuat pengaturan situs, menggunakan default:",
+      error instanceof Error ? error.message : "Unknown error",
+    );
+    return normalizeSiteSettings(undefined);
+  }
 }
