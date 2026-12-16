@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { headers } from "next/headers";
 import { AIKnowledgeCategory, AIKnowledgeStatus } from "@prisma/client";
 import {
@@ -114,6 +114,7 @@ export async function createAiFaqAction(
     { ip: extractClientIp(hdrs) },
   );
   if (!res.ok) return { status: "error", message: res.message };
+  revalidateTag("ai-faqs");
   revalidatePath("/admin/knowledge-base");
   return { status: "success", message: "FAQ AI berhasil disimpan." };
 }
@@ -124,6 +125,7 @@ export async function publishAiFaqAction(
   const [actor, hdrs] = await Promise.all([getCurrentUser(), headers()]);
   const res = await publishAiFaq(actor, id, { ip: extractClientIp(hdrs) });
   if (!res.ok) return { ok: false, message: res.message };
+  revalidateTag("ai-faqs");
   revalidatePath("/admin/knowledge-base");
   return { ok: true, message: "FAQ dipublikasikan." };
 }
@@ -134,6 +136,7 @@ export async function archiveAiFaqAction(
   const [actor, hdrs] = await Promise.all([getCurrentUser(), headers()]);
   const res = await archiveAiFaq(actor, id, { ip: extractClientIp(hdrs) });
   if (!res.ok) return { ok: false, message: res.message };
+  revalidateTag("ai-faqs");
   revalidatePath("/admin/knowledge-base");
   return { ok: true, message: "FAQ diarsipkan." };
 }

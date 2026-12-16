@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Search, X } from "lucide-react";
+import { startNavigationProgress } from "@/components/shared/navigation-progress";
 import type { PublicArticleCategory } from "@/features/articles/services/list-articles";
 import type { ArticleQuery } from "@/lib/validations/article-query";
 import { cn } from "@/lib/utils/cn";
@@ -37,6 +38,7 @@ export function ArticleFilters({ query, categories }: ArticleFiltersProps) {
     }
     params.delete("halaman");
     const qs = params.toString();
+    startNavigationProgress();
     router.push(qs ? `${pathname}?${qs}` : pathname);
   }
 

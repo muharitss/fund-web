@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import {
   DistributionReportStatus,
   OrganizerType,
@@ -82,13 +83,10 @@ const prismaRepo: PublicOrganizerRepository = {
     }),
 };
 
-export async function getPublicOrganizerById(
-  id: string,
-  repo: PublicOrganizerRepository = prismaRepo,
+async function loadPublicOrganizerById(
+  cleanId: string,
+  repo: PublicOrganizerRepository,
 ): Promise<PublicOrganizerDTO | null> {
-  const cleanId = id.trim();
-  if (!cleanId) return null;
-
   const organizer = await repo.findApprovedById(cleanId);
   if (!organizer) return null;
 
@@ -116,4 +114,21 @@ export async function getPublicOrganizerById(
     },
     programs,
   };
+}
+
+const getCachedPublicOrganizerById = cache((cleanId: string) =>
+  loadPublicOrganizerById(cleanId, prismaRepo),
+);
+
+export async function getPublicOrganizerById(
+  id: string,
+  repo: PublicOrganizerRepository = prismaRepo,
+): Promise<PublicOrganizerDTO | null> {
+  const cleanId = id.trim();
+  if (!cleanId) return null;
+
+  if (repo === prismaRepo) {
+    return getCachedPublicOrganizerById(cleanId);
+  }
+  return loadPublicOrganizerById(cleanId, repo);
 }

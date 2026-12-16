@@ -93,7 +93,7 @@ export function HeroCarousel({ programs }: HeroCarouselProps) {
               <Link
                 key={program.id}
                 href={`/program/${program.slug}`}
-                className="relative w-full shrink-0 snap-start"
+                className="relative w-full shrink-0 snap-start transition-opacity active:opacity-95"
               >
                 <div className="relative aspect-[16/9] w-full bg-slate-100">
                   <SafeImage

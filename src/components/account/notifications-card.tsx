@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { Bell, Check, ChevronRight } from "lucide-react";
+import { startNavigationProgress } from "@/components/shared/navigation-progress";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import {
@@ -27,6 +28,7 @@ export function NotificationsCard({
     unreadCount ?? items.filter((item) => item.readAt === null).length;
 
   function handleOpenNotification(item: UserNotificationItem) {
+    startNavigationProgress();
     startTransition(async () => {
       const { actionUrl } = await openNotificationAction(item.id);
       if (actionUrl) {

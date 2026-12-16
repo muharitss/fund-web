@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Search, X } from "lucide-react";
+import { startNavigationProgress } from "@/components/shared/navigation-progress";
 
 export interface HistorySearchProps {
   initialQuery?: string;
@@ -27,6 +28,7 @@ export function HistorySearch({ initialQuery = "" }: HistorySearchProps) {
     }
     params.delete("halaman");
     const qs = params.toString();
+    startNavigationProgress();
     router.push(qs ? `${pathname}?${qs}` : pathname);
   }
 

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ProgramCategoryType } from "@prisma/client";
 import { Search, X } from "lucide-react";
+import { startNavigationProgress } from "@/components/shared/navigation-progress";
 import { PROGRAM_CATEGORY_LABELS } from "@/features/programs/utils/program-metrics";
 import type {
   ProgramQuery,
@@ -74,6 +75,7 @@ export function ProgramFilters({ query, tags = [] }: ProgramFiltersProps) {
       }
       params.delete("halaman");
       const qs = params.toString();
+      startNavigationProgress();
       router.push(qs ? `${pathname}?${qs}` : pathname);
     },
     [clearPendingDebounce, pathname, router],

@@ -16,7 +16,10 @@ export function ArticleCard({ article, featured = false }: ArticleCardProps) {
 
   if (featured) {
     return (
-      <Link href={`/kabar/${article.slug}`} className="block">
+      <Link
+        href={`/kabar/${article.slug}`}
+        className="block transition-opacity active:opacity-85"
+      >
         <div className="relative aspect-[16/9] w-full overflow-hidden rounded-xl bg-slate-100">
           <SafeImage
             src={article.coverImageUrl}
@@ -49,7 +52,10 @@ export function ArticleCard({ article, featured = false }: ArticleCardProps) {
   }
 
   return (
-    <Link href={`/kabar/${article.slug}`} className="block">
+    <Link
+      href={`/kabar/${article.slug}`}
+      className="block rounded-lg transition-colors active:bg-slate-100/70"
+    >
       <div className="flex gap-3 bg-transparent py-4">
         <div className="relative h-28 w-40 shrink-0 self-start overflow-hidden rounded-lg bg-slate-100">
           <SafeImage
