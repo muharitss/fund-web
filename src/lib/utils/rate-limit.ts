@@ -8,11 +8,13 @@ export interface RateLimitResult {
 
 export interface RateLimitStore {
   increment(key: string, windowMs: number, max: number): RateLimitResult;
+  peek?(key: string, windowMs: number, max: number): RateLimitResult;
   reset(key: string): void;
 }
 
 export interface AsyncRateLimitStore {
   increment(key: string, windowMs: number, max: number): Promise<RateLimitResult>;
+  peek?(key: string, windowMs: number, max: number): Promise<RateLimitResult>;
   reset(key: string): Promise<void>;
 }
 
@@ -85,6 +87,28 @@ export class MemoryRateLimitStore implements RateLimitStore {
 
     return {
       allowed: true,
+      remaining: Math.max(0, max - existing.count),
+      retryAfterSeconds,
+    };
+  }
+
+  peek(key: string, _windowMs: number, max: number): RateLimitResult {
+    const now = Date.now();
+    const existing = this.entries.get(key);
+    if (!existing || existing.expiresAt <= now) {
+      return {
+        allowed: true,
+        remaining: max,
+        retryAfterSeconds: 0,
+      };
+    }
+
+    const retryAfterSeconds = Math.max(
+      1,
+      Math.ceil((existing.expiresAt - now) / 1000),
+    );
+    return {
+      allowed: existing.count < max,
       remaining: Math.max(0, max - existing.count),
       retryAfterSeconds,
     };
@@ -163,6 +187,21 @@ export async function checkLoginIpRateLimit(
     15 * 60 * 1000,
   );
   return store.increment(getLoginIpRateLimitKey(ip), windowMs, max);
+}
+
+export async function isLoginIpRateLimited(
+  ip: string,
+  store: AnyRateLimitStore = getDefaultAuthRateLimitStore(),
+): Promise<RateLimitResult | null> {
+  if (!store.peek) {
+    return null;
+  }
+  const max = readPositiveInt(process.env.RATE_LIMIT_LOGIN_IP_MAX, 25);
+  const windowMs = readPositiveInt(
+    process.env.RATE_LIMIT_LOGIN_WINDOW_MS,
+    15 * 60 * 1000,
+  );
+  return store.peek(getLoginIpRateLimitKey(ip), windowMs, max);
 }
 
 export function getLoginRateLimitKey(ip: string, email: string): string {

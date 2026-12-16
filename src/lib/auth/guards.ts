@@ -13,6 +13,7 @@ export interface CurrentUser {
   adminSubRole?: AdminSubRole | null;
   name?: string | null;
   email?: string | null;
+  image?: string | null;
 }
 
 export class UnauthorizedError extends Error {
@@ -46,6 +47,7 @@ const loadCurrentUser = cache(async (): Promise<CurrentUser | null> => {
       tokenVersion: true,
       name: true,
       email: true,
+      image: true,
     },
   });
   if (!dbUser || !dbUser.isActive) {
@@ -68,6 +70,7 @@ const loadCurrentUser = cache(async (): Promise<CurrentUser | null> => {
       : {}),
     name: dbUser.name ?? null,
     email: dbUser.email ?? null,
+    ...(dbUser.image !== undefined ? { image: dbUser.image } : {}),
   };
 });
 

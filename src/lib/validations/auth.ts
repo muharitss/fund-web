@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const MAX_PASSWORD_BYTES = 72;
+export const MAX_EMAIL_LENGTH = 254;
 
 const textEncoder = new TextEncoder();
 
@@ -19,6 +20,7 @@ export const registerSchema = z
       .string()
       .trim()
       .toLowerCase()
+      .max(MAX_EMAIL_LENGTH, `Email maksimal ${MAX_EMAIL_LENGTH} karakter`)
       .email("Format email tidak valid"),
     password: z
       .string()
@@ -48,6 +50,7 @@ export const loginSchema = z.object({
     .string()
     .trim()
     .toLowerCase()
+    .max(MAX_EMAIL_LENGTH, `Email maksimal ${MAX_EMAIL_LENGTH} karakter`)
     .email("Format email tidak valid"),
   password: z
     .string()
@@ -64,6 +67,7 @@ export const forgotPasswordSchema = z.object({
     .string()
     .trim()
     .toLowerCase()
+    .max(MAX_EMAIL_LENGTH, `Email maksimal ${MAX_EMAIL_LENGTH} karakter`)
     .email("Format email tidak valid"),
 });
 

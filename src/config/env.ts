@@ -39,7 +39,10 @@ const buildServerEnvSchema = (rawNodeEnv?: string) =>
     APP_ENV: appEnvFromEnv(rawNodeEnv),
     DATABASE_URL: z.string().trim().min(1, "DATABASE_URL wajib diisi"),
     AUTH_SECRET: z.string().trim().min(1, "AUTH_SECRET wajib diisi"),
-    AUTH_URL: optionalNonEmpty,
+    AUTH_URL: z.preprocess(
+      (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+      z.string().trim().url("AUTH_URL harus berupa URL valid").optional(),
+    ),
     AUTH_TRUST_HOST: booleanFromEnv.default(false),
     APP_URL: z.string().trim().url("APP_URL harus berupa URL valid"),
     NEXT_PUBLIC_APP_URL: z
@@ -122,6 +125,13 @@ export function validateProductionEnv(
         "NEXT_PUBLIC_APP_URL wajib menggunakan https:// di staging/production",
       );
     }
+    if (parsed.AUTH_URL && !parsed.AUTH_URL.startsWith("https://")) {
+      errors.push("AUTH_URL wajib menggunakan https:// di staging/production");
+    }
+  }
+
+  if (!parsed.AUTH_URL && !parsed.AUTH_TRUST_HOST && raw.VERCEL !== "1") {
+    errors.push("AUTH_URL atau AUTH_TRUST_HOST=true wajib diatur di production");
   }
 
   const hasRedisUrl = Boolean(parsed.UPSTASH_REDIS_REST_URL);

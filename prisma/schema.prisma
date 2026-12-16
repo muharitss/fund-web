@@ -63,7 +63,6 @@ model User {
   organizerMemberships OrganizerMember[]        @relation("OrganizerMembershipUser")
   invitedMemberships   OrganizerMember[]        @relation("OrganizerMembershipInviter")
 
-  @@index([email])
   @@index([role])
   @@index([role, adminSubRole])
   @@map("users")

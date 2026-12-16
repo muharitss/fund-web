@@ -135,6 +135,52 @@ export class UpstashRedisRateLimitStore implements AsyncRateLimitStore {
     }
   }
 
+  async peek(
+    key: string,
+    windowMs: number,
+    max: number,
+  ): Promise<RateLimitResult> {
+    const redisKey = this.prefixedKey(key);
+    try {
+      const results = await this.runPipeline([
+        ["GET", redisKey],
+        ["PTTL", redisKey],
+      ]);
+
+      const rawCount = results[0]?.result;
+      const count =
+        rawCount === null || rawCount === undefined ? 0 : Number(rawCount);
+      const pttl = Number(results[1]?.result);
+      if (!Number.isFinite(count) || !Number.isFinite(pttl)) {
+        throw new Error("Nilai GET/PTTL tidak valid");
+      }
+
+      if (count <= 0 || pttl < 0) {
+        return {
+          allowed: true,
+          remaining: max,
+          retryAfterSeconds: 0,
+        };
+      }
+
+      const retryAfterSeconds = Math.max(1, Math.ceil(pttl / 1000));
+      return {
+        allowed: count < max,
+        remaining: Math.max(0, max - count),
+        retryAfterSeconds,
+      };
+    } catch (error) {
+      this.logger(
+        `[rate-limit/redis] Gagal mengakses Redis saat peek, memakai fallback lokal: ${
+          error instanceof Error ? error.message : "unknown error"
+        }`,
+      );
+      return this.fallback.peek
+        ? this.fallback.peek(key, windowMs, max)
+        : { allowed: true, remaining: max, retryAfterSeconds: 0 };
+    }
+  }
+
   async reset(key: string): Promise<void> {
     const redisKey = this.prefixedKey(key);
     try {

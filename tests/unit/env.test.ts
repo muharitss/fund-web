@@ -24,10 +24,16 @@ describe("env validation", () => {
     expect(parsed.RATE_LIMIT_REGISTER_WINDOW_MS).toBe(3_600_000);
   });
 
-  it("throws a clear error when required server variables are missing", () => {
+  it("throws a clear error when required server variables are missing or AUTH_URL is malformed", () => {
     expect(() => parseServerEnv({ DATABASE_URL: "" })).toThrow(
       /DATABASE_URL|AUTH_SECRET|APP_URL/,
     );
+    expect(() =>
+      parseServerEnv({
+        ...validBaseEnv,
+        AUTH_URL: "not-a-valid-url",
+      }),
+    ).toThrow(/AUTH_URL/);
   });
 
   it("validates client env independently without secrets", () => {

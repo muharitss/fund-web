@@ -3,7 +3,24 @@ import type { NextAuthConfig } from "next-auth";
 
 const SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
 
+export function resolveTrustHost(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  const trustHostFlag = env.AUTH_TRUST_HOST?.trim().toLowerCase();
+  if (trustHostFlag === "true" || trustHostFlag === "1") {
+    return true;
+  }
+  if (Boolean(env.AUTH_URL?.trim() || env.NEXTAUTH_URL?.trim())) {
+    return true;
+  }
+  if (env.VERCEL === "1" || env.CF_PAGES === "1") {
+    return true;
+  }
+  return env.NODE_ENV !== "production";
+}
+
 export const authConfig = {
+  trustHost: resolveTrustHost(),
   pages: {
     signIn: "/masuk",
   },

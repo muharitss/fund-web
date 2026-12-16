@@ -207,4 +207,49 @@ describe("auth service integration", () => {
       vi.unstubAllEnvs();
     }
   });
+
+  it("does not burn login-ip quota on successful logins while still blocking repeated failures from the same IP", async () => {
+    const passwordHash = await hashPassword("Password1");
+    const repo = createInMemoryRepo([
+      {
+        id: "u-ok",
+        name: "Valid",
+        email: "valid@example.com",
+        passwordHash,
+        role: Role.USER,
+        isActive: true,
+      },
+    ]);
+    const store = new MemoryRateLimitStore();
+
+    vi.stubEnv("RATE_LIMIT_LOGIN_IP_MAX", "3");
+    try {
+      for (let i = 0; i < 6; i++) {
+        const res = await authenticateCredentials(
+          { email: "valid@example.com", password: "Password1" },
+          "10.0.0.77",
+          { repo, rateLimitStore: store },
+        );
+        expect(res.ok).toBe(true);
+      }
+
+      for (let i = 0; i < 3; i++) {
+        const fail = await authenticateCredentials(
+          { email: `miss${i}@example.com`, password: "Password1" },
+          "10.0.0.77",
+          { repo, rateLimitStore: store },
+        );
+        expect(fail).toEqual({ ok: false, reason: "INVALID_CREDENTIALS" });
+      }
+
+      const blocked = await authenticateCredentials(
+        { email: "valid@example.com", password: "Password1" },
+        "10.0.0.77",
+        { repo, rateLimitStore: store },
+      );
+      expect(blocked).toEqual({ ok: false, reason: "RATE_LIMITED" });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });

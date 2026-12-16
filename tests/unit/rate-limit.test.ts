@@ -205,4 +205,50 @@ describe("rate-limit & AI rate limit", () => {
     expect(fallback.size).toBe(1);
     warnSpy.mockRestore();
   });
+
+  it("supports MemoryRateLimitStore.peek and UpstashRedisRateLimitStore.peek without incrementing", async () => {
+    const memory = new MemoryRateLimitStore();
+    expect(memory.peek("login-ip:1.2.3.4", 60_000, 2)).toEqual({
+      allowed: true,
+      remaining: 2,
+      retryAfterSeconds: 0,
+    });
+    memory.increment("login-ip:1.2.3.4", 60_000, 2);
+    expect(memory.peek("login-ip:1.2.3.4", 60_000, 2).allowed).toBe(true);
+    memory.increment("login-ip:1.2.3.4", 60_000, 2);
+    expect(memory.peek("login-ip:1.2.3.4", 60_000, 2)).toMatchObject({
+      allowed: false,
+      remaining: 0,
+    });
+
+    const fallback = new MemoryRateLimitStore();
+    fallback.increment("login-ip:9.9.9.9", 60_000, 1);
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify([{ result: "2" }, { result: 30_000 }]), {
+          status: 200,
+        }),
+      )
+      .mockRejectedValueOnce(new Error("redis unreachable"));
+
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const redisStore = new UpstashRedisRateLimitStore({
+      url: "https://redis.example.test",
+      token: "secret-token",
+      fallback,
+      fetchFn: fetchMock,
+    });
+
+    const peekOk = await redisStore.peek("login-ip:1.2.3.4", 60_000, 2);
+    expect(peekOk).toEqual({
+      allowed: false,
+      remaining: 0,
+      retryAfterSeconds: 30,
+    });
+
+    const peekFallback = await redisStore.peek("login-ip:9.9.9.9", 60_000, 1);
+    expect(peekFallback.allowed).toBe(false);
+    warnSpy.mockRestore();
+  });
 });

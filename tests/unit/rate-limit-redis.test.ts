@@ -21,6 +21,7 @@ const validProdEnv: Record<string, string> = {
   APP_ENV: "production",
   DATABASE_URL: "postgresql://user:pass@db.example.com:5432/fund_zakat?sslmode=require",
   AUTH_SECRET: "a-very-strong-production-secret-at-least-32-chars",
+  AUTH_TRUST_HOST: "true",
   APP_URL: "https://fundzakat.example.org",
   NEXT_PUBLIC_APP_URL: "https://fundzakat.example.org",
   MIDTRANS_SERVER_KEY: "Mid-server-example-live-key",
