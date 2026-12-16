@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -18,35 +19,8 @@ interface DonateProgramPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-export async function generateMetadata({
-  params,
-}: DonateProgramPageProps): Promise<Metadata> {
-  const { programId } = await params;
-  const program = await prisma.program.findUnique({
-    where: { id: programId },
-    select: { title: true },
-  });
-
-  return {
-    title: program ? `Donasi - ${program.title}` : "Form Donasi",
-  };
-}
-
-export default async function DonateProgramPage({
-  params,
-  searchParams,
-}: DonateProgramPageProps) {
-  const [{ programId }, rawSearch] = await Promise.all([params, searchParams]);
-  const amountRaw =
-    typeof rawSearch.amount === "string" ? Number(rawSearch.amount) : NaN;
-  const initialAmount =
-    Number.isInteger(amountRaw) &&
-    amountRaw >= DONATION_MIN_AMOUNT &&
-    amountRaw <= DONATION_MAX_AMOUNT
-      ? amountRaw
-      : undefined;
-
-  const program = await prisma.program.findUnique({
+const getDonateProgram = cache((programId: string) =>
+  prisma.program.findUnique({
     where: { id: programId },
     select: {
       id: true,
@@ -67,7 +41,38 @@ export default async function DonateProgramPage({
         },
       },
     },
-  });
+  }),
+);
+
+export async function generateMetadata({
+  params,
+}: DonateProgramPageProps): Promise<Metadata> {
+  const { programId } = await params;
+  const program = await getDonateProgram(programId);
+
+  return {
+    title: program ? `Donasi - ${program.title}` : "Form Donasi",
+  };
+}
+
+export default async function DonateProgramPage({
+  params,
+  searchParams,
+}: DonateProgramPageProps) {
+  const [{ programId }, rawSearch] = await Promise.all([params, searchParams]);
+  const amountRaw =
+    typeof rawSearch.amount === "string" ? Number(rawSearch.amount) : NaN;
+  const initialAmount =
+    Number.isInteger(amountRaw) &&
+    amountRaw >= DONATION_MIN_AMOUNT &&
+    amountRaw <= DONATION_MAX_AMOUNT
+      ? amountRaw
+      : undefined;
+
+  const [program, currentUser] = await Promise.all([
+    getDonateProgram(programId),
+    getCurrentUser(),
+  ]);
 
   if (!program) {
     notFound();
@@ -112,18 +117,16 @@ export default async function DonateProgramPage({
 
   const refParam =
     typeof rawSearch.ref === "string" ? rawSearch.ref : undefined;
-  const [currentUser, verifiedReferral] = await Promise.all([
-    getCurrentUser(),
+  const [verifiedReferral, profile] = await Promise.all([
     refParam ? findVerifiedProgramReferral(refParam, program.id) : Promise.resolve(null),
+    currentUser
+      ? prisma.userProfile.findUnique({
+          where: { userId: currentUser.id },
+          select: { phone: true },
+        })
+      : Promise.resolve(null),
   ]);
-  let initialPhone: string | null = null;
-  if (currentUser) {
-    const profile = await prisma.userProfile.findUnique({
-      where: { userId: currentUser.id },
-      select: { phone: true },
-    });
-    initialPhone = profile?.phone ?? null;
-  }
+  const initialPhone = profile?.phone ?? null;
 
   const midtransIsProduction =
     process.env.MIDTRANS_IS_PRODUCTION?.trim().toLowerCase() === "true" ||

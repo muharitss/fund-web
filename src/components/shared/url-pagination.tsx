@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { startNavigationProgress } from "@/components/shared/navigation-progress";
 import { Pagination } from "@/components/ui/pagination";
 
 export interface UrlPaginationProps {
@@ -28,6 +29,7 @@ export function UrlPagination({
       params.set(paramName, String(nextPage));
     }
     const qs = params.toString();
+    startNavigationProgress();
     router.push(qs ? `${pathname}?${qs}` : pathname);
   }
 

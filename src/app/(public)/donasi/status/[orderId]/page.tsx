@@ -21,7 +21,10 @@ export default async function DonationStatusPage({
   params,
 }: DonationStatusPageProps) {
   const { orderId } = await params;
-  const donation = await getDonationStatusByOrderId(orderId);
+  const [donation, currentUser] = await Promise.all([
+    getDonationStatusByOrderId(orderId),
+    getCurrentUser(),
+  ]);
   if (!donation) {
     notFound();
   }
@@ -33,7 +36,6 @@ export default async function DonationStatusPage({
   const isDevMockMode =
     process.env.NODE_ENV !== "production" && !isMidtransConfigured();
 
-  const currentUser = await getCurrentUser();
   const canDirectDownloadReceipt = currentUser
     ? currentUser.role === Role.ADMIN ||
       (await prisma.donation.count({

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
+import { NavigationProgress } from "@/components/shared/navigation-progress";
 import { PwaServiceWorkerRegistrar } from "@/components/shared/pwa-install-prompt";
 import { ToastProvider } from "@/components/ui/toast";
 import "./globals.css";
@@ -44,6 +45,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="id" className={plusJakarta.variable}>
       <body className="min-h-dvh bg-slate-100 text-ink-900 antialiased">
+        <Suspense fallback={null}>
+          <NavigationProgress />
+        </Suspense>
         <PwaServiceWorkerRegistrar />
         <ToastProvider>{children}</ToastProvider>
       </body>

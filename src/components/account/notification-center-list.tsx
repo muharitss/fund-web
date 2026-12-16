@@ -4,6 +4,7 @@ import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { NotificationCategory } from "@prisma/client";
 import { Bell, Check, CheckCheck, ChevronRight } from "lucide-react";
+import { startNavigationProgress } from "@/components/shared/navigation-progress";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -47,10 +48,12 @@ export function NotificationCenterList({
 
   function switchCategory(cat: NotificationFilterCategory) {
     const qs = cat === "ALL" ? "" : `?kategori=${cat}`;
+    startNavigationProgress();
     router.push(`/akun/notifikasi${qs}`);
   }
 
   function handleOpen(item: UserNotificationItem) {
+    startNavigationProgress();
     startTransition(async () => {
       const { actionUrl } = await openNotificationAction(item.id);
       if (actionUrl) {

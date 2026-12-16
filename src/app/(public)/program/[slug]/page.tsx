@@ -76,19 +76,17 @@ export default async function ProgramDetailPage({
   params,
   searchParams,
 }: ProgramDetailPageProps) {
-  const { slug } = await params;
-  const rawSearch = await searchParams;
+  const [{ slug }, rawSearch] = await Promise.all([params, searchParams]);
   const refParam = Array.isArray(rawSearch.ref) ? rawSearch.ref[0] : rawSearch.ref;
 
-  const program = await getProgramDetailBySlug(slug);
-  if (!program) {
-    notFound();
-  }
-
-  const [currentUser, cookieStore] = await Promise.all([
+  const [program, currentUser, cookieStore] = await Promise.all([
+    getProgramDetailBySlug(slug),
     getCurrentUser(),
     cookies(),
   ]);
+  if (!program) {
+    notFound();
+  }
 
   const [distributionSummary, verifiedReferral, bookmarked, amenedPrayerIds] =
     await Promise.all([

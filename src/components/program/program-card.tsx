@@ -23,7 +23,10 @@ export function ProgramCard({ program }: ProgramCardProps) {
   const isCompleted = program.status === ProgramStatus.COMPLETED;
 
   return (
-    <Link href={`/program/${program.slug}`} className="block">
+    <Link
+      href={`/program/${program.slug}`}
+      className="block rounded-lg transition-colors active:bg-slate-100/70"
+    >
       <div className="flex gap-3 bg-transparent py-3">
         <div className="relative aspect-[16/9] w-40 shrink-0 self-start overflow-hidden rounded-lg bg-slate-100">
           <SafeImage
