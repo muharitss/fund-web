@@ -12,6 +12,8 @@ export interface StatusCardProps {
     programId: string;
     programSlug: string;
     programTitle: string;
+    isWakaf?: boolean;
+    hasWakafPledge?: boolean;
     amount: string;
     status: DonationStatus;
     paymentType: string | null;
@@ -48,12 +50,25 @@ export function StatusCard({
       nowIso={nowIso}
       paidHeading="Jazakumullahu Khairan"
       pendingHeading="Status Transaksi Donasi"
-      detailRows={[{ label: "Program", value: donation.programTitle }]}
+      detailRows={[
+        { label: "Program", value: donation.programTitle },
+        ...(donation.isWakaf
+          ? [
+              {
+                label: "Ikrar Wakaf",
+                value: donation.hasWakafPledge
+                  ? "Tercatat (Wakaf Digital)"
+                  : "Wakaf Digital",
+              },
+            ]
+          : []),
+      ]}
       paidActions={
         <div className="flex flex-col gap-2 pt-1">
           <ReceiptDownloadAction
             orderId={donation.orderId}
             kind="DONATION"
+            isWakaf={donation.isWakaf}
             canDirectDownload={canDirectDownloadReceipt}
           />
           <Link

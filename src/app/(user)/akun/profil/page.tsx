@@ -3,7 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { ChangePasswordForm } from "@/components/account/change-password-form";
+import { NotificationPreferencesForm } from "@/components/account/notification-preferences-form";
 import { ProfileForm } from "@/components/account/profile-form";
+import { getNotificationPreferences } from "@/features/notifications/services/preferences";
 import { getUserProfile } from "@/features/users/services/get-user-profile";
 import { requirePageUser } from "@/lib/auth/guards";
 import { isCloudinaryConfigured } from "@/lib/cloudinary/client";
@@ -16,7 +18,10 @@ export const metadata: Metadata = {
 
 export default async function ProfilPage() {
   const sessionUser = await requirePageUser("/akun/profil");
-  const profile = await getUserProfile(sessionUser.id);
+  const [profile, preferences] = await Promise.all([
+    getUserProfile(sessionUser.id),
+    getNotificationPreferences(sessionUser.id),
+  ]);
   if (!profile) {
     notFound();
   }
@@ -42,6 +47,7 @@ export default async function ProfilPage() {
       </div>
 
       <ProfileForm profile={profile} canUploadAvatar={canUploadAvatar} />
+      <NotificationPreferencesForm initialPreferences={preferences} />
       <ChangePasswordForm />
     </div>
   );

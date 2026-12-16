@@ -71,6 +71,7 @@ export default async function EditOrganizerProgramPage({
               : "",
             coverImageUrl: program.coverImageUrl,
             supportingDocUrl: program.supportingDocUrl ?? "",
+            packages: program.packages,
           }}
         />
       ) : (

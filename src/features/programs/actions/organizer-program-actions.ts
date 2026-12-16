@@ -56,6 +56,7 @@ async function parseProgramFormData(formData: FormData) {
       endDate: formData.get("endDate") ?? undefined,
       supportingDocUrl: formData.get("supportingDocUrl") ?? undefined,
     },
+    packagesJson: formData.get("packagesJson") ?? undefined,
     coverFile,
   };
 }
@@ -66,14 +67,14 @@ export async function createProgramAction(
 ): Promise<OrganizerProgramActionState> {
   const [user, hdrs] = await Promise.all([requireUser(), headers()]);
   const ip = extractClientIp(hdrs);
-  const { input, coverFile } = await parseProgramFormData(formData);
+  const { input, packagesJson, coverFile } = await parseProgramFormData(formData);
 
   try {
     const result = await createOrganizerProgram(
       user.id,
       input,
       coverFile,
-      { ip },
+      { ip, packagesJson },
     );
 
     if (!result.ok) {
@@ -108,7 +109,7 @@ export async function updateProgramAction(
   }
 
   const programId = String(formData.get("programId") ?? "").trim();
-  const { input, coverFile } = await parseProgramFormData(formData);
+  const { input, packagesJson, coverFile } = await parseProgramFormData(formData);
 
   try {
     const result = await updateOrganizerProgram(
@@ -116,7 +117,7 @@ export async function updateProgramAction(
       programId,
       input,
       coverFile,
-      { ip: extractClientIp(hdrs) },
+      { ip: extractClientIp(hdrs), packagesJson },
     );
 
     if (!result.ok) {

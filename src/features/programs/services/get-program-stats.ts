@@ -35,6 +35,25 @@ export interface OwnedProgramRecord {
   donorCount: number;
   startDate: Date;
   endDate: Date | null;
+  packages?: Array<{
+    id: string;
+    title: string;
+    description: string | null;
+    unitLabel: string;
+    unitAmount: { toString(): string };
+    sortOrder: number;
+    isActive: boolean;
+  }>;
+}
+
+export interface OrganizerProgramPackageItem {
+  id: string;
+  title: string;
+  description: string;
+  unitLabel: string;
+  unitAmount: number;
+  sortOrder: number;
+  isActive: boolean;
 }
 
 export interface OrganizerProgramEditData {
@@ -54,6 +73,7 @@ export interface OrganizerProgramEditData {
   donorCount: number;
   startDate: Date;
   endDate: Date | null;
+  packages: OrganizerProgramPackageItem[];
 }
 
 export interface OrganizerProgramDetailStats extends OrganizerProgramEditData {
@@ -120,6 +140,18 @@ const prismaRepo: ProgramStatsRepository = {
         startDate: true,
         endDate: true,
         category: { select: { name: true } },
+        packages: {
+          orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+          select: {
+            id: true,
+            title: true,
+            description: true,
+            unitLabel: true,
+            unitAmount: true,
+            sortOrder: true,
+            isActive: true,
+          },
+        },
       },
     });
     if (!program) return null;
@@ -215,7 +247,22 @@ export async function getOwnedProgramForEdit(
     donorCount: program.donorCount,
     startDate: program.startDate,
     endDate: program.endDate,
+    packages: mapProgramPackages(program.packages),
   };
+}
+
+function mapProgramPackages(
+  packages?: OwnedProgramRecord["packages"],
+): OrganizerProgramPackageItem[] {
+  return (packages ?? []).map((pkg) => ({
+    id: pkg.id,
+    title: pkg.title,
+    description: pkg.description ?? "",
+    unitLabel: pkg.unitLabel,
+    unitAmount: Number(pkg.unitAmount.toString()),
+    sortOrder: pkg.sortOrder,
+    isActive: pkg.isActive,
+  }));
 }
 
 export async function getOrganizerProgramStats(
@@ -278,6 +325,7 @@ export async function getOrganizerProgramStats(
     targetAmount: program.targetAmount.toString(),
     startDate: program.startDate,
     endDate: program.endDate,
+    packages: mapProgramPackages(program.packages),
     collectedAmount: program.collectedAmount.toString(),
     donorCount: program.donorCount,
     fundraiserAttributedAmount: fundraiserAgg.amount,

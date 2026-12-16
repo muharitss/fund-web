@@ -118,11 +118,11 @@ Centang setiap task setelah selesai sesuai Definition of Done.
 - [x] phase-11/task-07 Timeline alur dana & fitur laporkan program
 
 ## Phase 12 — Engagement, Paket Dampak & Notifikasi
-- [ ] phase-12/task-01 Paket donasi berbasis unit dampak
-- [ ] phase-12/task-02 Program mendesak, kampanye tematik & kurasi hero
-- [ ] phase-12/task-03 Ikrar & sertifikat wakaf digital
-- [ ] phase-12/task-04 Pusat notifikasi & preferensi kanal user
-- [ ] phase-12/task-05 Notifikasi transaksional & broadcast kabar penyaluran
+- [x] phase-12/task-01 Paket donasi berbasis unit dampak
+- [x] phase-12/task-02 Program mendesak, kampanye tematik & kurasi hero
+- [x] phase-12/task-03 Ikrar & sertifikat wakaf digital
+- [x] phase-12/task-04 Pusat notifikasi & preferensi kanal user
+- [x] phase-12/task-05 Notifikasi transaksional & broadcast kabar penyaluran
 
 ## Phase 13 — Ekspansi Zakat, Fidyah & Pengingat Ibadah
 - [ ] phase-13/task-01 Ekspansi kalkulator zakat lanjutan

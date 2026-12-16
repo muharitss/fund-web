@@ -50,6 +50,8 @@ export default async function DonationStatusPage({
           programId: donation.programId,
           programSlug: donation.programSlug,
           programTitle: donation.programTitle,
+          isWakaf: donation.isWakaf,
+          hasWakafPledge: donation.hasWakafPledge,
           amount: donation.amount,
           status: donation.status,
           paymentType: donation.paymentType,

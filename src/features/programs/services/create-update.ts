@@ -7,6 +7,10 @@ import {
 } from "@/config/program";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
+import {
+  dispatchProgramUpdateNotifications,
+  type ProgramBroadcastInput,
+} from "@/features/notifications/services/dispatch-program-update";
 import { CLOUDINARY_FOLDERS } from "@/lib/cloudinary/folders";
 import {
   deleteCloudinaryAsset,
@@ -115,6 +119,7 @@ export async function createProgramUpdate(
     }) => Promise<CloudinaryUploadResult>;
     deleteAsset?: (publicId: string) => Promise<void>;
     now?: () => Date;
+    onUpdatePublished?: (input: ProgramBroadcastInput) => Promise<unknown> | void;
   } = {},
 ): Promise<CreateProgramUpdateResult> {
   const repo = deps.repo ?? prismaRepo;
@@ -223,6 +228,27 @@ export async function createProgramUpdate(
       await Promise.allSettled(imagePublicIds.map((publicId) => delFn(publicId)));
     }
     throw error;
+  }
+
+  const notifyUpdate =
+    deps.onUpdatePublished ??
+    (!deps.repo
+      ? (payload: ProgramBroadcastInput) => dispatchProgramUpdateNotifications(payload)
+      : undefined);
+  if (notifyUpdate) {
+    void Promise.resolve(
+      notifyUpdate({
+        kind: "PROGRAM_UPDATE",
+        referenceId: created.id,
+        programId: program.id,
+        headline: parsed.data.title,
+      }),
+    ).catch((err) => {
+      console.warn("[program-update] Gagal memicu broadcast kabar program", {
+        updateId: created.id,
+        error: err instanceof Error ? err.message : "unknown",
+      });
+    });
   }
 
   return { ok: true, updateId: created.id };

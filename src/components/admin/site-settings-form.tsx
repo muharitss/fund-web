@@ -52,6 +52,13 @@ export function SiteSettingsForm({
     settings.legal.items,
   );
   const [confirmLegalAccuracy, setConfirmLegalAccuracy] = useState(false);
+  const [bannerIsActive, setBannerIsActive] = useState(
+    settings.banner.isActive,
+  );
+  const [bannerText, setBannerText] = useState(settings.banner.text ?? "");
+  const [bannerLinkUrl, setBannerLinkUrl] = useState(
+    settings.banner.linkUrl ?? "",
+  );
 
   async function handleLogoUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -96,6 +103,9 @@ export function SiteSettingsForm({
         socialTiktok,
         legalItems,
         confirmLegalAccuracy,
+        bannerIsActive,
+        bannerText,
+        bannerLinkUrl,
       });
       setFeedback(res);
       if (res.ok) router.refresh();
@@ -309,6 +319,36 @@ export function SiteSettingsForm({
             <span>Data ini benar dan sah</span>
           </label>
         )}
+      </Card>
+
+      <Card className="space-y-3">
+        <h3 className="text-sm font-bold text-ink-900">
+          Banner Pengumuman Beranda
+        </h3>
+        <label className="flex items-center gap-2 text-xs font-medium text-ink-900">
+          <input
+            type="checkbox"
+            checked={bannerIsActive}
+            onChange={(e) => setBannerIsActive(e.target.checked)}
+            className="h-4 w-4 accent-emerald-600"
+          />
+          <span>Aktifkan banner info tipis di atas beranda</span>
+        </label>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Input
+            label="Teks Pengumuman (maks. 160 karakter)"
+            value={bannerText}
+            maxLength={160}
+            onChange={(e) => setBannerText(e.target.value)}
+            placeholder="Misal: Salurkan Zakat Fitrah & Fidyah sebelum 1 Syawal"
+          />
+          <Input
+            label="Tautan Opsional (/program?... atau https://...)"
+            value={bannerLinkUrl}
+            onChange={(e) => setBannerLinkUrl(e.target.value)}
+            placeholder="/program?tag=ramadan"
+          />
+        </div>
       </Card>
 
       {feedback && (

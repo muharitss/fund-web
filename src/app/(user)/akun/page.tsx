@@ -14,7 +14,10 @@ import { SiteFooter } from "@/components/public/site-footer";
 import { Card } from "@/components/ui/card";
 import { getAccountDashboardData } from "@/features/account/services/get-account-dashboard";
 import { getSuggestedFaqs } from "@/features/ai-assistant/services/get-suggested-faqs";
-import { listUserNotifications } from "@/features/notifications/services/notifications";
+import {
+  getUnreadNotificationCount,
+  listUserNotifications,
+} from "@/features/notifications/services/notifications";
 import { getSiteSettings } from "@/features/settings/services/get-site-settings";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db/prisma";
@@ -45,25 +48,31 @@ export default async function AkunLandingPage() {
     );
   }
 
-  const [notifications, organizerProfile, fundraiserProfile, settings] =
-    await Promise.all([
-      listUserNotifications(data.user.id, 5),
-      prisma.organizerProfile.findUnique({
-        where: { userId: data.user.id },
-        select: { verificationStatus: true },
-      }),
-      prisma.fundraiserProfile.findUnique({
-        where: { userId: data.user.id },
-        select: { id: true },
-      }),
-      getSiteSettings(),
-    ]);
+  const [
+    notifications,
+    unreadCount,
+    organizerProfile,
+    fundraiserProfile,
+    settings,
+  ] = await Promise.all([
+    listUserNotifications(data.user.id, 5),
+    getUnreadNotificationCount(data.user.id),
+    prisma.organizerProfile.findUnique({
+      where: { userId: data.user.id },
+      select: { verificationStatus: true },
+    }),
+    prisma.fundraiserProfile.findUnique({
+      where: { userId: data.user.id },
+      select: { id: true },
+    }),
+    getSiteSettings(),
+  ]);
 
   return (
     <div className="flex flex-1 flex-col">
       <div className="flex-1 space-y-5 px-4 py-4">
         <AccountHeader user={data.user} roleShortcuts={data.roleShortcuts} />
-        <NotificationsCard items={notifications} />
+        <NotificationsCard items={notifications} unreadCount={unreadCount} />
         <DonationSummaryCard summary={data.summary} />
         <CategoryGrid />
         <Link

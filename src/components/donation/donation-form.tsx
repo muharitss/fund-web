@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { ProgramCategoryType } from "@prisma/client";
 import { ArrowLeft, CheckCircle2, HeartHandshake } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -14,7 +15,14 @@ import {
 } from "@/config/donation";
 import { formatRupiah } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
-import { createDonationSchema } from "@/lib/validations/donation";
+import {
+  buildWakafPledgeText,
+  createDonationSchema,
+} from "@/lib/validations/donation";
+import {
+  PackageSelector,
+  type DonationPackageOption,
+} from "./package-selector";
 import { PayButton, type PayButtonPayload } from "./pay-button";
 
 export interface DonationFormProps {
@@ -22,6 +30,8 @@ export interface DonationFormProps {
     id: string;
     slug: string;
     title: string;
+    categoryType?: ProgramCategoryType;
+    packages?: DonationPackageOption[];
   };
   initialUser?: {
     name?: string | null;
@@ -54,6 +64,11 @@ export function DonationForm({
   midtransIsProduction,
 }: DonationFormProps) {
   const [step, setStep] = useState<FormStep>(1);
+  const packages = useMemo(() => program.packages ?? [], [program.packages]);
+  const [selectedPackageId, setSelectedPackageId] = useState<string | null>(
+    null,
+  );
+  const [packageQuantity, setPackageQuantity] = useState(1);
   const [amountText, setAmountText] = useState("50000");
   const [donorName, setDonorName] = useState(initialUser?.name ?? "");
   const [donorEmail, setDonorEmail] = useState(initialUser?.email ?? "");
@@ -62,29 +77,45 @@ export function DonationForm({
   const [onBehalfOf, setOnBehalfOf] = useState("");
   const [message, setMessage] = useState("");
   const [isAnonymous, setIsAnonymous] = useState(false);
+  const isWakaf = program.categoryType === ProgramCategoryType.WAKAF;
+  const [wakafPledgeAccepted, setWakafPledgeAccepted] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState("");
   const [idempotencyKey] = useState(() => generateClientUuid());
 
+  const selectedPackage = useMemo(
+    () => packages.find((pkg) => pkg.id === selectedPackageId) ?? null,
+    [packages, selectedPackageId],
+  );
+
   const parsedAmount = useMemo(() => {
+    if (selectedPackage) {
+      return selectedPackage.unitAmount * packageQuantity;
+    }
     const digits = amountText.replace(/\D/g, "");
     return digits ? Number(digits) : 0;
-  }, [amountText]);
+  }, [amountText, selectedPackage, packageQuantity]);
 
   const payload: PayButtonPayload = useMemo(
     () => ({
       programId: program.id,
       amount: parsedAmount,
+      ...(selectedPackage
+        ? { packageId: selectedPackage.id, packageQuantity }
+        : {}),
       donorName: donorName.trim(),
       donorEmail: donorEmail.trim() || undefined,
       donorPhone: donorPhone.trim() || undefined,
       onBehalfOf: hasOnBehalfOf ? onBehalfOf.trim() || undefined : undefined,
       isAnonymous,
       message: message.trim() || undefined,
+      ...(isWakaf ? { wakafPledgeAccepted } : {}),
     }),
     [
       program.id,
       parsedAmount,
+      selectedPackage,
+      packageQuantity,
       donorName,
       donorEmail,
       donorPhone,
@@ -92,6 +123,8 @@ export function DonationForm({
       onBehalfOf,
       isAnonymous,
       message,
+      isWakaf,
+      wakafPledgeAccepted,
     ],
   );
 
@@ -110,7 +143,7 @@ export function DonationForm({
       }
     }
 
-    const step1Keys = ["amount"];
+    const step1Keys = ["amount", "packageId", "packageQuantity"];
     const step2Keys = [
       "donorName",
       "donorEmail",
@@ -122,6 +155,13 @@ export function DonationForm({
     const filtered: Record<string, string> = {};
     for (const key of relevantKeys) {
       if (errors[key]) filtered[key] = errors[key];
+    }
+    if (
+      targetStep === 1 &&
+      selectedPackage &&
+      (parsedAmount < DONATION_MIN_AMOUNT || parsedAmount > DONATION_MAX_AMOUNT)
+    ) {
+      filtered.amount = `Total nominal paket harus antara ${formatRupiah(DONATION_MIN_AMOUNT)} dan ${formatRupiah(DONATION_MAX_AMOUNT)}`;
     }
 
     if (targetStep === 2 && hasOnBehalfOf && !onBehalfOf.trim()) {
@@ -149,7 +189,7 @@ export function DonationForm({
     setServerError(errMessage);
     if (serverFields && Object.keys(serverFields).length > 0) {
       setFieldErrors(serverFields);
-      if (serverFields.amount) {
+      if (serverFields.amount || serverFields.packageId || serverFields.packageQuantity) {
         setStep(1);
       } else {
         setStep(2);
@@ -211,18 +251,36 @@ export function DonationForm({
 
       {step === 1 && (
         <Card className="space-y-4">
+          <PackageSelector
+            packages={packages}
+            selectedPackageId={selectedPackageId}
+            quantity={packageQuantity}
+            onSelectPackage={(pkgId) => {
+              setSelectedPackageId(pkgId);
+              setPackageQuantity(1);
+              setFieldErrors({});
+            }}
+            onChangeQuantity={(qty) => {
+              setPackageQuantity(qty);
+              setFieldErrors({});
+            }}
+          />
+
           <div className="space-y-2">
             <p className="text-sm font-semibold text-ink-900">
-              Pilih Nominal Donasi
+              {packages.length > 0
+                ? "Atau Pilih Nominal Bebas"
+                : "Pilih Nominal Donasi"}
             </p>
             <div className="grid grid-cols-2 gap-2">
               {DONATION_PRESET_AMOUNTS.map((preset) => {
-                const selected = parsedAmount === preset;
+                const selected = !selectedPackage && parsedAmount === preset;
                 return (
                   <button
                     key={preset}
                     type="button"
                     onClick={() => {
+                      setSelectedPackageId(null);
                       setAmountText(String(preset));
                       setFieldErrors({});
                     }}
@@ -244,15 +302,16 @@ export function DonationForm({
             label="Atau masukkan nominal lain (Rp)"
             type="text"
             inputMode="numeric"
-            value={amountText}
+            value={selectedPackage ? String(parsedAmount) : amountText}
             onChange={(e) => {
+              setSelectedPackageId(null);
               setAmountText(e.target.value.replace(/\D/g, ""));
               if (fieldErrors.amount) {
                 setFieldErrors((prev) => ({ ...prev, amount: "" }));
               }
             }}
             placeholder="Contoh: 50000"
-            error={fieldErrors.amount}
+            error={fieldErrors.amount || fieldErrors.packageQuantity || fieldErrors.packageId}
             hint={`Minimal ${formatRupiah(DONATION_MIN_AMOUNT)} — Maksimal ${formatRupiah(DONATION_MAX_AMOUNT)}`}
           />
 
@@ -390,6 +449,15 @@ export function DonationForm({
                 </span>
               </div>
             )}
+            {selectedPackage && (
+              <div className="flex justify-between gap-2">
+                <span className="text-ink-500">Paket Dampak</span>
+                <span className="max-w-[60%] text-right font-medium text-ink-900">
+                  {selectedPackage.title} ({packageQuantity} {selectedPackage.unitLabel} ×{" "}
+                  {formatRupiah(selectedPackage.unitAmount)})
+                </span>
+              </div>
+            )}
             <div className="flex justify-between gap-2">
               <span className="text-ink-500">Nominal Donasi</span>
               <span className="font-medium text-ink-900">
@@ -413,9 +481,42 @@ export function DonationForm({
             pada jendela aman Midtrans Snap setelah Anda menekan tombol di bawah.
           </p>
 
+          {isWakaf && (
+            <div className="space-y-2.5 rounded-lg border border-emerald-200 bg-emerald-50/70 p-3.5">
+              <p className="text-xs font-bold uppercase tracking-wide text-emerald-800">
+                Ikrar Niat Wakaf Digital
+              </p>
+              <p className="text-xs leading-relaxed text-ink-900">
+                {buildWakafPledgeText({
+                  wakifName: donorName.trim() || "Wakif",
+                  onBehalfOf: hasOnBehalfOf ? onBehalfOf.trim() : undefined,
+                  amount: parsedAmount,
+                  programTitle: program.title,
+                })}
+              </p>
+              <label className="flex min-h-11 cursor-pointer items-start gap-2.5 pt-1 text-xs font-medium text-ink-900">
+                <input
+                  type="checkbox"
+                  checked={wakafPledgeAccepted}
+                  onChange={(e) => setWakafPledgeAccepted(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-600"
+                />
+                <span>
+                  Saya mengikrarkan niat wakaf di atas dengan ikhlas dan memahami sertifikat ini adalah bukti kontribusi wakaf digital lembaga.
+                </span>
+              </label>
+              {fieldErrors.wakafPledgeAccepted && (
+                <p className="text-xs text-danger">
+                  {fieldErrors.wakafPledgeAccepted}
+                </p>
+              )}
+            </div>
+          )}
+
           <PayButton
             idempotencyKey={idempotencyKey}
             payload={payload}
+            disabled={isWakaf && !wakafPledgeAccepted}
             midtransClientKey={midtransClientKey}
             midtransIsProduction={midtransIsProduction}
             onError={handleServerError}

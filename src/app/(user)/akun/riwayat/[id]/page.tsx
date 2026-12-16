@@ -111,6 +111,22 @@ export default async function RiwayatDonasiDetailPage({
           )}
         </div>
 
+        {donation.wakafPledgeText && (
+          <div className="space-y-1.5 rounded-lg border border-emerald-200 bg-emerald-50/70 p-3">
+            <p className="text-xs font-bold text-emerald-800">
+              Ikrar Niat Wakaf Digital
+            </p>
+            <p className="text-xs leading-relaxed text-ink-900">
+              {donation.wakafPledgeText}
+            </p>
+            {donation.wakafAcceptedAt && (
+              <p className="text-[11px] text-ink-500">
+                Disetujui pada {formatDate(donation.wakafAcceptedAt, "datetime")}
+              </p>
+            )}
+          </div>
+        )}
+
         {donation.message && (
           <div className="space-y-2 rounded-lg bg-slate-50 p-3">
             <div className="flex items-center justify-between gap-2">
@@ -131,7 +147,11 @@ export default async function RiwayatDonasiDetailPage({
             className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover"
           >
             <FileDown className="h-4 w-4" aria-hidden="true" />
-            <span>Unduh Kwitansi Donasi (PDF)</span>
+            <span>
+              {donation.isWakaf
+                ? "Unduh Sertifikat Wakaf (PDF)"
+                : "Unduh Kwitansi Donasi (PDF)"}
+            </span>
           </a>
         )}
 

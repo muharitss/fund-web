@@ -1,9 +1,15 @@
 import "server-only";
-import { DonationStatus, PrayerStatus, ProgramStatus } from "@prisma/client";
+import {
+  DonationStatus,
+  PrayerStatus,
+  Prisma,
+  ProgramCategoryType,
+  ProgramStatus,
+} from "@prisma/client";
 import { canDonateToProgram } from "@/features/programs/utils/program-metrics";
 import { prisma } from "@/lib/db/prisma";
 import { getUniqueViolationTarget } from "@/lib/db/prisma-errors";
-import { toMoneyCents } from "@/lib/utils/money";
+import { formatMoneyCents, toMoneyCents } from "@/lib/utils/money";
 import { generateDonationOrderId } from "@/lib/utils/order-id";
 import {
   checkDonationCreateRateLimit,
@@ -11,14 +17,28 @@ import {
   type RateLimitStore,
 } from "@/lib/utils/rate-limit";
 import {
+  buildWakafPledgeText,
   createDonationSchema,
   idempotencyKeySchema,
 } from "@/lib/validations/donation";
+import {
+  calculatePackageAmount,
+  type ProgramPackageSnapshot,
+} from "@/lib/validations/program-package";
 
 export interface DonationProgramRecord {
   id: string;
+  title?: string;
   status: ProgramStatus;
   endDate: Date | null;
+  categoryType?: ProgramCategoryType;
+}
+
+export interface DonationPackageRecord {
+  id: string;
+  title: string;
+  unitLabel: string;
+  unitAmount: { toString(): string } | number;
 }
 
 export interface CreatedDonationRef {
@@ -27,10 +47,16 @@ export interface CreatedDonationRef {
   userId?: string | null;
   programId?: string;
   amount?: { toString(): string } | number;
+  packageId?: string | null;
+  packageQuantity?: number | null;
 }
 
 export interface CreateDonationRepository {
   findProgramById(programId: string): Promise<DonationProgramRecord | null>;
+  findActivePackageForProgram?(
+    programId: string,
+    packageId: string,
+  ): Promise<DonationPackageRecord | null>;
   findByIdempotencyKey(key: string): Promise<CreatedDonationRef | null>;
   createPendingDonation(input: {
     orderId: string;
@@ -43,6 +69,11 @@ export interface CreateDonationRepository {
     donorPhone?: string;
     onBehalfOf?: string;
     amount: number;
+    packageId?: string | null;
+    packageQuantity?: number | null;
+    packageSnapshot?: ProgramPackageSnapshot | null;
+    wakafPledgeText?: string | null;
+    wakafAcceptedAt?: Date | null;
     isAnonymous: boolean;
     message?: string;
   }): Promise<CreatedDonationRef>;
@@ -55,15 +86,43 @@ export interface CreateDonationRepository {
 }
 
 const prismaRepo: CreateDonationRepository = {
-  findProgramById: (programId) =>
-    prisma.program.findUnique({
+  findProgramById: async (programId) => {
+    const row = await prisma.program.findUnique({
       where: { id: programId },
-      select: { id: true, status: true, endDate: true },
+      select: {
+        id: true,
+        title: true,
+        status: true,
+        endDate: true,
+        category: { select: { type: true } },
+      },
+    });
+    if (!row) return null;
+    return {
+      id: row.id,
+      title: row.title,
+      status: row.status,
+      endDate: row.endDate,
+      categoryType: row.category.type,
+    };
+  },
+  findActivePackageForProgram: (programId, packageId) =>
+    prisma.programPackage.findFirst({
+      where: { id: packageId, programId, isActive: true },
+      select: { id: true, title: true, unitLabel: true, unitAmount: true },
     }),
   findByIdempotencyKey: (key) =>
     prisma.donation.findUnique({
       where: { idempotencyKey: key },
-      select: { id: true, orderId: true, userId: true, programId: true, amount: true },
+      select: {
+        id: true,
+        orderId: true,
+        userId: true,
+        programId: true,
+        amount: true,
+        packageId: true,
+        packageQuantity: true,
+      },
     }),
   createPendingDonation: (input) =>
     prisma.$transaction(async (tx) => {
@@ -79,6 +138,13 @@ const prismaRepo: CreateDonationRepository = {
           donorPhone: input.donorPhone ?? null,
           onBehalfOf: input.onBehalfOf ?? null,
           amount: input.amount,
+          packageId: input.packageId ?? null,
+          packageQuantity: input.packageQuantity ?? null,
+          packageSnapshot: input.packageSnapshot
+            ? (input.packageSnapshot as unknown as Prisma.InputJsonValue)
+            : undefined,
+          wakafPledgeText: input.wakafPledgeText ?? null,
+          wakafAcceptedAt: input.wakafAcceptedAt ?? null,
           isAnonymous: input.isAnonymous,
           message: input.message ?? null,
           status: DonationStatus.PENDING,
@@ -145,7 +211,13 @@ export type CreateDonationResult =
 
 function matchesDonationIdempotency(
   existing: CreatedDonationRef,
-  expected: { userId: string | null; programId: string; amount: number },
+  expected: {
+    userId: string | null;
+    programId: string;
+    amount: number;
+    packageId: string | null;
+    packageQuantity: number | null;
+  },
 ): boolean {
   if (existing.userId !== undefined && existing.userId !== expected.userId) {
     return false;
@@ -156,6 +228,15 @@ function matchesDonationIdempotency(
   if (
     existing.amount !== undefined &&
     toMoneyCents(existing.amount) !== toMoneyCents(expected.amount)
+  ) {
+    return false;
+  }
+  if (existing.packageId !== undefined && (existing.packageId ?? null) !== expected.packageId) {
+    return false;
+  }
+  if (
+    existing.packageQuantity !== undefined &&
+    (existing.packageQuantity ?? null) !== expected.packageQuantity
   ) {
     return false;
   }
@@ -211,10 +292,85 @@ export async function createDonation(
     validatedIdempotencyKey = keyResult.data;
   }
 
+  const program = await repo.findProgramById(parsed.data.programId);
+  if (!program || !canDonateToProgram(program.status, program.endDate)) {
+    return {
+      ok: false,
+      statusCode: 422,
+      message: "Program tidak aktif atau periode donasi telah berakhir.",
+    };
+  }
+
+  let resolvedAmount = parsed.data.amount ?? 0;
+  let packageId: string | null = null;
+  let packageQuantity: number | null = null;
+  let packageSnapshot: ProgramPackageSnapshot | null = null;
+
+  if (parsed.data.packageId) {
+    const pkg = repo.findActivePackageForProgram
+      ? await repo.findActivePackageForProgram(program.id, parsed.data.packageId)
+      : null;
+    if (!pkg) {
+      return {
+        ok: false,
+        statusCode: 422,
+        message: "Paket donasi tidak ditemukan atau sudah tidak aktif.",
+        fieldErrors: { packageId: "Paket donasi tidak tersedia." },
+      };
+    }
+    const quantity = parsed.data.packageQuantity ?? 1;
+    const calc = calculatePackageAmount(pkg.unitAmount, quantity);
+    if (!calc.ok) {
+      return {
+        ok: false,
+        statusCode: 400,
+        message: calc.message,
+        fieldErrors: { packageQuantity: calc.message },
+      };
+    }
+    // Nominal selalu dihitung di server dari paket aktif, abaikan nominal client.
+    resolvedAmount = calc.totalAmount;
+    packageId = pkg.id;
+    packageQuantity = quantity;
+    packageSnapshot = {
+      id: pkg.id,
+      title: pkg.title,
+      unitLabel: pkg.unitLabel,
+      unitAmount: calc.unitAmountStr,
+      quantity,
+      totalAmount: formatMoneyCents(calc.totalCents),
+    };
+  }
+
+  let wakafPledgeText: string | null = null;
+  let wakafAcceptedAt: Date | null = null;
+  if (program.categoryType === ProgramCategoryType.WAKAF) {
+    if (parsed.data.wakafPledgeAccepted !== true) {
+      return {
+        ok: false,
+        statusCode: 400,
+        message: "Persetujuan ikrar niat wakaf wajib dicentang untuk program wakaf.",
+        fieldErrors: {
+          wakafPledgeAccepted:
+            "Centang persetujuan ikrar niat wakaf sebelum melanjutkan pembayaran.",
+        },
+      };
+    }
+    wakafAcceptedAt = new Date();
+    wakafPledgeText = buildWakafPledgeText({
+      wakifName: parsed.data.donorName,
+      onBehalfOf: parsed.data.onBehalfOf,
+      amount: resolvedAmount,
+      programTitle: program.title ?? "Program Wakaf",
+    });
+  }
+
   const expectedIdem = {
     userId: context.sessionUserId ?? null,
     programId: parsed.data.programId,
-    amount: parsed.data.amount,
+    amount: resolvedAmount,
+    packageId,
+    packageQuantity,
   };
 
   if (validatedIdempotencyKey) {
@@ -234,15 +390,6 @@ export async function createDonation(
         deduplicated: true,
       };
     }
-  }
-
-  const program = await repo.findProgramById(parsed.data.programId);
-  if (!program || !canDonateToProgram(program.status, program.endDate)) {
-    return {
-      ok: false,
-      statusCode: 422,
-      message: "Program tidak aktif atau periode donasi telah berakhir.",
-    };
   }
 
   let fundraiserReferralId: string | null = null;
@@ -277,7 +424,12 @@ export async function createDonation(
         donorEmail: parsed.data.donorEmail,
         donorPhone: parsed.data.donorPhone,
         onBehalfOf: parsed.data.onBehalfOf,
-        amount: parsed.data.amount,
+        amount: resolvedAmount,
+        packageId,
+        packageQuantity,
+        packageSnapshot,
+        wakafPledgeText,
+        wakafAcceptedAt,
         isAnonymous: parsed.data.isAnonymous,
         message: parsed.data.message,
       });

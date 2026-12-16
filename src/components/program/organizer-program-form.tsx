@@ -17,6 +17,11 @@ import {
   type OrganizerProgramActionState,
 } from "@/features/programs/actions/organizer-program-actions";
 import { formatJakartaDateInput } from "@/lib/utils/format";
+import {
+  ProgramPackagesEditor,
+  serializeProgramPackagesDraft,
+  type ProgramPackageDraft,
+} from "./program-packages-editor";
 import { RichTextField } from "./rich-text-field";
 
 const INITIAL_STATE: OrganizerProgramActionState = { status: "idle" };
@@ -42,6 +47,14 @@ export interface OrganizerProgramFormProps {
     endDate: string;
     coverImageUrl: string;
     supportingDocUrl: string;
+    packages?: Array<{
+      id: string;
+      title: string;
+      description: string;
+      unitLabel: string;
+      unitAmount: number;
+      isActive: boolean;
+    }>;
   };
 }
 
@@ -75,6 +88,16 @@ export function OrganizerProgramForm({
   const [endDate, setEndDate] = useState(initialData?.endDate ?? "");
   const [supportingDocUrl, setSupportingDocUrl] = useState(
     initialData?.supportingDocUrl ?? "",
+  );
+  const [packages, setPackages] = useState<ProgramPackageDraft[]>(() =>
+    (initialData?.packages ?? []).map((pkg) => ({
+      id: pkg.id,
+      title: pkg.title,
+      description: pkg.description,
+      unitLabel: pkg.unitLabel,
+      unitAmount: String(pkg.unitAmount),
+      isActive: pkg.isActive,
+    })),
   );
 
   useEffect(() => {
@@ -224,6 +247,17 @@ export function OrganizerProgramForm({
           onChange={(e) => setSupportingDocUrl(e.target.value)}
           error={state.fieldErrors?.supportingDocUrl}
           placeholder="https://..."
+        />
+
+        <input
+          type="hidden"
+          name="packagesJson"
+          value={JSON.stringify(serializeProgramPackagesDraft(packages))}
+        />
+        <ProgramPackagesEditor
+          items={packages}
+          onChange={setPackages}
+          error={state.fieldErrors?.packages}
         />
 
         {state.status === "error" && state.message && (

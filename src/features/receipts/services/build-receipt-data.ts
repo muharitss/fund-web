@@ -1,5 +1,5 @@
 import "server-only";
-import { DonationStatus, type ZakatType } from "@prisma/client";
+import { DonationStatus, ProgramCategoryType, type ZakatType } from "@prisma/client";
 import { ZAKAT_TYPE_LABELS } from "@/config/zakat";
 import { getSiteSettings, type LegalItem } from "@/features/settings/services/get-site-settings";
 import { prisma } from "@/lib/db/prisma";
@@ -25,6 +25,9 @@ export interface ReceiptDocumentData {
   paymentType: string;
   paidAt: Date | null;
   formattedPaidAt: string;
+  isWakaf: boolean;
+  wakafPledgeText: string | null;
+  formattedWakafAcceptedAt: string | null;
   verificationUrl: string;
   isDemo: boolean;
   org: {
@@ -61,6 +64,9 @@ export interface ReceiptRecord {
   amount: string;
   paymentType: string | null;
   paidAt: Date | null;
+  isWakaf?: boolean;
+  wakafPledgeText?: string | null;
+  wakafAcceptedAt?: Date | null;
   isDemo: boolean;
 }
 
@@ -83,13 +89,21 @@ const prismaRepo: ReceiptRepository = {
         isAnonymous: true,
         amount: true,
         paidAt: true,
+        wakafPledgeText: true,
+        wakafAcceptedAt: true,
         isDemo: true,
-        program: { select: { title: true } },
+        program: {
+          select: {
+            title: true,
+            category: { select: { type: true } },
+          },
+        },
         payment: { select: { paymentType: true } },
       },
     });
 
     if (donation) {
+      const isWakaf = donation.program.category?.type === ProgramCategoryType.WAKAF;
       return {
         kind: "DONATION",
         orderId: donation.orderId,
@@ -104,6 +118,9 @@ const prismaRepo: ReceiptRepository = {
         amount: donation.amount.toString(),
         paymentType: donation.payment?.paymentType ?? null,
         paidAt: donation.paidAt,
+        isWakaf,
+        wakafPledgeText: donation.wakafPledgeText ?? null,
+        wakafAcceptedAt: donation.wakafAcceptedAt ?? null,
         isDemo: donation.isDemo,
       };
     }
@@ -155,8 +172,14 @@ function getAppBaseUrl(): string {
   return url.replace(/\/+$/, "");
 }
 
-export function buildDocumentNumber(kind: ReceiptKind, orderId: string): string {
-  return kind === "ZAKAT" ? `BSZ-${orderId}` : `KW-DON-${orderId}`;
+export function buildDocumentNumber(
+  kind: ReceiptKind,
+  orderId: string,
+  isWakaf = false,
+): string {
+  if (kind === "ZAKAT") return `BSZ-${orderId}`;
+  if (isWakaf) return `SWK-${orderId}`;
+  return `KW-DON-${orderId}`;
 }
 
 export async function buildReceiptData(
@@ -175,13 +198,17 @@ export async function buildReceiptData(
 
   const settings = await (deps.getSettings ?? getSiteSettings)();
 
+  const isWakaf = record.kind === "DONATION" && Boolean(record.isWakaf);
+
   return {
     kind: record.kind,
-    documentNumber: buildDocumentNumber(record.kind, record.orderId),
+    documentNumber: buildDocumentNumber(record.kind, record.orderId, isWakaf),
     documentTitle:
       record.kind === "ZAKAT"
         ? "BUKTI SETOR ZAKAT (BSZ)"
-        : "KWITANSI DONASI RESMI",
+        : isWakaf
+          ? "SERTIFIKAT WAKAF DIGITAL"
+          : "KWITANSI DONASI RESMI",
     orderId: record.orderId,
     status: record.status,
     userId: record.userId,
@@ -198,6 +225,11 @@ export async function buildReceiptData(
     formattedPaidAt: record.paidAt
       ? `${formatDate(record.paidAt, "datetime")} WIB`
       : "-",
+    isWakaf,
+    wakafPledgeText: record.wakafPledgeText ?? null,
+    formattedWakafAcceptedAt: record.wakafAcceptedAt
+      ? `${formatDate(record.wakafAcceptedAt, "datetime")} WIB`
+      : null,
     verificationUrl: `${getAppBaseUrl()}/verifikasi-dokumen/${encodeURIComponent(record.orderId)}`,
     isDemo: record.isDemo,
     org: {

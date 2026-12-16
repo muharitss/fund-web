@@ -99,6 +99,9 @@ export async function updateSiteSettings(
       key: "legal.items",
       value: data.legalItems as unknown as Prisma.InputJsonValue,
     },
+    { key: "banner.isActive", value: data.bannerIsActive },
+    { key: "banner.text", value: data.bannerText ?? "" },
+    { key: "banner.linkUrl", value: data.bannerLinkUrl ?? "" },
   ];
 
   const repo = deps.repo ?? prismaRepo;

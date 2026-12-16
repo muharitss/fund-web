@@ -47,6 +47,7 @@ model User {
   programBookmarks     ProgramBookmark[]
   reportedPrograms     ProgramReport[]         @relation("ProgramReportReporter")
   reviewedProgramReports ProgramReport[]       @relation("ProgramReportReviewer")
+  notificationPreference NotificationPreference?
 
   @@index([email])
   @@index([role])
@@ -210,6 +211,13 @@ enum AIKnowledgeStatus {
   ARCHIVED
 }
 
+enum NotificationCategory {
+  TRANSACTION
+  PROGRAM_UPDATE
+  SYSTEM
+  REMINDER
+}
+
 model ProgramCategory {
   id        String              @id @default(cuid())
   slug      String              @unique
@@ -238,6 +246,8 @@ model Program {
   donorCount         Int             @default(0) @map("donor_count")
   status             ProgramStatus   @default(DRAFT)
   isFeatured         Boolean         @default(false) @map("is_featured")
+  isUrgent           Boolean         @default(false) @map("is_urgent")
+  heroOrder          Int?            @map("hero_order")
   startDate          DateTime        @default(now()) @map("start_date")
   endDate            DateTime?       @map("end_date")
   categoryId         String          @map("category_id")
@@ -258,9 +268,13 @@ model Program {
   distributionReports DistributionReport[]
   bookmarks          ProgramBookmark[]
   reports            ProgramReport[]
+  packages           ProgramPackage[]
+  campaignTags       ProgramCampaignTag[]
 
   @@index([slug])
   @@index([status])
+  @@index([isUrgent, status])
+  @@index([heroOrder])
   @@index([categoryId])
   @@index([organizerId])
   @@index([publishedAt])
@@ -366,12 +380,18 @@ model Donation {
   status               DonationStatus        @default(PENDING)
   paidAt               DateTime?             @map("paid_at")
   fundraiserReferralId String?               @map("fundraiser_referral_id")
+  packageId            String?               @map("package_id")
+  packageQuantity      Int?                  @map("package_quantity")
+  packageSnapshot      Json?                 @map("package_snapshot")
+  wakafPledgeText      String?               @map("wakaf_pledge_text") @db.Text
+  wakafAcceptedAt      DateTime?             @map("wakaf_accepted_at")
   isDemo               Boolean               @default(false) @map("is_demo")
   createdAt            DateTime              @default(now()) @map("created_at")
   updatedAt            DateTime              @updatedAt @map("updated_at")
   program              Program               @relation(fields: [programId], references: [id], onDelete: Restrict)
   user                 User?                 @relation(fields: [userId], references: [id], onDelete: SetNull)
   fundraiserReferral   FundraiserReferral?   @relation(fields: [fundraiserReferralId], references: [id], onDelete: SetNull)
+  package              ProgramPackage?       @relation(fields: [packageId], references: [id], onDelete: SetNull)
   payment              PaymentTransaction?
   prayer               DonationPrayer?
   fundraiserAttribution FundraiserAttribution?
@@ -379,6 +399,7 @@ model Donation {
   @@index([programId])
   @@index([userId])
   @@index([fundraiserReferralId])
+  @@index([packageId])
   @@index([status])
   @@index([orderId])
   @@index([createdAt])
@@ -580,18 +601,56 @@ model VerificationDocument {
 }
 
 model Notification {
-  id        String    @id @default(cuid())
-  userId    String    @map("user_id")
+  id        String               @id @default(cuid())
+  userId    String               @map("user_id")
   type      String
+  category  NotificationCategory @default(SYSTEM)
   title     String
-  body      String    @db.Text
-  readAt    DateTime? @map("read_at")
-  createdAt DateTime  @default(now()) @map("created_at")
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  body      String               @db.Text
+  actionUrl String?              @map("action_url")
+  readAt    DateTime?            @map("read_at")
+  createdAt DateTime             @default(now()) @map("created_at")
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, readAt])
   @@index([userId, createdAt])
+  @@index([userId, category, createdAt])
   @@map("notifications")
+}
+
+model NotificationPreference {
+  id                 String   @id @default(cuid())
+  userId             String   @unique @map("user_id")
+  emailReceipt       Boolean  @default(true) @map("email_receipt")
+  emailProgramUpdate Boolean  @default(true) @map("email_program_update")
+  emailReminder      Boolean  @default(true) @map("email_reminder")
+  whatsappOptIn      Boolean  @default(false) @map("whatsapp_opt_in")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_preferences")
+}
+
+model NotificationDispatchLog {
+  id        String   @id @default(cuid())
+  dedupeKey String   @unique @map("dedupe_key")
+  channel   String
+  eventType String   @map("event_type")
+  recipient String
+  status    String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([eventType, createdAt])
+  @@map("notification_dispatch_logs")
+}
+
+model NotificationOptOut {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("notification_opt_outs")
 }
 
 model FundraiserApplication {
@@ -853,4 +912,47 @@ model ProgramReport {
   @@index([programId, status])
   @@index([status, createdAt])
   @@map("program_reports")
+}
+
+model ProgramPackage {
+  id          String     @id @default(cuid())
+  programId   String     @map("program_id")
+  title       String
+  description String?    @db.Text
+  unitLabel   String     @map("unit_label")
+  unitAmount  Decimal    @map("unit_amount") @db.Decimal(15, 2)
+  sortOrder   Int        @default(0) @map("sort_order")
+  isActive    Boolean    @default(true) @map("is_active")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+  program     Program    @relation(fields: [programId], references: [id], onDelete: Cascade)
+  donations   Donation[]
+
+  @@index([programId, isActive, sortOrder])
+  @@map("program_packages")
+}
+
+model CampaignTag {
+  id        String               @id @default(cuid())
+  slug      String               @unique
+  name      String
+  isActive  Boolean              @default(true) @map("is_active")
+  sortOrder Int                  @default(0) @map("sort_order")
+  createdAt DateTime             @default(now()) @map("created_at")
+  updatedAt DateTime             @updatedAt @map("updated_at")
+  programs  ProgramCampaignTag[]
+
+  @@index([isActive, sortOrder])
+  @@map("campaign_tags")
+}
+
+model ProgramCampaignTag {
+  programId String      @map("program_id")
+  tagId     String      @map("tag_id")
+  program   Program     @relation(fields: [programId], references: [id], onDelete: Cascade)
+  tag       CampaignTag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([programId, tagId])
+  @@index([tagId])
+  @@map("program_campaign_tags")
 }

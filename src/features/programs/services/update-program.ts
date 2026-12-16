@@ -11,6 +11,11 @@ import { parseJakartaDateBoundary } from "@/lib/utils/format";
 import { sanitizeHtml } from "@/lib/utils/sanitize";
 import { saveProgramSchema } from "@/lib/validations/program";
 import {
+  parsePackagesJson,
+  type ProgramPackageInput,
+} from "@/lib/validations/program-package";
+import { syncProgramPackagesInTx } from "./program-packages";
+import {
   extractZodFieldErrors,
   ProgramStatusConflictError,
   uploadProgramCover,
@@ -45,6 +50,7 @@ export interface UpdateProgramRepository {
     startDate: Date;
     endDate: Date | null;
     supportingDocUrl: string | null;
+    packages?: ProgramPackageInput[];
     ip?: string | null;
   }): Promise<void>;
 }
@@ -94,6 +100,10 @@ const prismaRepo: UpdateProgramRepository = {
         throw new ProgramStatusConflictError();
       }
 
+      if (input.packages !== undefined) {
+        await syncProgramPackagesInTx(tx, input.programId, input.packages);
+      }
+
       await writeAuditLog(tx, {
         actorId: input.userId,
         actorType: AuditActorType.USER,
@@ -124,7 +134,7 @@ export async function updateOrganizerProgram(
   programId: string,
   rawInput: unknown,
   coverFile: CoverUploadInput | null,
-  context: { ip?: string | null } = {},
+  context: { ip?: string | null; packagesJson?: unknown } = {},
   deps: {
     repo?: UpdateProgramRepository;
     isStorageConfigured?: () => boolean;
@@ -169,6 +179,16 @@ export async function updateOrganizerProgram(
       statusCode: 400,
       message: "Data program belum valid.",
       fieldErrors: extractZodFieldErrors(parsed.error),
+    };
+  }
+
+  const parsedPackages = parsePackagesJson(context.packagesJson);
+  if (!parsedPackages.ok) {
+    return {
+      ok: false,
+      statusCode: 400,
+      message: parsedPackages.message,
+      fieldErrors: { packages: parsedPackages.message },
     };
   }
 
@@ -220,6 +240,7 @@ export async function updateOrganizerProgram(
         ? parseJakartaDateBoundary(parsed.data.endDate, "end")
         : null,
       supportingDocUrl: parsed.data.supportingDocUrl ?? null,
+      packages: parsedPackages.packages,
       ip: context.ip,
     });
   } catch (error) {

@@ -8,12 +8,14 @@ import { Input } from "@/components/ui/input";
 interface ReceiptDownloadActionProps {
   orderId: string;
   kind: "DONATION" | "ZAKAT";
+  isWakaf?: boolean;
   canDirectDownload?: boolean;
 }
 
 export function ReceiptDownloadAction({
   orderId,
   kind,
+  isWakaf = false,
   canDirectDownload = false,
 }: ReceiptDownloadActionProps) {
   const [expanded, setExpanded] = useState(false);
@@ -24,7 +26,9 @@ export function ReceiptDownloadAction({
   const label =
     kind === "ZAKAT"
       ? "Unduh Bukti Setor Zakat (PDF)"
-      : "Unduh Kwitansi Donasi (PDF)";
+      : isWakaf
+        ? "Unduh Sertifikat Wakaf (PDF)"
+        : "Unduh Kwitansi Donasi (PDF)";
 
   if (canDirectDownload) {
     return (
@@ -66,7 +70,8 @@ export function ReceiptDownloadAction({
       const objectUrl = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = objectUrl;
-      anchor.download = `${kind === "ZAKAT" ? "BSZ" : "KW-DON"}-${orderId}.pdf`;
+      const prefix = kind === "ZAKAT" ? "BSZ" : isWakaf ? "SWK" : "KW-DON";
+      anchor.download = `${prefix}-${orderId}.pdf`;
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();

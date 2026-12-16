@@ -1,5 +1,5 @@
 import "server-only";
-import type { DonationStatus } from "@prisma/client";
+import { ProgramCategoryType, type DonationStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 
 export interface PublicDonationStatusDTO {
@@ -7,6 +7,8 @@ export interface PublicDonationStatusDTO {
   programId: string;
   programSlug: string;
   programTitle: string;
+  isWakaf: boolean;
+  hasWakafPledge: boolean;
   amount: string;
   status: DonationStatus;
   paymentType: string | null;
@@ -30,11 +32,13 @@ export async function getDonationStatusByOrderId(
       status: true,
       createdAt: true,
       paidAt: true,
+      wakafAcceptedAt: true,
       program: {
         select: {
           id: true,
           slug: true,
           title: true,
+          category: { select: { type: true } },
         },
       },
       payment: {
@@ -62,6 +66,8 @@ export async function getDonationStatusByOrderId(
     programId: donation.program.id,
     programSlug: donation.program.slug,
     programTitle: donation.program.title,
+    isWakaf: donation.program.category?.type === ProgramCategoryType.WAKAF,
+    hasWakafPledge: Boolean(donation.wakafAcceptedAt),
     amount: donation.amount.toString(),
     status: donation.status,
     paymentType: donation.payment?.paymentType ?? null,

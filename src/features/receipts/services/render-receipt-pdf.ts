@@ -111,7 +111,11 @@ export async function renderReceiptPdf(
   });
 
   page.drawText(
-    data.kind === "ZAKAT" ? "NOMINAL ZAKAT DITERIMA" : "NOMINAL DONASI DITERIMA",
+    data.kind === "ZAKAT"
+      ? "NOMINAL ZAKAT DITERIMA"
+      : data.isWakaf
+        ? "NOMINAL KONTRIBUSI WAKAF"
+        : "NOMINAL DONASI DITERIMA",
     {
       x: 58,
       y: y - 16,
@@ -142,7 +146,11 @@ export async function renderReceiptPdf(
   const rows: Array<[string, string]> = [
     ["Order ID", data.orderId],
     [
-      data.kind === "ZAKAT" ? "Nama Muzakki" : "Nama Donatur",
+      data.kind === "ZAKAT"
+        ? "Nama Muzakki"
+        : data.isWakaf
+          ? "Nama Wakif"
+          : "Nama Donatur",
       data.isAnonymous
         ? `${data.payerName} (Tampil Anonim di Publik)`
         : data.payerName,
@@ -152,7 +160,14 @@ export async function renderReceiptPdf(
       data.kind === "ZAKAT" ? "Jenis Zakat" : "Program Tujuan",
       data.fundLabel,
     ],
-    ["Jenis Dana", data.kind === "ZAKAT" ? "Dana Zakat (Terpisah)" : "Dana Donasi / Sedekah / Wakaf"],
+    [
+      "Jenis Dana",
+      data.kind === "ZAKAT"
+        ? "Dana Zakat (Terpisah)"
+        : data.isWakaf
+          ? "Dana Wakaf Digital Lembaga"
+          : "Dana Donasi / Sedekah / Wakaf",
+    ],
     ["Metode Pembayaran", data.paymentType],
     ["Waktu Pembayaran", data.formattedPaidAt],
   ];
@@ -185,6 +200,44 @@ export async function renderReceiptPdf(
     y -= rowHeight;
   }
 
+  if (data.isWakaf && data.wakafPledgeText) {
+    const pledgeLines = wrapText(data.wakafPledgeText, 80);
+    const boxHeight = Math.max(54, pledgeLines.length * 13 + 34);
+    page.drawRectangle({
+      x: 42,
+      y: y - boxHeight,
+      width: 511,
+      height: boxHeight,
+      color: softBg,
+      borderColor: emerald,
+      borderWidth: 0.75,
+    });
+    page.drawText(
+      toAsciiSafe(
+        data.formattedWakafAcceptedAt
+          ? `IKRAR NIAT WAKAF (Disetujui: ${data.formattedWakafAcceptedAt})`
+          : "IKRAR NIAT WAKAF",
+      ),
+      {
+        x: 54,
+        y: y - 16,
+        size: 8.5,
+        font: fontBold,
+        color: emerald,
+      },
+    );
+    pledgeLines.forEach((line, idx) => {
+      page.drawText(line, {
+        x: 54,
+        y: y - 32 - idx * 13,
+        size: 9,
+        font: fontRegular,
+        color: dark,
+      });
+    });
+    y -= boxHeight + 16;
+  }
+
   // QR Verification Box
   const qrBuffer = await QRCode.toBuffer(data.verificationUrl, {
     type: "png",
@@ -193,7 +246,7 @@ export async function renderReceiptPdf(
   });
   const qrImage = await doc.embedPng(qrBuffer);
 
-  const qrY = Math.max(110, y - 135);
+  const qrY = Math.max(96, Math.min(y - 110, y - 100));
   page.drawImage(qrImage, {
     x: 42,
     y: qrY,
@@ -232,7 +285,9 @@ export async function renderReceiptPdf(
     toAsciiSafe(
       data.kind === "ZAKAT"
         ? "Catatan: Bukti Setor Zakat ini diterbitkan otomatis oleh sistem berdasarkan transaksi PAID terverifikasi."
-        : "Catatan: Kwitansi ini diterbitkan otomatis oleh sistem berdasarkan transaksi PAID terverifikasi.",
+        : data.isWakaf
+          ? "Catatan: Sertifikat ini merupakan bukti kontribusi wakaf digital lembaga atas transaksi PAID, bukan Akta Ikrar Wakaf (AIW) resmi KUA/BWI."
+          : "Catatan: Kwitansi ini diterbitkan otomatis oleh sistem berdasarkan transaksi PAID terverifikasi.",
     ),
     {
       x: 42,

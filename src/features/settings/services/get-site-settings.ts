@@ -29,6 +29,11 @@ export interface SiteSettings {
   legal: {
     items: LegalItem[];
   };
+  banner: {
+    isActive: boolean;
+    text: string | null;
+    linkUrl: string | null;
+  };
 }
 
 export interface SiteSettingRow {
@@ -57,6 +62,11 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   },
   legal: {
     items: [],
+  },
+  banner: {
+    isActive: false,
+    text: null,
+    linkUrl: null,
   },
 };
 
@@ -145,7 +155,18 @@ export function parseSiteSettings(rows: SiteSettingRow[]): SiteSettings {
     legal: {
       items: parseLegalItems(map.get("legal.items")),
     },
+    banner: {
+      isActive: map.get("banner.isActive") === true,
+      text: asNonEmptyString(map.get("banner.text")),
+      linkUrl: sanitizeBannerLink(asNonEmptyString(map.get("banner.linkUrl"))),
+    },
   };
+}
+
+function sanitizeBannerLink(raw: string | null): string | null {
+  if (!raw) return null;
+  if (raw.startsWith("/") && !raw.startsWith("//")) return raw;
+  return sanitizeHttpUrl(raw);
 }
 
 export interface SiteSettingsRepository {

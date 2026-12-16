@@ -12,6 +12,11 @@ import {
   approveProgram,
   rejectProgram,
 } from "@/features/programs/services/review-program";
+import { saveAdminProgramPackages } from "@/features/programs/services/program-packages";
+import {
+  saveCampaignTag,
+  updateProgramCuration,
+} from "@/features/programs/services/curate-program";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { extractClientIp } from "@/lib/utils/rate-limit";
 
@@ -120,4 +125,55 @@ export async function toggleProgramUpdateHiddenAction(
       ? "Kabar program disembunyikan dari publik."
       : "Kabar program ditampilkan kembali.",
   };
+}
+
+export async function saveAdminProgramPackagesAction(
+  programId: string,
+  packages: unknown,
+): Promise<AdminProgramActionResult> {
+  const [actor, hdrs] = await Promise.all([getCurrentUser(), headers()]);
+  const result = await saveAdminProgramPackages(actor, programId, packages, {
+    ip: extractClientIp(hdrs),
+  });
+  if (!result.ok) {
+    return { ok: false, message: result.message };
+  }
+  revalidateProgramRoutes(programId);
+  revalidatePath(`/donasi/${programId}`);
+  return { ok: true, message: "Paket donasi program berhasil disimpan." };
+}
+
+export async function updateProgramCurationAction(input: {
+  programId: string;
+  isUrgent: boolean;
+  heroOrder: number | null;
+  tagIds: string[];
+}): Promise<AdminProgramActionResult> {
+  const [actor, hdrs] = await Promise.all([getCurrentUser(), headers()]);
+  const result = await updateProgramCuration(actor, input, {
+    ip: extractClientIp(hdrs),
+  });
+  if (!result.ok) {
+    return { ok: false, message: result.message };
+  }
+  revalidateProgramRoutes(input.programId);
+  return { ok: true, message: "Kurasi program berhasil disimpan." };
+}
+
+export async function saveCampaignTagAction(input: {
+  id?: string;
+  name: string;
+  isActive: boolean;
+  sortOrder: number;
+}): Promise<AdminProgramActionResult> {
+  const [actor, hdrs] = await Promise.all([getCurrentUser(), headers()]);
+  const result = await saveCampaignTag(actor, input, {
+    ip: extractClientIp(hdrs),
+  });
+  if (!result.ok) {
+    return { ok: false, message: result.message };
+  }
+  revalidatePath("/admin/program");
+  revalidatePath("/program");
+  return { ok: true, message: "Tag kampanye tematik berhasil disimpan." };
 }

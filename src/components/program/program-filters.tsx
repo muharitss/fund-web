@@ -12,8 +12,15 @@ import type {
 } from "@/lib/validations/program-query";
 import { cn } from "@/lib/utils/cn";
 
+export interface ProgramTagOption {
+  id: string;
+  slug: string;
+  name: string;
+}
+
 export interface ProgramFiltersProps {
   query: ProgramQuery;
+  tags?: ProgramTagOption[];
 }
 
 const CATEGORY_OPTIONS: Array<{ value: ProgramCategoryType | ""; label: string }> = [
@@ -35,7 +42,7 @@ const SORT_OPTIONS: Array<{ value: ProgramSortOption; label: string }> = [
   { value: "terbanyak", label: "Terbanyak" },
 ];
 
-export function ProgramFilters({ query }: ProgramFiltersProps) {
+export function ProgramFilters({ query, tags = [] }: ProgramFiltersProps) {
   const router = useRouter();
   const pathname = usePathname() ?? "/program";
   const [searchText, setSearchText] = useState(query.q ?? "");
@@ -142,6 +149,53 @@ export function ProgramFilters({ query }: ProgramFiltersProps) {
               )}
             >
               {option.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div
+        className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        role="group"
+        aria-label="Filter mendesak dan kampanye tematik"
+      >
+        <button
+          type="button"
+          onClick={() =>
+            pushParams({
+              mendesak: query.mendesak ? undefined : "1",
+            })
+          }
+          aria-pressed={Boolean(query.mendesak)}
+          className={cn(
+            "min-h-10 shrink-0 rounded-full border px-3 text-xs font-semibold transition-colors",
+            query.mendesak
+              ? "border-red-600 bg-red-600 text-white"
+              : "border-red-200 bg-red-50/70 text-red-700 hover:bg-red-100/70",
+          )}
+        >
+          Mendesak
+        </button>
+        {tags.map((tag) => {
+          const active = query.tag === tag.slug;
+          return (
+            <button
+              key={tag.id}
+              type="button"
+              onClick={() =>
+                pushParams({
+                  tag: active ? undefined : tag.slug,
+                })
+              }
+              aria-pressed={active}
+              className={cn(
+                "min-h-10 shrink-0 rounded-full border px-3 text-xs font-semibold transition-colors",
+                active
+                  ? "border-amber-600 bg-amber-500 text-white"
+                  : "border-border-subtle bg-white text-ink-700 hover:bg-slate-50",
+              )}
+            >
+              #{tag.name}
             </button>
           );
         })}

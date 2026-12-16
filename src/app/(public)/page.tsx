@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { cookies } from "next/headers";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Megaphone } from "lucide-react";
 import { ArticleCard } from "@/components/article/article-card";
 import { ProgramCard } from "@/components/program/program-card";
 import { HeroCarousel } from "@/components/public/hero-carousel";
@@ -92,6 +92,28 @@ export default async function HomePage() {
   return (
     <div className="flex flex-1 flex-col">
       <div className="flex-1 space-y-6 pb-6">
+        {settings.banner.isActive && settings.banner.text && (
+          <div className="bg-amber-50 px-4 py-2.5 text-xs text-amber-950 border-b border-amber-200/80">
+            {settings.banner.linkUrl ? (
+              <Link
+                href={settings.banner.linkUrl}
+                className="flex items-center justify-between gap-2 font-medium hover:underline"
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <Megaphone className="h-3.5 w-3.5 shrink-0 text-amber-700" aria-hidden="true" />
+                  <span className="truncate">{settings.banner.text}</span>
+                </span>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0 text-amber-700" aria-hidden="true" />
+              </Link>
+            ) : (
+              <p className="flex items-center gap-2 font-medium">
+                <Megaphone className="h-3.5 w-3.5 shrink-0 text-amber-700" aria-hidden="true" />
+                <span className="truncate">{settings.banner.text}</span>
+              </p>
+            )}
+          </div>
+        )}
+
         <section aria-label="Program pilihan">
           <Suspense fallback={<HeroCarouselSkeleton />}>
             <HeroSection />

@@ -18,6 +18,11 @@ import { sanitizeHtml } from "@/lib/utils/sanitize";
 import { generateUniqueSlug } from "@/lib/utils/slug";
 import { saveProgramSchema } from "@/lib/validations/program";
 import {
+  parsePackagesJson,
+  type ProgramPackageInput,
+} from "@/lib/validations/program-package";
+import { syncProgramPackagesInTx } from "./program-packages";
+import {
   extractZodFieldErrors,
   findVerifiedOrganizerByUserId,
   isPrismaUniqueViolation,
@@ -49,6 +54,7 @@ export interface CreateProgramRepository {
     startDate: Date;
     endDate: Date | null;
     supportingDocUrl: string | null;
+    packages?: ProgramPackageInput[];
     ip?: string | null;
   }): Promise<{ id: string; slug: string }>;
 }
@@ -90,6 +96,10 @@ const prismaRepo: CreateProgramRepository = {
         select: { id: true, slug: true },
       });
 
+      if (input.packages && input.packages.length > 0) {
+        await syncProgramPackagesInTx(tx, program.id, input.packages);
+      }
+
       await writeAuditLog(tx, {
         actorId: input.userId,
         actorType: AuditActorType.USER,
@@ -122,7 +132,7 @@ export async function createOrganizerProgram(
   userId: string,
   rawInput: unknown,
   coverFile: CoverUploadInput | null,
-  context: { ip?: string | null } = {},
+  context: { ip?: string | null; packagesJson?: unknown } = {},
   deps: {
     repo?: CreateProgramRepository;
     isStorageConfigured?: () => boolean;
@@ -154,6 +164,16 @@ export async function createOrganizerProgram(
       statusCode: 400,
       message: "Data program belum lengkap atau tidak valid.",
       fieldErrors: extractZodFieldErrors(parsed.error),
+    };
+  }
+
+  const parsedPackages = parsePackagesJson(context.packagesJson);
+  if (!parsedPackages.ok) {
+    return {
+      ok: false,
+      statusCode: 400,
+      message: parsedPackages.message,
+      fieldErrors: { packages: parsedPackages.message },
     };
   }
 
@@ -204,6 +224,7 @@ export async function createOrganizerProgram(
           startDate,
           endDate,
           supportingDocUrl: parsed.data.supportingDocUrl ?? null,
+          packages: parsedPackages.packages,
           ip: context.ip,
         });
         return { ok: true, programId: created.id, slug: created.slug };

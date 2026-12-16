@@ -41,6 +41,18 @@ export default async function DonateProgramPage({
       title: true,
       status: true,
       endDate: true,
+      category: { select: { type: true } },
+      packages: {
+        where: { isActive: true },
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+        select: {
+          id: true,
+          title: true,
+          description: true,
+          unitLabel: true,
+          unitAmount: true,
+        },
+      },
     },
   });
 
@@ -114,6 +126,14 @@ export default async function DonateProgramPage({
           id: program.id,
           slug: program.slug,
           title: program.title,
+          categoryType: program.category.type,
+          packages: program.packages.map((pkg) => ({
+            id: pkg.id,
+            title: pkg.title,
+            description: pkg.description,
+            unitLabel: pkg.unitLabel,
+            unitAmount: Number(pkg.unitAmount.toString()),
+          })),
         }}
         initialUser={
           currentUser

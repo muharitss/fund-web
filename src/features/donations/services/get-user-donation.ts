@@ -1,5 +1,9 @@
 import "server-only";
-import type { DonationStatus, PrayerStatus } from "@prisma/client";
+import {
+  ProgramCategoryType,
+  type DonationStatus,
+  type PrayerStatus,
+} from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 
 export interface UserDonationDetailDTO {
@@ -11,6 +15,9 @@ export interface UserDonationDetailDTO {
   onBehalfOf: string | null;
   isAnonymous: boolean;
   message: string | null;
+  isWakaf: boolean;
+  wakafPledgeText: string | null;
+  wakafAcceptedAt: Date | null;
   prayerStatus: PrayerStatus | null;
   paymentType: string | null;
   createdAt: Date;
@@ -37,7 +44,14 @@ export interface GetUserDonationRepository {
     message: string | null;
     createdAt: Date;
     paidAt: Date | null;
-    program: { id: string; slug: string; title: string };
+    wakafPledgeText?: string | null;
+    wakafAcceptedAt?: Date | null;
+    program: {
+      id: string;
+      slug: string;
+      title: string;
+      category?: { type: ProgramCategoryType } | null;
+    };
     payment: { paymentType: string | null } | null;
     prayer: { status: PrayerStatus } | null;
   } | null>;
@@ -61,8 +75,15 @@ const prismaRepo: GetUserDonationRepository = {
         message: true,
         createdAt: true,
         paidAt: true,
+        wakafPledgeText: true,
+        wakafAcceptedAt: true,
         program: {
-          select: { id: true, slug: true, title: true },
+          select: {
+            id: true,
+            slug: true,
+            title: true,
+            category: { select: { type: true } },
+          },
         },
         payment: {
           select: { paymentType: true },
@@ -95,6 +116,9 @@ export async function getUserDonation(
     onBehalfOf: row.onBehalfOf,
     isAnonymous: row.isAnonymous,
     message: row.message,
+    isWakaf: row.program.category?.type === ProgramCategoryType.WAKAF,
+    wakafPledgeText: row.wakafPledgeText ?? null,
+    wakafAcceptedAt: row.wakafAcceptedAt ?? null,
     prayerStatus: row.prayer?.status ?? null,
     paymentType: row.payment?.paymentType ?? null,
     createdAt: row.createdAt,

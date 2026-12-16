@@ -4,7 +4,7 @@
 - Phase: 12
 - Dependensi: phase-3/task-01, phase-11/task-03
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Menambahkan alur **Ikrar / Niat Wakaf** pada proses checkout program berkategori `WAKAF` (dan opsional `AL_QURAN`) serta menerbitkan **Sertifikat Wakaf Digital** untuk transaksi wakaf berstatus `PAID`.
@@ -33,21 +33,21 @@ Menambahkan alur **Ikrar / Niat Wakaf** pada proses checkout program berkategori
 - `tests/integration/wakaf-checkout.test.ts`
 
 ## Acceptance Criteria
-- [ ] Program kategori `WAKAF` mewajibkan persetujuan ikrar wakaf sebelum pembuatan order.
-- [ ] Program kategori selain `WAKAF` tidak terganggu alurnya.
-- [ ] Sertifikat Wakaf Digital hanya dapat diunduh jika status transaksi `PAID`.
-- [ ] Lint, typecheck, test terkait lulus.
+- [x] Program kategori `WAKAF` mewajibkan persetujuan ikrar wakaf sebelum pembuatan order.
+- [x] Program kategori selain `WAKAF` tidak terganggu alurnya.
+- [x] Sertifikat Wakaf Digital hanya dapat diunduh jika status transaksi `PAID`.
+- [x] Lint, typecheck, test terkait lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Pastikan redaksi sertifikat tidak mengklaim sebagai Akta Ikrar Wakaf resmi KUA/negara bila lembaga belum terintegrasi atau tidak memilikinya.

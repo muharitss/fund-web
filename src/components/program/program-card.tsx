@@ -40,6 +40,11 @@ export function ProgramCard({ program }: ProgramCardProps) {
               <Badge variant="primary" className="px-2 py-0 text-[10px]">
                 {program.category.name}
               </Badge>
+              {program.isUrgent && !isCompleted && (
+                <Badge variant="danger" className="px-2 py-0 text-[10px]">
+                  Mendesak
+                </Badge>
+              )}
               {isCompleted && (
                 <Badge variant="success" className="px-2 py-0 text-[10px]">
                   Selesai

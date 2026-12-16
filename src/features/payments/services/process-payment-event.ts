@@ -15,6 +15,7 @@ import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { confirmDonationAttribution } from "@/features/fundraisers/services/attribute-donation";
 import { recalculateProgramCollectedAmount } from "@/features/ledger/services/recalculate-program-total";
 import { recordLedgerEntry } from "@/features/ledger/services/record-ledger-entry";
+import { dispatchTransactionReceipt } from "@/features/notifications/services/dispatch-transaction-receipt";
 import { prisma } from "@/lib/db/prisma";
 import {
   amountsMatch,
@@ -528,7 +529,11 @@ async function recordWebhookOutcomeSafe(
 
 export async function processPaymentEvent(
   input: PaymentEventInput,
-  deps: { repo?: PaymentEventRepository; now?: () => Date } = {},
+  deps: {
+    repo?: PaymentEventRepository;
+    now?: () => Date;
+    onPaidSettled?: (orderId: string) => Promise<unknown> | void;
+  } = {},
 ): Promise<ProcessPaymentResult> {
   const repo = deps.repo ?? prismaRepo;
   const now = (deps.now ?? (() => new Date()))();
@@ -664,6 +669,21 @@ export async function processPaymentEvent(
       return { outcome: "DUPLICATE" };
     }
     throw error;
+  }
+
+  if (targetStatus === DonationStatus.PAID) {
+    const notifyPaid =
+      deps.onPaidSettled ??
+      (!deps.repo ? (id: string) => dispatchTransactionReceipt(id) : undefined);
+    if (notifyPaid) {
+      // Non-blocking agar webhook Midtrans tetap cepat mengembalikan 200 OK.
+      void Promise.resolve(notifyPaid(record.orderId)).catch((err) => {
+        console.warn("[payment] Gagal memicu notifikasi bukti bayar", {
+          orderId: record.orderId,
+          error: err instanceof Error ? err.message : "unknown",
+        });
+      });
+    }
   }
 
   return {
