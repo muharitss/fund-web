@@ -1,12 +1,14 @@
 import "server-only";
 import {
   AuditActorType,
+  OrganizerMemberRole,
   ProgramStatus,
   Role,
   VerificationStatus,
 } from "@prisma/client";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
+import { hasOrganizerPermission } from "@/features/organizers/services/organizer-members";
 import { isVerifiedOrganizerUser } from "@/features/organizers/services/organizer-profile";
 import {
   deleteCloudinaryAsset,
@@ -37,6 +39,7 @@ export interface CreateProgramRepository {
     id: string;
     userRole: Role;
     verificationStatus: VerificationStatus;
+    memberRole?: OrganizerMemberRole;
   } | null>;
   categoryExists(categoryId: string): Promise<boolean>;
   slugExists(slug: string): Promise<boolean>;
@@ -148,12 +151,16 @@ export async function createOrganizerProgram(
   const organizer = await repo.findVerifiedOrganizerByUserId(userId);
   if (
     !organizer ||
-    !isVerifiedOrganizerUser(organizer.userRole, organizer.verificationStatus)
+    !isVerifiedOrganizerUser(organizer.userRole, organizer.verificationStatus) ||
+    !hasOrganizerPermission(
+      organizer.memberRole ?? OrganizerMemberRole.OWNER,
+      "MANAGE_PROGRAMS",
+    )
   ) {
     return {
       ok: false,
       statusCode: 403,
-      message: "Hanya organizer terverifikasi yang dapat membuat program.",
+      message: "Hanya organizer atau editor program terverifikasi yang dapat membuat program.",
     };
   }
 

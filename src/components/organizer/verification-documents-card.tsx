@@ -10,6 +10,7 @@ import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
 import { submitOrganizerVerificationAction, type OrganizerActionState } from "@/features/organizers/actions/organizer-actions";
 import type { VerificationDocumentRecord } from "@/features/organizers/services/organizer-profile";
+import { formatDate } from "@/lib/utils/format";
 import { DOC_TYPE_LABELS, MAX_VERIFICATION_DOCUMENTS } from "@/lib/validations/organizer";
 
 const INITIAL_STATE: OrganizerActionState = { status: "idle" };
@@ -158,6 +159,7 @@ export function VerificationDocumentsCard({
                   </p>
                   <p className="text-[11px] text-ink-500">
                     {doc.mimeType} · {Math.max(1, Math.round(doc.sizeBytes / 1024))} KB
+                    {doc.expiresAt ? ` · Berlaku s.d. ${formatDate(doc.expiresAt, "short")} WIB` : ""}
                   </p>
                 </div>
               </div>

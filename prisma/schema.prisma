@@ -50,6 +50,10 @@ model User {
   notificationPreference NotificationPreference?
   fidyahTransactions   FidyahKafaratTransaction[]
   worshipReminders     WorshipReminder[]
+  lpjSubmissions       OrganizerLPJSubmission[] @relation("LPJSubmitter")
+  reviewedLpjs         OrganizerLPJSubmission[] @relation("LPJReviewer")
+  organizerMemberships OrganizerMember[]        @relation("OrganizerMembershipUser")
+  invitedMemberships   OrganizerMember[]        @relation("OrganizerMembershipInviter")
 
   @@index([email])
   @@index([role])
@@ -196,6 +200,25 @@ enum VerificationDocumentType {
   SUPPORTING
 }
 
+enum OrganizerLPJStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REVISION_REQUIRED
+}
+
+enum OrganizerMemberRole {
+  OWNER
+  PROGRAM_EDITOR
+  FINANCE_VIEWER
+}
+
+enum OrganizerMemberStatus {
+  INVITED
+  ACTIVE
+  REVOKED
+}
+
 enum FundraiserApplicationStatus {
   PENDING
   APPROVED
@@ -307,6 +330,7 @@ model Program {
   packages           ProgramPackage[]
   campaignTags       ProgramCampaignTag[]
   worshipReminders   WorshipReminder[]
+  lpjSubmissions     OrganizerLPJSubmission[]
 
   @@index([slug])
   @@index([status])
@@ -678,6 +702,8 @@ model OrganizerProfile {
   documents          VerificationDocument[]
   programs           Program[]
   withdrawals        Withdrawal[]
+  lpjSubmissions     OrganizerLPJSubmission[]
+  members            OrganizerMember[]
 
   @@index([userId])
   @@index([verificationStatus])
@@ -692,11 +718,32 @@ model VerificationDocument {
   resourceType String                   @default("image") @map("resource_type")
   mimeType     String                   @map("mime_type")
   sizeBytes    Int                      @map("size_bytes")
+  expiresAt    DateTime?                @map("expires_at")
   createdAt    DateTime                 @default(now()) @map("created_at")
   organizer    OrganizerProfile         @relation(fields: [organizerId], references: [id], onDelete: Cascade)
 
   @@index([organizerId])
+  @@index([expiresAt])
   @@map("verification_documents")
+}
+
+model OrganizerMember {
+  id          String                @id @default(cuid())
+  organizerId String                @map("organizer_id")
+  userId      String                @map("user_id")
+  memberRole  OrganizerMemberRole   @map("member_role")
+  invitedById String                @map("invited_by_id")
+  status      OrganizerMemberStatus @default(INVITED)
+  createdAt   DateTime              @default(now()) @map("created_at")
+  updatedAt   DateTime              @updatedAt @map("updated_at")
+  organizer   OrganizerProfile      @relation(fields: [organizerId], references: [id], onDelete: Cascade)
+  user        User                  @relation("OrganizerMembershipUser", fields: [userId], references: [id], onDelete: Cascade)
+  invitedBy   User                  @relation("OrganizerMembershipInviter", fields: [invitedById], references: [id], onDelete: Restrict)
+
+  @@unique([organizerId, userId])
+  @@index([userId, status])
+  @@index([organizerId, status])
+  @@map("organizer_members")
 }
 
 model Notification {
@@ -788,21 +835,27 @@ model FundraiserProfile {
 }
 
 model FundraiserReferral {
-  id           String                  @id @default(cuid())
-  fundraiserId String                  @map("fundraiser_id")
-  programId    String                  @map("program_id")
-  code         String                  @unique
-  clickCount   Int                     @default(0) @map("click_count")
-  createdAt    DateTime                @default(now()) @map("created_at")
-  updatedAt    DateTime                @updatedAt @map("updated_at")
-  fundraiser   FundraiserProfile       @relation(fields: [fundraiserId], references: [id], onDelete: Cascade)
-  program      Program                 @relation(fields: [programId], references: [id], onDelete: Cascade)
-  donations    Donation[]
-  attributions FundraiserAttribution[]
+  id             String                  @id @default(cuid())
+  fundraiserId   String                  @map("fundraiser_id")
+  programId      String                  @map("program_id")
+  code           String                  @unique
+  clickCount     Int                     @default(0) @map("click_count")
+  customTitle    String?                 @map("custom_title")
+  personalStory  String?                 @map("personal_story") @db.Text
+  personalTarget Decimal?                @map("personal_target") @db.Decimal(15, 2)
+  isPublished    Boolean                 @default(true) @map("is_published")
+  moderatedNote  String?                 @map("moderated_note") @db.Text
+  createdAt      DateTime                @default(now()) @map("created_at")
+  updatedAt      DateTime                @updatedAt @map("updated_at")
+  fundraiser     FundraiserProfile       @relation(fields: [fundraiserId], references: [id], onDelete: Cascade)
+  program        Program                 @relation(fields: [programId], references: [id], onDelete: Cascade)
+  donations      Donation[]
+  attributions   FundraiserAttribution[]
 
   @@unique([fundraiserId, programId])
   @@index([code])
   @@index([programId])
+  @@index([isPublished])
   @@map("fundraiser_referrals")
 }
 
@@ -845,6 +898,7 @@ model Withdrawal {
   reviewedBy        User?            @relation("WithdrawalReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
   paidBy            User?            @relation("WithdrawalPayer", fields: [paidById], references: [id], onDelete: SetNull)
   distributions     Distribution[]
+  lpjSubmissions    OrganizerLPJSubmission[]
 
   @@index([programId, status])
   @@index([organizerId, status])
@@ -871,6 +925,7 @@ model Distribution {
   withdrawal           Withdrawal?              @relation(fields: [withdrawalId], references: [id], onDelete: SetNull)
   createdBy            User                     @relation("DistributionCreator", fields: [createdById], references: [id], onDelete: Restrict)
   reportItems          DistributionReportItem[]
+  lpjSubmission        OrganizerLPJSubmission?
 
   @@index([programId, distributedAt])
   @@index([withdrawalId])
@@ -900,9 +955,46 @@ model DistributionReport {
   revisions        DistributionReport[]     @relation("DistributionReportRevision")
   createdBy        User                     @relation("DistributionReportCreator", fields: [createdById], references: [id], onDelete: Restrict)
   items            DistributionReportItem[]
+  lpjSubmission    OrganizerLPJSubmission?
 
   @@index([programId, status, publishedAt])
   @@map("distribution_reports")
+}
+
+model OrganizerLPJSubmission {
+  id                   String              @id @default(cuid())
+  withdrawalId         String              @map("withdrawal_id")
+  programId            String              @map("program_id")
+  organizerId          String              @map("organizer_id")
+  submittedById        String              @map("submitted_by_id")
+  title                String
+  realizedAmount       Decimal             @map("realized_amount") @db.Decimal(15, 2)
+  distributedAt        DateTime            @map("distributed_at")
+  recipientDescription String              @map("recipient_description") @db.Text
+  activitySummary      String              @map("activity_summary") @db.Text
+  evidenceUrls         Json                @map("evidence_urls")
+  evidencePublicIds    String[]            @default([]) @map("evidence_public_ids")
+  status               OrganizerLPJStatus  @default(DRAFT)
+  revisionNote         String?             @map("revision_note") @db.Text
+  reviewedById         String?             @map("reviewed_by_id")
+  reviewedAt           DateTime?           @map("reviewed_at")
+  distributionId       String?             @unique @map("distribution_id")
+  distributionReportId String?             @unique @map("distribution_report_id")
+  createdAt            DateTime            @default(now()) @map("created_at")
+  updatedAt            DateTime            @updatedAt @map("updated_at")
+  withdrawal           Withdrawal          @relation(fields: [withdrawalId], references: [id], onDelete: Restrict)
+  program              Program             @relation(fields: [programId], references: [id], onDelete: Restrict)
+  organizer            OrganizerProfile    @relation(fields: [organizerId], references: [id], onDelete: Restrict)
+  submittedBy          User                @relation("LPJSubmitter", fields: [submittedById], references: [id], onDelete: Restrict)
+  reviewedBy           User?               @relation("LPJReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  distribution         Distribution?       @relation(fields: [distributionId], references: [id], onDelete: SetNull)
+  distributionReport   DistributionReport? @relation(fields: [distributionReportId], references: [id], onDelete: SetNull)
+
+  @@index([withdrawalId, status])
+  @@index([programId, status])
+  @@index([organizerId, createdAt])
+  @@index([status, createdAt])
+  @@map("organizer_lpj_submissions")
 }
 
 model DistributionReportItem {

@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default async function NewOrganizerProgramPage() {
-  await requireVerifiedOrganizerPage("/organizer/program/baru");
+  await requireVerifiedOrganizerPage("/organizer/program/baru", "MANAGE_PROGRAMS");
   const categories = await prisma.programCategory.findMany({
     orderBy: { sortOrder: "asc" },
     select: { id: true, name: true, type: true },

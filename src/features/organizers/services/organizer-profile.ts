@@ -44,6 +44,7 @@ export interface VerificationDocumentRecord {
   resourceType: string;
   mimeType: string;
   sizeBytes: number;
+  expiresAt?: Date | null;
   createdAt: Date;
 }
 
@@ -142,6 +143,7 @@ const PROFILE_SELECT = {
       resourceType: true,
       mimeType: true,
       sizeBytes: true,
+      expiresAt: true,
       createdAt: true,
     },
   },

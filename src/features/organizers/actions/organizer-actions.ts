@@ -6,6 +6,8 @@ import { upsertOrganizerProfile } from "@/features/organizers/services/organizer
 import {
   approveOrganizer,
   rejectOrganizer,
+  requestOrganizerDocumentRenewal,
+  updateVerificationDocumentExpiry,
 } from "@/features/organizers/services/review-organizer";
 import { submitOrganizerVerification } from "@/features/organizers/services/submit-verification";
 import { getCurrentUser, requireUser } from "@/lib/auth/guards";
@@ -159,4 +161,60 @@ export async function rejectOrganizerAction(
       message: "Terjadi kesalahan saat menolak organizer.",
     };
   }
+}
+
+export async function updateDocumentExpiryAction(
+  _prev: OrganizerActionState,
+  formData: FormData,
+): Promise<OrganizerActionState> {
+  const [actor, hdrs] = await Promise.all([getCurrentUser(), headers()]);
+  const organizerId = String(formData.get("organizerId") ?? "").trim();
+  const result = await updateVerificationDocumentExpiry(
+    actor,
+    {
+      documentId: formData.get("documentId"),
+      expiresAt: formData.get("expiresAt"),
+    },
+    { ip: extractClientIp(hdrs) },
+  );
+
+  if (!result.ok) {
+    return { status: "error", message: result.message };
+  }
+
+  revalidatePath("/admin/organizer");
+  if (organizerId) revalidatePath(`/admin/organizer/${organizerId}`);
+  revalidatePath("/organizer");
+  revalidatePath("/organizer/profil");
+  return {
+    status: "success",
+    message: "Masa berlaku dokumen berhasil diperbarui.",
+  };
+}
+
+export async function requestDocumentRenewalAction(
+  _prev: OrganizerActionState,
+  formData: FormData,
+): Promise<OrganizerActionState> {
+  const [actor, hdrs] = await Promise.all([getCurrentUser(), headers()]);
+  const organizerId = String(formData.get("organizerId") ?? "").trim();
+  const result = await requestOrganizerDocumentRenewal(
+    actor,
+    {
+      organizerId,
+      documentId: formData.get("documentId") ?? undefined,
+      note: formData.get("note"),
+    },
+    { ip: extractClientIp(hdrs) },
+  );
+
+  if (!result.ok) {
+    return { status: "error", message: result.message };
+  }
+
+  if (organizerId) revalidatePath(`/admin/organizer/${organizerId}`);
+  return {
+    status: "success",
+    message: "Permintaan pembaruan dokumen dikirim ke notifikasi organizer.",
+  };
 }

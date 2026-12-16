@@ -42,3 +42,70 @@ export const trackReferralSchema = z.object({
 export const fundraiserStatusFilterSchema = z.nativeEnum(
   FundraiserApplicationStatus,
 );
+
+export function sanitizePlainText(raw: string): string {
+  return raw
+    .replace(/<[^>]*>/g, "")
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, " ")
+    .trim();
+}
+
+export const personalCampaignSchema = z.object({
+  referralId: z.string().trim().min(1, "ID kampanye referral wajib diisi."),
+  customTitle: z
+    .string()
+    .optional()
+    .transform((v) => {
+      const clean = v ? sanitizePlainText(v) : "";
+      return clean.length > 0 ? clean : null;
+    })
+    .refine(
+      (v) => !v || v.length <= 100,
+      "Judul ajakan personal maksimal 100 karakter.",
+    ),
+  personalStory: z
+    .string()
+    .optional()
+    .transform((v) => {
+      const clean = v ? sanitizePlainText(v) : "";
+      return clean.length > 0 ? clean : null;
+    })
+    .refine(
+      (v) => !v || v.length <= 600,
+      "Cerita ajakan personal maksimal 600 karakter.",
+    ),
+  personalTarget: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (v && v.length > 0 ? v : null))
+    .refine(
+      (v) => !v || (/^\d+$/.test(v) && Number(v) >= 10_000 && Number(v) <= 10_000_000_000),
+      "Target pribadi minimal Rp 10.000 dan maksimal Rp 10.000.000.000.",
+    ),
+  isPublished: z.boolean().default(true),
+});
+
+export const moderatePersonalCampaignSchema = z
+  .object({
+    referralId: z.string().trim().min(1, "ID kampanye referral wajib diisi."),
+    isPublished: z.boolean(),
+    moderatedNote: z
+      .string()
+      .optional()
+      .transform((v) => {
+        const clean = v ? sanitizePlainText(v) : "";
+        return clean.length > 0 ? clean : null;
+      })
+      .refine(
+        (v) => !v || v.length <= 300,
+        "Catatan moderasi maksimal 300 karakter.",
+      ),
+  })
+  .refine(
+    (data) => data.isPublished || (data.moderatedNote !== null && data.moderatedNote.length >= 5),
+    {
+      message: "Catatan moderasi minimal 5 karakter saat menonaktifkan kampanye.",
+      path: ["moderatedNote"],
+    },
+  );

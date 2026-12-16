@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { OrganizerMemberStatus } from "@prisma/client";
 import { BellRing, Bookmark } from "lucide-react";
 import { AccountHeader } from "@/components/account/account-header";
 import { CategoryGrid } from "@/components/account/category-grid";
@@ -52,6 +53,7 @@ export default async function AkunLandingPage() {
     notifications,
     unreadCount,
     organizerProfile,
+    teamMembership,
     fundraiserProfile,
     settings,
   ] = await Promise.all([
@@ -60,6 +62,16 @@ export default async function AkunLandingPage() {
     prisma.organizerProfile.findUnique({
       where: { userId: data.user.id },
       select: { verificationStatus: true },
+    }),
+    prisma.organizerMember.findFirst({
+      where: {
+        userId: data.user.id,
+        status: {
+          in: [OrganizerMemberStatus.ACTIVE, OrganizerMemberStatus.INVITED],
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      select: { status: true },
     }),
     prisma.fundraiserProfile.findUnique({
       where: { userId: data.user.id },
@@ -97,10 +109,24 @@ export default async function AkunLandingPage() {
         </Link>
         <Card className="grid grid-cols-2 gap-2 p-3">
           <Link
-            href={organizerProfile ? "/organizer/profil" : "/organizer/daftar"}
+            href={
+              organizerProfile
+                ? "/organizer/profil"
+                : teamMembership?.status === OrganizerMemberStatus.ACTIVE
+                  ? "/organizer"
+                  : teamMembership?.status === OrganizerMemberStatus.INVITED
+                    ? "/organizer/tim"
+                    : "/organizer/daftar"
+            }
             className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border-subtle bg-white px-3 text-center text-xs font-semibold text-ink-900 hover:bg-slate-50"
           >
-            {organizerProfile ? "Profil Organizer" : "Daftar Organizer"}
+            {organizerProfile
+              ? "Profil Organizer"
+              : teamMembership?.status === OrganizerMemberStatus.ACTIVE
+                ? "Portal Tim Organizer"
+                : teamMembership?.status === OrganizerMemberStatus.INVITED
+                  ? "Undangan Tim Organizer"
+                  : "Daftar Organizer"}
           </Link>
           <Link
             href="/akun/fundraiser"

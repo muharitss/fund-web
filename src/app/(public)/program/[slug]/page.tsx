@@ -46,13 +46,28 @@ export async function generateMetadata({
     return { title: "Program Tidak Ditemukan" };
   }
 
+  const ogImageUrl = `/api/og/program/${encodeURIComponent(program.slug)}`;
+
   return {
     title: program.title,
     description: program.summary,
     openGraph: {
       title: program.title,
       description: program.summary,
-      images: program.coverImageUrl ? [{ url: program.coverImageUrl }] : undefined,
+      images: [
+        {
+          url: ogImageUrl,
+          width: 1200,
+          height: 630,
+          alt: program.title,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: program.title,
+      description: program.summary,
+      images: [ogImageUrl],
     },
   };
 }

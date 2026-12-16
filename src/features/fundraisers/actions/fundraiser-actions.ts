@@ -4,6 +4,10 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { applyAsFundraiser } from "@/features/fundraisers/services/apply";
 import {
+  moderatePersonalCampaign,
+  updatePersonalCampaign,
+} from "@/features/fundraisers/services/personal-campaign";
+import {
   approveFundraiserApplication,
   rejectFundraiserApplication,
 } from "@/features/fundraisers/services/review-application";
@@ -115,5 +119,62 @@ export async function rejectFundraiserAction(
   return {
     status: "success",
     message: "Pengajuan fundraiser ditolak.",
+  };
+}
+
+export async function updatePersonalCampaignAction(
+  _prev: FundraiserActionState,
+  formData: FormData,
+): Promise<FundraiserActionState> {
+  const [user, hdrs] = await Promise.all([requireUser(), headers()]);
+  const result = await updatePersonalCampaign(
+    user.id,
+    {
+      referralId: formData.get("referralId"),
+      customTitle: formData.get("customTitle") ?? "",
+      personalStory: formData.get("personalStory") ?? "",
+      personalTarget: formData.get("personalTarget") ?? "",
+      isPublished: formData.get("isPublished") === "on",
+    },
+    { ip: extractClientIp(hdrs) },
+  );
+
+  if (!result.ok) {
+    return { status: "error", message: result.message };
+  }
+
+  revalidatePath("/akun/fundraiser");
+  revalidatePath(`/program/${result.programSlug}/f/${result.code}`);
+  return {
+    status: "success",
+    message: "Kampanye personal berhasil diperbarui.",
+  };
+}
+
+export async function moderatePersonalCampaignAction(
+  _prev: FundraiserActionState,
+  formData: FormData,
+): Promise<FundraiserActionState> {
+  const [actor, hdrs] = await Promise.all([getCurrentUser(), headers()]);
+  const result = await moderatePersonalCampaign(
+    actor,
+    {
+      referralId: formData.get("referralId"),
+      isPublished: formData.get("isPublished") === "true",
+      moderatedNote: formData.get("moderatedNote") ?? "",
+    },
+    { ip: extractClientIp(hdrs) },
+  );
+
+  if (!result.ok) {
+    return { status: "error", message: result.message };
+  }
+
+  revalidatePath("/admin/fundraiser");
+  revalidatePath("/akun/fundraiser");
+  revalidatePath(`/program/${result.programSlug}/f/${result.code}`);
+  return {
+    status: "success",
+    message: "Status kampanye personal berhasil diperbarui.",
   };
 }

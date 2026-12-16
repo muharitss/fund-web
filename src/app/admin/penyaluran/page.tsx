@@ -5,11 +5,13 @@ import {
   DistributionReportForm,
   RecordDistributionForm,
 } from "@/components/admin/distribution-admin-forms";
+import { LpjReviewQueue } from "@/components/admin/lpj-review-queue";
 import { PageHeader } from "@/components/admin/page-header";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { getAdminDistributionsOverview } from "@/features/distributions/services/get-program-distributions";
+import { listAdminLpjSubmissions } from "@/features/distributions/services/organizer-lpj";
 import { requirePageRole } from "@/lib/auth/guards";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
 
@@ -29,7 +31,10 @@ export default async function AdminDistributionsPage({
   const programId =
     typeof raw.programId === "string" && raw.programId ? raw.programId : undefined;
 
-  const data = await getAdminDistributionsOverview(programId);
+  const [data, lpjQueue] = await Promise.all([
+    getAdminDistributionsOverview(programId),
+    listAdminLpjSubmissions(programId),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -37,6 +42,8 @@ export default async function AdminDistributionsPage({
         title="Penyaluran & Laporan Transparansi"
         description="Catat penyaluran dana sesuai pencairan PAID dan susun laporan penyaluran publik."
       />
+
+      <LpjReviewQueue items={lpjQueue} />
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <RecordDistributionForm

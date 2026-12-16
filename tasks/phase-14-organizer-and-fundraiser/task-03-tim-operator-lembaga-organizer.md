@@ -4,7 +4,7 @@
 - Phase: 14
 - Dependensi: phase-6/task-01, phase-6/task-04, phase-6/task-07
 - Estimasi: L
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Memungkinkan penyelenggara berbadan lembaga (`OrganizerType.INSTITUTION`) menambahkan operator pendamping (*co-manager*) dengan izin terbatas (mis. menulis kabar program atau mengelola program) tanpa berbagi password akun pemilik utama.
@@ -33,21 +33,21 @@ Memungkinkan penyelenggara berbadan lembaga (`OrganizerType.INSTITUTION`) menamb
 - `tests/integration/organizer-team-rbac.test.ts`
 
 ## Acceptance Criteria
-- [ ] Operator `PROGRAM_EDITOR` tidak bisa mengajukan `Withdrawal` atau mengubah profil legal lembaga.
-- [ ] Organizer individu (`INDIVIDUAL`) tidak bisa menambah tim operator.
-- [ ] User yang sudah dicabut (`REVOKED`) langsung kehilangan akses ke portal organizer lembaga.
-- [ ] Lint, typecheck, test terkait lulus.
+- [x] Operator `PROGRAM_EDITOR` tidak bisa mengajukan `Withdrawal` atau mengubah profil legal lembaga.
+- [x] Organizer individu (`INDIVIDUAL`) tidak bisa menambah tim operator.
+- [x] User yang sudah dicabut (`REVOKED`) langsung kehilangan akses ke portal organizer lembaga.
+- [x] Lint, typecheck, test terkait lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Pastikan seluruh endpoint dan Server Action di `src/features/programs/` dan `src/features/withdrawals/` mengecek peran anggota organizer secara konsisten.

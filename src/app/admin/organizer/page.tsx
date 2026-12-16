@@ -7,7 +7,10 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { VERIFICATION_STATUS_META } from "@/config/program";
 import { listOrganizerApplications } from "@/features/organizers/services/review-organizer";
 import { formatDate } from "@/lib/utils/format";
-import { verificationStatusFilterSchema } from "@/lib/validations/organizer";
+import {
+  documentExpiryFilterSchema,
+  verificationStatusFilterSchema,
+} from "@/lib/validations/organizer";
 
 export const dynamic = "force-dynamic";
 
@@ -32,10 +35,15 @@ export default async function AdminOrganizerListPage({
   const rawStatus = Array.isArray(rawSearch.status)
     ? rawSearch.status[0]
     : rawSearch.status;
+  const rawDocStatus = Array.isArray(rawSearch.docStatus)
+    ? rawSearch.docStatus[0]
+    : rawSearch.docStatus;
   const parsedStatus = verificationStatusFilterSchema.safeParse(rawStatus);
+  const parsedDocStatus = documentExpiryFilterSchema.safeParse(rawDocStatus);
   const activeStatus = parsedStatus.success ? parsedStatus.data : undefined;
+  const activeDocStatus = parsedDocStatus.success ? parsedDocStatus.data : undefined;
 
-  const items = await listOrganizerApplications(activeStatus);
+  const items = await listOrganizerApplications(activeStatus, activeDocStatus);
 
   return (
     <div className="space-y-4">
@@ -48,7 +56,7 @@ export default async function AdminOrganizerListPage({
         </div>
         <div className="flex flex-wrap gap-1.5">
           {FILTER_OPTIONS.map((opt) => {
-            const isSelected = (activeStatus ?? "") === opt.value;
+            const isSelected = (activeStatus ?? "") === opt.value && !activeDocStatus;
             return (
               <Link
                 key={opt.label}
@@ -63,6 +71,26 @@ export default async function AdminOrganizerListPage({
               </Link>
             );
           })}
+          <Link
+            href="/admin/organizer?docStatus=EXPIRING"
+            className={`inline-flex min-h-10 items-center rounded-lg px-3 text-xs font-semibold transition-colors ${
+              activeDocStatus === "EXPIRING"
+                ? "bg-amber-600 text-white"
+                : "border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+            }`}
+          >
+            Dokumen Akan Kedaluwarsa
+          </Link>
+          <Link
+            href="/admin/organizer?docStatus=EXPIRED"
+            className={`inline-flex min-h-10 items-center rounded-lg px-3 text-xs font-semibold transition-colors ${
+              activeDocStatus === "EXPIRED"
+                ? "bg-danger text-white"
+                : "border border-red-300 bg-red-50 text-red-900 hover:bg-red-100"
+            }`}
+          >
+            Dokumen Kedaluwarsa
+          </Link>
         </div>
       </div>
 
@@ -97,7 +125,15 @@ export default async function AdminOrganizerListPage({
                       {item.type === "INSTITUTION" ? "Lembaga" : "Perorangan"}
                     </td>
                     <td className="px-4 py-3 text-xs text-ink-700">
-                      {item.documentCount} berkas
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span>{item.documentCount} berkas</span>
+                        {item.expiredDocCount > 0 && (
+                          <Badge variant="danger">{item.expiredDocCount} kedaluwarsa</Badge>
+                        )}
+                        {item.expiringDocCount > 0 && (
+                          <Badge variant="warning">{item.expiringDocCount} segera habis</Badge>
+                        )}
+                      </div>
                     </td>
                     <td className="px-4 py-3">
                       <Badge variant={meta.variant}>{meta.label}</Badge>

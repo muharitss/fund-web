@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CalendarOff } from "lucide-react";
+import { ArrowLeft, CalendarOff, Users } from "lucide-react";
 import { DonationForm } from "@/components/donation/donation-form";
+import { ReferralTracker } from "@/components/program/referral-tracker";
 import { Card } from "@/components/ui/card";
 import { DONATION_MAX_AMOUNT, DONATION_MIN_AMOUNT } from "@/config/donation";
+import { findVerifiedProgramReferral } from "@/features/fundraisers/services/track-referral";
 import { canDonateToProgram } from "@/features/programs/utils/program-metrics";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db/prisma";
@@ -108,7 +110,12 @@ export default async function DonateProgramPage({
     );
   }
 
-  const currentUser = await getCurrentUser();
+  const refParam =
+    typeof rawSearch.ref === "string" ? rawSearch.ref : undefined;
+  const [currentUser, verifiedReferral] = await Promise.all([
+    getCurrentUser(),
+    refParam ? findVerifiedProgramReferral(refParam, program.id) : Promise.resolve(null),
+  ]);
   let initialPhone: string | null = null;
   if (currentUser) {
     const profile = await prisma.userProfile.findUnique({
@@ -124,6 +131,11 @@ export default async function DonateProgramPage({
 
   return (
     <div className="space-y-3 px-4 py-4">
+      <ReferralTracker
+        referralCode={verifiedReferral?.code}
+        programSlug={program.slug}
+      />
+
       <Link
         href={`/program/${program.slug}`}
         className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-ink-700 hover:text-ink-900"
@@ -131,6 +143,16 @@ export default async function DonateProgramPage({
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         <span>Kembali ke Detail Program</span>
       </Link>
+
+      {verifiedReferral && (
+        <Card className="flex items-center gap-2 border-emerald-200 bg-emerald-50/50 p-3 text-xs text-emerald-950">
+          <Users className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+          <span>
+            Donasi Anda terhubung dengan kampanye relawan{" "}
+            <strong>{verifiedReferral.displayName}</strong> dan disalurkan 100% ke program resmi.
+          </span>
+        </Card>
+      )}
 
       <DonationForm
         initialAmount={initialAmount}

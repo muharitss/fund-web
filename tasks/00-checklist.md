@@ -131,11 +131,11 @@ Centang setiap task setelah selesai sesuai Definition of Done.
 - [x] phase-13/task-04 Penyaluran zakat berbasis 8 asnaf
 
 ## Phase 14 — Pemberdayaan Organizer & Peer-to-Peer Fundraiser
-- [ ] phase-14/task-01 Pengajuan laporan pertanggungjawaban (LPJ) organizer
-- [ ] phase-14/task-02 Peringatan operasional organizer & masa berlaku dokumen
-- [ ] phase-14/task-03 Tim operator lembaga organizer (co-manager)
-- [ ] phase-14/task-04 Halaman kampanye personal fundraiser (peer-to-peer)
-- [ ] phase-14/task-05 Share kit & generator poster/OG card dinamis
+- [x] phase-14/task-01 Pengajuan laporan pertanggungjawaban (LPJ) organizer
+- [x] phase-14/task-02 Peringatan operasional organizer & masa berlaku dokumen
+- [x] phase-14/task-03 Tim operator lembaga organizer (co-manager)
+- [x] phase-14/task-04 Halaman kampanye personal fundraiser (peer-to-peer)
+- [x] phase-14/task-05 Share kit & generator poster/OG card dinamis
 
 ## Phase 15 — Tata Kelola Admin, Keuangan Lanjutan & AI Analytics
 - [ ] phase-15/task-01 RBAC admin granular (segregation of duties)

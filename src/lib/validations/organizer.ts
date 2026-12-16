@@ -8,6 +8,34 @@ import { z } from "zod";
 export const organizerTypeSchema = z.nativeEnum(OrganizerType);
 export const documentTypeSchema = z.nativeEnum(VerificationDocumentType);
 export const verificationStatusFilterSchema = z.nativeEnum(VerificationStatus);
+export const documentExpiryFilterSchema = z.enum(["EXPIRING", "EXPIRED"]);
+
+export const updateDocumentExpirySchema = z.object({
+  documentId: z.string().trim().min(1, "ID dokumen wajib diisi."),
+  expiresAt: z
+    .string()
+    .trim()
+    .optional()
+    .transform((val) => (val && val.length > 0 ? val : null))
+    .refine(
+      (val) => !val || /^\d{4}-\d{2}-\d{2}$/.test(val),
+      "Tanggal kedaluwarsa harus berformat YYYY-MM-DD.",
+    ),
+});
+
+export const requestDocumentRenewalSchema = z.object({
+  organizerId: z.string().trim().min(1, "ID organizer wajib diisi."),
+  documentId: z
+    .string()
+    .trim()
+    .optional()
+    .transform((val) => (val && val.length > 0 ? val : undefined)),
+  note: z
+    .string()
+    .trim()
+    .min(10, "Pesan permintaan pembaruan minimal 10 karakter.")
+    .max(500, "Pesan maksimal 500 karakter."),
+});
 
 const optionalWebsiteSchema = z
   .string()
