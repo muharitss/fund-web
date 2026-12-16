@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Heart } from "lucide-react";
+import { AmenButton } from "@/components/public/amen-button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { PublicPrayerItem } from "@/features/prayers/services/list-prayers";
@@ -7,9 +8,10 @@ import { formatRelativeTime } from "@/lib/utils/format";
 
 export interface PrayerListProps {
   prayers: PublicPrayerItem[];
+  amenedPrayerIds?: string[];
 }
 
-export function PrayerList({ prayers }: PrayerListProps) {
+export function PrayerList({ prayers, amenedPrayerIds = [] }: PrayerListProps) {
   if (prayers.length === 0) {
     return (
       <EmptyState
@@ -19,6 +21,8 @@ export function PrayerList({ prayers }: PrayerListProps) {
       />
     );
   }
+
+  const amenedSet = new Set(amenedPrayerIds);
 
   return (
     <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -38,12 +42,19 @@ export function PrayerList({ prayers }: PrayerListProps) {
           <p className="line-clamp-4 text-sm leading-relaxed text-ink-700">
             &ldquo;{prayer.message}&rdquo;
           </p>
-          <Link
-            href={`/program/${prayer.program.slug}`}
-            className="mt-auto inline-block max-w-full truncate text-xs font-medium text-primary hover:text-primary-hover"
-          >
-            {prayer.program.title}
-          </Link>
+          <div className="mt-auto flex items-center justify-between gap-2 pt-1">
+            <Link
+              href={`/program/${prayer.program.slug}`}
+              className="min-w-0 flex-1 truncate text-xs font-medium text-primary hover:text-primary-hover"
+            >
+              {prayer.program.title}
+            </Link>
+            <AmenButton
+              prayerId={prayer.id}
+              initialCount={prayer.amenCount}
+              initialAmened={amenedSet.has(prayer.id)}
+            />
+          </div>
         </Card>
       ))}
     </div>

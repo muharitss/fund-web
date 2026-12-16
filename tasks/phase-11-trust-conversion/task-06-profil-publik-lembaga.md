@@ -4,7 +4,7 @@
 - Phase: 11
 - Dependensi: phase-2/task-03, phase-6/task-01, phase-6/task-03
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Menyediakan halaman profil publik penyelenggara program (`/lembaga/[id]`) agar donatur dapat memeriksa rekam jejak, status verifikasi, dan portofolio program dari organizer terverifikasi.
@@ -34,21 +34,21 @@ Menyediakan halaman profil publik penyelenggara program (`/lembaga/[id]`) agar d
 - `tests/integration/public-organizer.test.ts`
 
 ## Acceptance Criteria
-- [ ] Organizer yang belum `APPROVED` mengembalikan 404 pada rute publik.
-- [ ] Tidak ada dokumen verifikasi privat atau nomor telepon pribadi sensitif yang bocor tanpa izin.
-- [ ] Kartu penyelenggara di `/program/[slug]` mengarah ke `/lembaga/[id]`.
-- [ ] Lint, typecheck, test terkait lulus.
+- [x] Organizer yang belum `APPROVED` mengembalikan 404 pada rute publik.
+- [x] Tidak ada dokumen verifikasi privat atau nomor telepon pribadi sensitif yang bocor tanpa izin.
+- [x] Kartu penyelenggara di `/program/[slug]` mengarah ke `/lembaga/[id]`.
+- [x] Lint, typecheck, test terkait lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Jika ingin slug ramah SEO di kemudian hari, boleh tambahkan kolom `slug` unik opsional pada `OrganizerProfile` atau tetap gunakan `id` terlebih dahulu.

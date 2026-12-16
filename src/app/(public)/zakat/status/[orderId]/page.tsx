@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Role } from "@prisma/client";
 import { ZakatStatusCard } from "@/components/zakat/zakat-status-card";
 import { isMidtransConfigured } from "@/config/env";
 import { getZakatStatusByOrderId } from "@/features/zakat/services/get-zakat-status";
+import { getCurrentUser } from "@/lib/auth/guards";
+import { prisma } from "@/lib/db/prisma";
 
 export const dynamic = "force-dynamic";
 
@@ -30,9 +33,18 @@ export default async function ZakatStatusPage({
   const isDevMockMode =
     process.env.NODE_ENV !== "production" && !isMidtransConfigured();
 
+  const currentUser = await getCurrentUser();
+  const canDirectDownloadReceipt = currentUser
+    ? currentUser.role === Role.ADMIN ||
+      (await prisma.zakatTransaction.count({
+        where: { orderId: zakat.orderId, userId: currentUser.id },
+      })) > 0
+    : false;
+
   return (
     <div className="px-4 py-6">
       <ZakatStatusCard
+        canDirectDownloadReceipt={canDirectDownloadReceipt}
         zakat={{
           orderId: zakat.orderId,
           zakatType: zakat.zakatType,

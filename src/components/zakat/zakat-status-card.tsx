@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { DonationStatus, ZakatType } from "@prisma/client";
 import { PaymentStatusCard } from "@/components/shared/payment-status-card";
+import { ReceiptDownloadAction } from "@/components/shared/receipt-download-action";
 import { ZAKAT_TYPE_LABELS } from "@/config/zakat";
 
 export interface ZakatStatusCardProps {
@@ -17,6 +18,7 @@ export interface ZakatStatusCardProps {
     expiresAt: string | null;
     snapToken: string | null;
   };
+  canDirectDownloadReceipt?: boolean;
   nowIso?: string;
   midtransClientKey?: string;
   midtransIsProduction: boolean;
@@ -25,6 +27,7 @@ export interface ZakatStatusCardProps {
 
 export function ZakatStatusCard({
   zakat,
+  canDirectDownloadReceipt = false,
   nowIso,
   midtransClientKey,
   midtransIsProduction,
@@ -50,6 +53,11 @@ export function ZakatStatusCard({
       ]}
       paidActions={
         <div className="flex flex-col gap-2 pt-1">
+          <ReceiptDownloadAction
+            orderId={zakat.orderId}
+            kind="ZAKAT"
+            canDirectDownload={canDirectDownloadReceipt}
+          />
           <Link
             href="/zakat"
             className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover"

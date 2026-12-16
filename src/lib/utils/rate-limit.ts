@@ -289,3 +289,61 @@ export function checkSnapCreateRateLimit(
 ): RateLimitResult {
   return store.increment(`snap:${ip.trim()}`, 10 * 60 * 1000, 20);
 }
+
+export async function checkPasswordResetIpRateLimit(
+  ip: string,
+  store: AnyRateLimitStore = getDefaultAuthRateLimitStore(),
+): Promise<RateLimitResult> {
+  return store.increment(`pw-reset-ip:${ip.trim()}`, 15 * 60 * 1000, 10);
+}
+
+export async function checkPasswordResetEmailRateLimit(
+  email: string,
+  store: AnyRateLimitStore = getDefaultAuthRateLimitStore(),
+): Promise<RateLimitResult> {
+  return store.increment(
+    `pw-reset-email:${email.trim().toLowerCase()}`,
+    15 * 60 * 1000,
+    3,
+  );
+}
+
+export async function checkPasswordResetSubmitRateLimit(
+  ip: string,
+  store: AnyRateLimitStore = getDefaultAuthRateLimitStore(),
+): Promise<RateLimitResult> {
+  return store.increment(`pw-reset-submit:${ip.trim()}`, 15 * 60 * 1000, 10);
+}
+
+export function checkGuestLookupRateLimit(
+  ip: string,
+  store: RateLimitStore = defaultRateLimitStore,
+): RateLimitResult {
+  return store.increment(`guest-lookup:${ip.trim()}`, 10 * 60 * 1000, 10);
+}
+
+export async function checkGuestClaimEmailRateLimit(
+  userId: string,
+  ip: string,
+  store: AnyRateLimitStore = getDefaultAuthRateLimitStore(),
+): Promise<RateLimitResult> {
+  return store.increment(
+    `guest-claim:${userId.trim()}:${ip.trim()}`,
+    15 * 60 * 1000,
+    5,
+  );
+}
+
+export function checkPrayerAmenRateLimit(
+  ip: string,
+  store: RateLimitStore = defaultRateLimitStore,
+): RateLimitResult {
+  return store.increment(`prayer-amen:${ip.trim()}`, 60 * 1000, 30);
+}
+
+export function checkProgramReportRateLimit(
+  ip: string,
+  store: RateLimitStore = defaultRateLimitStore,
+): RateLimitResult {
+  return store.increment(`program-report:${ip.trim()}`, 15 * 60 * 1000, 5);
+}

@@ -4,7 +4,7 @@
 - Phase: 11
 - Dependensi: phase-2/task-01, phase-2/task-03, phase-5/task-01
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Menambahkan interaksi tombol **"Aamiin"** pada doa donatur yang sudah disetujui (`APPROVED`) serta fitur **Simpan / Bookmark Program** bagi user login agar keterlibatan dan retensi donatur meningkat.
@@ -45,22 +45,22 @@ Menambahkan interaksi tombol **"Aamiin"** pada doa donatur yang sudah disetujui 
 - `tests/integration/prayer-amen-bookmark.test.ts`
 
 ## Acceptance Criteria
-- [ ] Doa `PENDING`/`REJECTED` tidak bisa diaminkan.
-- [ ] Satu user/visitor tidak dapat menggandakan `amenCount` secara berulang pada doa yang sama.
-- [ ] Bookmark program persisten untuk user login dan tampil di `/akun/tersimpan`.
-- [ ] Touch target tombol minimal 44px dan bebas horizontal overflow di 375px/430px.
-- [ ] Lint, typecheck, test terkait lulus.
+- [x] Doa `PENDING`/`REJECTED` tidak bisa diaminkan.
+- [x] Satu user/visitor tidak dapat menggandakan `amenCount` secara berulang pada doa yang sama.
+- [x] Bookmark program persisten untuk user login dan tampil di `/akun/tersimpan`.
+- [x] Touch target tombol minimal 44px dan bebas horizontal overflow di 375px/430px.
+- [x] Lint, typecheck, test terkait lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Gunakan ikon Lucide React (`Heart` / `Bookmark`); dilarang menggunakan emoji sebagai ikon UI.

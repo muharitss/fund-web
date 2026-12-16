@@ -4,7 +4,7 @@
 - Phase: 11
 - Dependensi: phase-2/task-03, phase-7/task-06
 - Estimasi: M
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Meningkatkan transparansi di halaman detail program dengan ringkasan visual alokasi dana (*Terkumpul → Dicairkan → Disalurkan → Sisa*) serta menyediakan mekanisme aduan komunitas (*"Laporkan Program"*) ke antrean moderasi admin.
@@ -44,21 +44,21 @@ Meningkatkan transparansi di halaman detail program dengan ringkasan visual alok
 - `tests/integration/program-abuse-report.test.ts`
 
 ## Acceptance Criteria
-- [ ] Breakdown alokasi dana cocok dengan agregasi `PAID`, `Withdrawal`, dan `Distribution`.
-- [ ] Aduan program tervalidasi server-side, terkena rate limit, dan muncul di antrean admin.
-- [ ] Admin wajib terotorisasi (`Role.ADMIN`) saat memproses aduan.
-- [ ] Lint, typecheck, test terkait lulus.
+- [x] Breakdown alokasi dana cocok dengan agregasi `PAID`, `Withdrawal`, dan `Distribution`.
+- [x] Aduan program tervalidasi server-side, terkena rate limit, dan muncul di antrean admin.
+- [x] Admin wajib terotorisasi (`Role.ADMIN`) saat memproses aduan.
+- [x] Lint, typecheck, test terkait lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Jaga agar tombol *"Laporkan Program"* tampil tidak mencolok di bagian bawah detail program sehingga tidak mengganggu CTA utama donasi.

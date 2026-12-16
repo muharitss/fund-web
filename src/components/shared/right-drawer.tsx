@@ -10,6 +10,8 @@ import {
   Info,
   Mail,
   MessageCircle,
+  Search,
+  ShieldCheck,
   X,
 } from "lucide-react";
 import {
@@ -45,6 +47,10 @@ function renderDrawerIcon(icon: NavIconKey, active: boolean) {
       return <Info className={iconClass} aria-hidden="true" />;
     case "calculator":
       return <Calculator className={iconClass} aria-hidden="true" />;
+    case "search":
+      return <Search className={iconClass} aria-hidden="true" />;
+    case "shield-check":
+      return <ShieldCheck className={iconClass} aria-hidden="true" />;
     default:
       return <Home className={iconClass} aria-hidden="true" />;
   }

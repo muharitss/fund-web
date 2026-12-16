@@ -42,6 +42,11 @@ model User {
   createdDistributions Distribution[]          @relation("DistributionCreator")
   createdDistributionReports DistributionReport[] @relation("DistributionReportCreator")
   createdKnowledgeBase AIKnowledgeBase[]       @relation("AIKnowledgeCreator")
+  passwordResetTokens  PasswordResetToken[]
+  prayerAmens          PrayerAmen[]
+  programBookmarks     ProgramBookmark[]
+  reportedPrograms     ProgramReport[]         @relation("ProgramReportReporter")
+  reviewedProgramReports ProgramReport[]       @relation("ProgramReportReviewer")
 
   @@index([email])
   @@index([role])
@@ -173,6 +178,20 @@ enum DistributionReportStatus {
   PUBLISHED
 }
 
+enum ProgramReportReason {
+  SUSPECTED_FRAUD
+  INACCURATE_INFO
+  STALLED_DISTRIBUTION
+  ALREADY_ENDED
+  OTHER
+}
+
+enum ProgramReportStatus {
+  OPEN
+  REVIEWED
+  DISMISSED
+}
+
 enum AIKnowledgeCategory {
   ZAKAT
   SEDEKAH
@@ -237,6 +256,8 @@ model Program {
   withdrawals        Withdrawal[]
   distributions      Distribution[]
   distributionReports DistributionReport[]
+  bookmarks          ProgramBookmark[]
+  reports            ProgramReport[]
 
   @@index([slug])
   @@index([status])
@@ -317,9 +338,11 @@ model DonationPrayer {
   moderatedById   String?      @map("moderated_by_id")
   moderatedAt     DateTime?    @map("moderated_at")
   donationId      String?      @unique @map("donation_id")
+  amenCount       Int          @default(0) @map("amen_count")
   createdAt       DateTime     @default(now()) @map("created_at")
   program         Program      @relation(fields: [programId], references: [id], onDelete: Cascade)
   donation        Donation?    @relation(fields: [donationId], references: [id], onDelete: SetNull)
+  amens           PrayerAmen[]
 
   @@index([programId])
   @@index([status])
@@ -765,4 +788,69 @@ model AIFAQ {
 
   @@index([status, category, sortOrder])
   @@map("ai_faqs")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String    @map("user_id")
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tokenHash])
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("password_reset_tokens")
+}
+
+model PrayerAmen {
+  id          String         @id @default(cuid())
+  prayerId    String         @map("prayer_id")
+  userId      String?        @map("user_id")
+  visitorHash String?        @map("visitor_hash")
+  createdAt   DateTime       @default(now()) @map("created_at")
+  prayer      DonationPrayer @relation(fields: [prayerId], references: [id], onDelete: Cascade)
+  user        User?          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([prayerId, userId])
+  @@unique([prayerId, visitorHash])
+  @@index([prayerId])
+  @@map("prayer_amens")
+}
+
+model ProgramBookmark {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  programId String   @map("program_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  program   Program  @relation(fields: [programId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, programId])
+  @@index([userId, createdAt])
+  @@map("program_bookmarks")
+}
+
+model ProgramReport {
+  id             String              @id @default(cuid())
+  programId      String              @map("program_id")
+  reporterUserId String?             @map("reporter_user_id")
+  reporterEmail  String?             @map("reporter_email")
+  reason         ProgramReportReason
+  details        String              @db.Text
+  status         ProgramReportStatus @default(OPEN)
+  adminNote      String?             @map("admin_note") @db.Text
+  reviewedById   String?             @map("reviewed_by_id")
+  reviewedAt     DateTime?           @map("reviewed_at")
+  createdAt      DateTime            @default(now()) @map("created_at")
+  updatedAt      DateTime            @updatedAt @map("updated_at")
+  program        Program             @relation(fields: [programId], references: [id], onDelete: Cascade)
+  reporterUser   User?               @relation("ProgramReportReporter", fields: [reporterUserId], references: [id], onDelete: SetNull)
+  reviewedBy     User?               @relation("ProgramReportReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([programId, status])
+  @@index([status, createdAt])
+  @@map("program_reports")
 }

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { ArticleCard } from "@/components/article/article-card";
@@ -14,12 +15,17 @@ import { PrayerList } from "@/components/public/prayer-list";
 import { SiteFooter } from "@/components/public/site-footer";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getLatestArticles } from "@/features/articles/services/list-articles";
+import {
+  getViewerAmenedPrayerIds,
+  VISITOR_COOKIE_NAME,
+} from "@/features/prayers/services/amen-prayer";
 import { getRecentPublicPrayers } from "@/features/prayers/services/list-prayers";
 import {
   getFeaturedDonationPrograms,
   getHeroPrograms,
 } from "@/features/programs/services/get-home-programs";
 import { getSiteSettings } from "@/features/settings/services/get-site-settings";
+import { getCurrentUser } from "@/lib/auth/guards";
 
 export const dynamic = "force-dynamic";
 
@@ -48,8 +54,17 @@ async function DonationProgramSection() {
 }
 
 async function PrayerSection() {
-  const prayers = await getRecentPublicPrayers(5);
-  return <PrayerList prayers={prayers} />;
+  const [prayers, currentUser, cookieStore] = await Promise.all([
+    getRecentPublicPrayers(5),
+    getCurrentUser(),
+    cookies(),
+  ]);
+  const amenedPrayerIds = await getViewerAmenedPrayerIds(
+    prayers.map((p) => p.id),
+    currentUser?.id ?? null,
+    cookieStore.get(VISITOR_COOKIE_NAME)?.value,
+  );
+  return <PrayerList prayers={prayers} amenedPrayerIds={amenedPrayerIds} />;
 }
 
 async function LatestArticlesSection() {

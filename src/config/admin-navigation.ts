@@ -10,6 +10,7 @@ export type AdminNavIconKey =
   | "withdrawal"
   | "distribution"
   | "prayer"
+  | "report"
   | "article"
   | "ai"
   | "settings"
@@ -43,6 +44,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   { label: "Pencairan", href: "/admin/pencairan", iconKey: "withdrawal" },
   { label: "Penyaluran", href: "/admin/penyaluran", iconKey: "distribution" },
   { label: "Moderasi Doa", href: "/admin/doa", iconKey: "prayer" },
+  { label: "Aduan Program", href: "/admin/aduan", iconKey: "report" },
   { label: "Artikel", href: "/admin/artikel", iconKey: "article" },
   { label: "Knowledge Base AI", href: "/admin/knowledge-base", iconKey: "ai" },
   { label: "Pengaturan", href: "/admin/pengaturan", iconKey: "settings" },

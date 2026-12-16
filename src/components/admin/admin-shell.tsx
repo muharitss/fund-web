@@ -9,6 +9,7 @@ import {
   Building2,
   Calculator,
   FileText,
+  Flag,
   FolderKanban,
   HeartHandshake,
   History,
@@ -68,6 +69,8 @@ function renderAdminIcon(iconKey: AdminNavIconKey) {
       return <FileText className={cls} aria-hidden="true" />;
     case "prayer":
       return <MessageSquareHeart className={cls} aria-hidden="true" />;
+    case "report":
+      return <Flag className={cls} aria-hidden="true" />;
     case "article":
       return <FileText className={cls} aria-hidden="true" />;
     case "ai":

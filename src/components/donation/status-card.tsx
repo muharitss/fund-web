@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { DonationStatus } from "@prisma/client";
 import { PaymentStatusCard } from "@/components/shared/payment-status-card";
+import { ReceiptDownloadAction } from "@/components/shared/receipt-download-action";
 import { ShareButton } from "@/components/shared/share-button";
 
 export interface StatusCardProps {
@@ -19,6 +20,7 @@ export interface StatusCardProps {
     expiresAt: string | null;
     snapToken: string | null;
   };
+  canDirectDownloadReceipt?: boolean;
   nowIso?: string;
   midtransClientKey?: string;
   midtransIsProduction: boolean;
@@ -27,6 +29,7 @@ export interface StatusCardProps {
 
 export function StatusCard({
   donation,
+  canDirectDownloadReceipt = false,
   nowIso,
   midtransClientKey,
   midtransIsProduction,
@@ -48,6 +51,11 @@ export function StatusCard({
       detailRows={[{ label: "Program", value: donation.programTitle }]}
       paidActions={
         <div className="flex flex-col gap-2 pt-1">
+          <ReceiptDownloadAction
+            orderId={donation.orderId}
+            kind="DONATION"
+            canDirectDownload={canDirectDownloadReceipt}
+          />
           <Link
             href={`/program/${donation.programSlug}`}
             className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover"

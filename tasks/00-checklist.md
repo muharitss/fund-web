@@ -109,13 +109,13 @@ Centang setiap task setelah selesai sesuai Definition of Done.
 > Phase 11–16 adalah rancangan pengembangan fitur lanjutan pasca-MVP sesuai standar platform filantropi Islam & aturan arsitektur `AGENTS.md`. Pastikan prasyarat verifikasi Phase 9 & deployment Phase 10 yang relevan terpenuhi sebelum mengeksekusi task terkait.
 
 ## Phase 11 — Trust, Conversion & Dokumen Publik
-- [ ] phase-11/task-01 Reset password mandiri via email
-- [ ] phase-11/task-02 Lacak & klaim riwayat donasi guest
-- [ ] phase-11/task-03 Kwitansi donasi & Bukti Setor Zakat (BSZ) PDF
-- [ ] phase-11/task-04 Interaksi "Aamiin" doa & bookmark program
-- [ ] phase-11/task-05 Halaman transparansi publik platform
-- [ ] phase-11/task-06 Halaman profil publik penyelenggara / lembaga
-- [ ] phase-11/task-07 Timeline alur dana & fitur laporkan program
+- [x] phase-11/task-01 Reset password mandiri via email
+- [x] phase-11/task-02 Lacak & klaim riwayat donasi guest
+- [x] phase-11/task-03 Kwitansi donasi & Bukti Setor Zakat (BSZ) PDF
+- [x] phase-11/task-04 Interaksi "Aamiin" doa & bookmark program
+- [x] phase-11/task-05 Halaman transparansi publik platform
+- [x] phase-11/task-06 Halaman profil publik penyelenggara / lembaga
+- [x] phase-11/task-07 Timeline alur dana & fitur laporkan program
 
 ## Phase 12 — Engagement, Paket Dampak & Notifikasi
 - [ ] phase-12/task-01 Paket donasi berbasis unit dampak

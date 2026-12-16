@@ -8,6 +8,7 @@ export interface PublicPrayerItem {
   id: string;
   authorName: string;
   message: string;
+  amenCount: number;
   createdAt: Date;
   program: {
     slug: string;
@@ -22,6 +23,7 @@ export interface PrayerRepository {
       displayName: string;
       isAnonymous: boolean;
       message: string;
+      amenCount?: number;
       createdAt: Date;
       program: {
         slug: string;
@@ -51,6 +53,7 @@ const defaultRepo: PrayerRepository = {
         displayName: true,
         isAnonymous: true,
         message: true,
+        amenCount: true,
         createdAt: true,
         program: {
           select: {
@@ -71,6 +74,7 @@ export async function getRecentPublicPrayers(
     id: row.id,
     authorName: getPrayerAuthorName(row.displayName, row.isAnonymous),
     message: row.message,
+    amenCount: row.amenCount ?? 0,
     createdAt: row.createdAt,
     program: row.program,
   }));

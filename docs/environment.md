@@ -27,6 +27,9 @@ Salin `.env.example` menjadi `.env` (atau `.env.local`) untuk pengembangan lokal
 | `AI_PROVIDER` | Server | Opsional (`none`) | Opsional | Opsional (`gemini`/`openai`/`anthropic`/`none`) | `gemini` | Mengatur adapter LLM (`src/lib/ai`). Default `none` memakai fallback retrieval aman tanpa LLM eksternal. |
 | `AI_API_KEY` | Server | Opsional | Opsional | Wajib jika `AI_PROVIDER!=none` | `contoh-ai-api-key` | Diperoleh dari Google AI Studio / OpenAI / Anthropic. Jika kosong, AI Assistant otomatis fallback ke mode non-LLM. |
 | `AI_MODEL` | Server | Opsional | Opsional | Opsional | `gemini-2.5-flash` | Override nama model provider AI. Jika kosong, memakai model default per provider. |
+| `EMAIL_PROVIDER` | Server | Opsional (`mock`) | Opsional (`mock`/`resend`) | Disarankan (`resend`) | `resend` | Adapter pengiriman email transaksional (`src/lib/email/`). Default `mock` mencatat log aman tanpa mengirim email nyata. |
+| `EMAIL_API_KEY` | Server | Opsional | Wajib jika `resend` | Wajib jika `resend` | `re_contoh_api_key` | API Key penyedia email (Resend) untuk mengirim tautan reset password. Jangan pernah ekspos ke client. |
+| `EMAIL_FROM` | Server | Opsional | Wajib jika `resend` | Wajib jika `resend` | `Fund & Zakat <no-reply@lembaga.example.org>` | Alamat pengirim email transaksional resmi. |
 | `TRUST_PROXY_HEADERS` | Server | `false` | `true` (di Vercel) | `true` (di Vercel) | `true` | Mengizinkan pembacaan `x-forwarded-for` / `x-real-ip` untuk rate limiter. Aktifkan hanya di belakang proxy tepercaya (Vercel). |
 | `WITHDRAWAL_ENFORCE_DUAL_CONTROL` | Server | `true` | `true` | `true` | `true` | Menegakkan dual-control admin (pembuat/penyetuju vs pembayar pencairan berbeda). Jangan dimatikan di production. |
 | `RATE_LIMIT_LOGIN_MAX` | Server | Opsional (`5`) | Opsional (`5`) | Opsional (`5`) | `5` | Batas percobaan login gagal per pasangan IP + email per window. |

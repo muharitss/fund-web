@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, FileDown } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { DONATION_STATUS_META, PRAYER_STATUS_META } from "@/config/donation";
@@ -123,6 +123,16 @@ export default async function RiwayatDonasiDetailPage({
               &ldquo;{donation.message}&rdquo;
             </p>
           </div>
+        )}
+
+        {donation.status === "PAID" && (
+          <a
+            href={`/api/receipts/${encodeURIComponent(donation.orderId)}`}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover"
+          >
+            <FileDown className="h-4 w-4" aria-hidden="true" />
+            <span>Unduh Kwitansi Donasi (PDF)</span>
+          </a>
         )}
 
         {donation.status === "PENDING" && (

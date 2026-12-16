@@ -58,6 +58,12 @@ const buildServerEnvSchema = (rawNodeEnv?: string) =>
     ),
     AI_API_KEY: optionalNonEmpty,
     AI_MODEL: optionalNonEmpty,
+    EMAIL_PROVIDER: z.preprocess(
+      (value) => (typeof value === "string" && value.trim() === "" ? "mock" : value),
+      z.enum(["mock", "resend"]).default("mock"),
+    ),
+    EMAIL_API_KEY: optionalNonEmpty,
+    EMAIL_FROM: optionalNonEmpty,
     RATE_LIMIT_LOGIN_MAX: positiveIntFromEnv(5),
     RATE_LIMIT_LOGIN_IP_MAX: positiveIntFromEnv(25),
     RATE_LIMIT_LOGIN_WINDOW_MS: positiveIntFromEnv(900_000),
@@ -128,6 +134,11 @@ export function validateProductionEnv(
     }
     if (!parsed.CRON_SECRET) {
       errors.push("CRON_SECRET wajib diisi di environment production");
+    }
+    if (parsed.EMAIL_PROVIDER === "resend" && (!parsed.EMAIL_API_KEY || !parsed.EMAIL_FROM)) {
+      errors.push(
+        "EMAIL_API_KEY dan EMAIL_FROM wajib diisi saat EMAIL_PROVIDER=resend di production",
+      );
     }
   }
 

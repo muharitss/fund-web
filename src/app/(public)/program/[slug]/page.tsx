@@ -1,24 +1,33 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProgramStatus } from "@prisma/client";
 import { ArrowLeft, Building2, CalendarClock, Users } from "lucide-react";
+import { BookmarkButton } from "@/components/program/bookmark-button";
 import { FloatingDonateCta } from "@/components/program/floating-donate-cta";
 import { ProgramTabs } from "@/components/program/program-tabs";
 import { ReferralTracker } from "@/components/program/referral-tracker";
+import { ReportProgramSheet } from "@/components/program/report-program-sheet";
 import { SafeImage } from "@/components/shared/safe-image";
 import { ShareButton } from "@/components/shared/share-button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { getProgramDetailBySlug } from "@/features/programs/services/get-program-detail";
+import { isProgramBookmarked } from "@/features/programs/services/bookmark-program";
 import { getPublicProgramDistributionSummary } from "@/features/distributions/services/get-program-distributions";
 import { findVerifiedProgramReferral } from "@/features/fundraisers/services/track-referral";
+import {
+  getViewerAmenedPrayerIds,
+  VISITOR_COOKIE_NAME,
+} from "@/features/prayers/services/amen-prayer";
 import {
   calculateProgramProgress,
   canDonateToProgram,
   getRemainingDays,
 } from "@/features/programs/utils/program-metrics";
+import { getCurrentUser } from "@/lib/auth/guards";
 import { formatRupiah } from "@/lib/utils/format";
 
 export const dynamic = "force-dynamic";
@@ -61,12 +70,26 @@ export default async function ProgramDetailPage({
     notFound();
   }
 
-  const [distributionSummary, verifiedReferral] = await Promise.all([
-    getPublicProgramDistributionSummary(program.id, program.collectedAmount),
-    refParam
-      ? findVerifiedProgramReferral(refParam, program.id)
-      : Promise.resolve(null),
+  const [currentUser, cookieStore] = await Promise.all([
+    getCurrentUser(),
+    cookies(),
   ]);
+
+  const [distributionSummary, verifiedReferral, bookmarked, amenedPrayerIds] =
+    await Promise.all([
+      getPublicProgramDistributionSummary(program.id, program.collectedAmount),
+      refParam
+        ? findVerifiedProgramReferral(refParam, program.id)
+        : Promise.resolve(null),
+      currentUser
+        ? isProgramBookmarked(currentUser.id, program.id)
+        : Promise.resolve(false),
+      getViewerAmenedPrayerIds(
+        program.prayers.map((p) => p.id),
+        currentUser?.id ?? null,
+        cookieStore.get(VISITOR_COOKIE_NAME)?.value,
+      ),
+    ]);
 
   const progress = calculateProgramProgress(
     program.collectedAmount,
@@ -108,11 +131,19 @@ export default async function ProgramDetailPage({
               <Badge variant="primary">{program.category.name}</Badge>
               {isCompleted && <Badge variant="success">Program Selesai</Badge>}
             </div>
-            <ShareButton
-              title={program.title}
-              path={`/program/${program.slug}`}
-              text={program.summary}
-            />
+            <div className="flex items-center gap-2">
+              <BookmarkButton
+                programId={program.id}
+                programSlug={program.slug}
+                initialBookmarked={bookmarked}
+                isAuthenticated={Boolean(currentUser)}
+              />
+              <ShareButton
+                title={program.title}
+                path={`/program/${program.slug}`}
+                text={program.summary}
+              />
+            </div>
           </div>
           <h1 className="text-lg font-bold leading-snug text-ink-900">
             {program.title}
@@ -154,30 +185,66 @@ export default async function ProgramDetailPage({
           </div>
         </Card>
 
-        <Card className="flex items-center gap-3 p-3.5">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
-            <Building2 className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-xs text-ink-500">Penyelenggara Program</p>
-            <p className="truncate text-sm font-semibold text-ink-900">
-              {program.organizerName ??
-                (program.organizerId ? "Mitra Pengelola Program" : "Pengelola Platform")}
-            </p>
-            {verifiedReferral && (
-              <p className="truncate text-[11px] text-primary">
-                Didukung lewat referral: {verifiedReferral.displayName}
+        {program.organizerId && program.organizerApproved ? (
+          <Link
+            href={`/lembaga/${encodeURIComponent(program.organizerId)}`}
+            className="block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            <Card className="flex items-center gap-3 p-3.5 transition-colors hover:bg-slate-50">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
+                <Building2 className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs text-ink-500">Penyelenggara Program</p>
+                <p className="truncate text-sm font-semibold text-ink-900">
+                  {program.organizerName ?? "Mitra Pengelola Program"}
+                </p>
+                {verifiedReferral && (
+                  <p className="truncate text-[11px] text-primary">
+                    Didukung lewat referral: {verifiedReferral.displayName}
+                  </p>
+                )}
+              </div>
+              <span className="shrink-0 text-xs font-semibold text-primary">
+                Profil →
+              </span>
+            </Card>
+          </Link>
+        ) : (
+          <Card className="flex items-center gap-3 p-3.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
+              <Building2 className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs text-ink-500">Penyelenggara Program</p>
+              <p className="truncate text-sm font-semibold text-ink-900">
+                {program.organizerName ??
+                  (program.organizerId
+                    ? "Mitra Pengelola Program"
+                    : "Pengelola Platform")}
               </p>
-            )}
-          </div>
-        </Card>
+              {verifiedReferral && (
+                <p className="truncate text-[11px] text-primary">
+                  Didukung lewat referral: {verifiedReferral.displayName}
+                </p>
+              )}
+            </div>
+          </Card>
+        )}
 
         <ProgramTabs
           descriptionHtml={program.descriptionHtml}
           updates={program.updates}
           donors={program.donors}
           prayers={program.prayers}
+          amenedPrayerIds={amenedPrayerIds}
           distributionSummary={distributionSummary}
+        />
+
+        <ReportProgramSheet
+          programId={program.id}
+          programTitle={program.title}
+          defaultEmail={currentUser?.email}
         />
       </div>
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { Heart, Users } from "lucide-react";
+import { AmenButton } from "@/components/public/amen-button";
 import { SafeImage } from "@/components/shared/safe-image";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -23,6 +24,7 @@ export interface ProgramTabsProps {
   updates: ProgramDetailUpdateItem[];
   donors: ProgramDetailDonorItem[];
   prayers: ProgramDetailPrayerItem[];
+  amenedPrayerIds?: string[];
   distributionSummary?: PublicProgramDistributionSummary;
 }
 
@@ -31,8 +33,10 @@ export function ProgramTabs({
   updates,
   donors,
   prayers,
+  amenedPrayerIds = [],
   distributionSummary,
 }: ProgramTabsProps) {
+  const amenedSet = new Set(amenedPrayerIds);
   const items: TabItem[] = [
     {
       id: "keterangan",
@@ -163,6 +167,13 @@ export function ProgramTabs({
                 <p className="text-sm leading-relaxed text-ink-700">
                   &ldquo;{prayer.message}&rdquo;
                 </p>
+                <div className="flex justify-end pt-1">
+                  <AmenButton
+                    prayerId={prayer.id}
+                    initialCount={prayer.amenCount}
+                    initialAmened={amenedSet.has(prayer.id)}
+                  />
+                </div>
               </Card>
             ))}
           </div>

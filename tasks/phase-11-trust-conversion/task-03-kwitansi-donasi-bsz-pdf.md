@@ -4,7 +4,7 @@
 - Phase: 11
 - Dependensi: phase-3/task-07, phase-4/task-05, phase-7/task-10
 - Estimasi: L
-- Status: [x] Belum | [ ] Sedang dikerjakan | [ ] Selesai
+- Status: [ ] Belum | [ ] Sedang dikerjakan | [x] Selesai
 
 ## Tujuan
 Menyediakan dokumen resmi **Kwitansi Donasi** dan **Bukti Setor Zakat (BSZ)** dalam format PDF yang dapat diunduh untuk transaksi berstatus `PAID`, lengkap dengan halaman publik verifikasi QR keaslian dokumen.
@@ -46,22 +46,23 @@ Menyediakan dokumen resmi **Kwitansi Donasi** dan **Bukti Setor Zakat (BSZ)** da
 - `tests/integration/receipts.test.ts`
 
 ## Acceptance Criteria
-- [ ] PDF hanya terbit untuk transaksi berstatus `PAID`.
-- [ ] Pemisahan format Kwitansi Donasi dan Bukti Setor Zakat (BSZ) jelas.
-- [ ] QR verifikasi di `/verifikasi-dokumen/[orderId]` menampilkan validitas tanpa membocorkan PII sensitif.
-- [ ] Penambahan library PDF/QR (jika ada) dicatat alasannya di catatan task.
-- [ ] Lint, typecheck, test terkait lulus.
+- [x] PDF hanya terbit untuk transaksi berstatus `PAID`.
+- [x] Pemisahan format Kwitansi Donasi dan Bukti Setor Zakat (BSZ) jelas.
+- [x] QR verifikasi di `/verifikasi-dokumen/[orderId]` menampilkan validitas tanpa membocorkan PII sensitif.
+- [x] Penambahan library PDF/QR (jika ada) dicatat alasannya di catatan task.
+- [x] Lint, typecheck, test terkait lulus.
 
 ## Checklist Pengerjaan
-- [ ] Baca prd.md, agents.md, dan task dependensi
-- [ ] Periksa implementasi yang ada
-- [ ] Buat rencana
-- [ ] Implementasi
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Test terkait
-- [ ] Perbaiki error
-- [ ] Laporkan hasil
+- [x] Baca prd.md, agents.md, dan task dependensi
+- [x] Periksa implementasi yang ada
+- [x] Buat rencana
+- [x] Implementasi
+- [x] Lint
+- [x] Typecheck
+- [x] Test terkait
+- [x] Perbaiki error
+- [x] Laporkan hasil
 
 ## Catatan
 Catat dependency generator PDF/QR yang dipilih di laporan sesi sesuai aturan `AGENTS.md` bagian D.
+Dependency ditambahkan: `pdf-lib` (generator PDF pure-JS lintas runtime tanpa binary native) dan `qrcode` + `@types/qrcode` (generator QR PNG tersemat pada PDF).
