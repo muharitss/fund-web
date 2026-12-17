@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { PROGRAM_STATUS_META } from "@/config/program";
+import { hasOrganizerPermission } from "@/features/organizers/services/organizer-members";
 import { requireVerifiedOrganizerPage } from "@/features/organizers/services/require-organizer-page";
 import { listOrganizerPrograms } from "@/features/programs/services/list-organizer-programs";
 import { calculateProgramProgress } from "@/features/programs/utils/program-metrics";
@@ -35,7 +36,8 @@ export default async function OrganizerProgramsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { organizer } = await requireVerifiedOrganizerPage("/organizer/program");
+  const { organizer, memberRole } = await requireVerifiedOrganizerPage("/organizer/program");
+  const canManagePrograms = hasOrganizerPermission(memberRole, "MANAGE_PROGRAMS");
   const raw = await searchParams;
   const rawStatus = Array.isArray(raw.status) ? raw.status[0] : raw.status;
   const rawPage = Array.isArray(raw.halaman) ? raw.halaman[0] : raw.halaman;
@@ -55,13 +57,15 @@ export default async function OrganizerProgramsPage({
     <div className="space-y-4 px-4 py-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-base font-bold text-ink-900">Program Saya</h2>
-        <Link
-          href="/organizer/program/baru"
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-primary-hover"
-        >
-          <PlusCircle className="h-4 w-4" aria-hidden="true" />
-          <span>Baru</span>
-        </Link>
+        {canManagePrograms && (
+          <Link
+            href="/organizer/program/baru"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-primary-hover"
+          >
+            <PlusCircle className="h-4 w-4" aria-hidden="true" />
+            <span>Baru</span>
+          </Link>
+        )}
       </div>
 
       <div className="flex flex-wrap gap-1.5">

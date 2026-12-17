@@ -74,6 +74,7 @@ export async function resolveOrganizerAccessForUser(
     where: { id: userId },
     select: {
       role: true,
+      isActive: true,
       organizerProfile: {
         select: {
           id: true,
@@ -88,6 +89,7 @@ export async function resolveOrganizerAccessForUser(
           organizer: {
             type: OrganizerType.INSTITUTION,
             verificationStatus: VerificationStatus.APPROVED,
+            user: { isActive: true },
           },
         },
         orderBy: { createdAt: "asc" },
@@ -107,7 +109,7 @@ export async function resolveOrganizerAccessForUser(
     },
   });
 
-  if (!user) return null;
+  if (!user || !user.isActive) return null;
 
   let access: OrganizerAccessContext | null = null;
   if (
@@ -171,12 +173,19 @@ export interface OrganizerMembersRepository {
     memberRole: OrganizerMemberRole;
     actorId: string;
     ip?: string | null;
-  }): Promise<{ id: string }>;
+  }): Promise<{ id: string } | { conflict: true; message: string }>;
+  hasOtherActiveOrganizerAccess?(
+    userId: string,
+    excludeOrganizerId: string,
+  ): Promise<boolean>;
   findMembershipById(membershipId: string): Promise<{
     id: string;
     organizerId: string;
     organizerName: string;
     organizerUserId: string;
+    organizerType?: OrganizerType;
+    organizerVerificationStatus?: VerificationStatus;
+    organizerOwnerActive?: boolean;
     userId: string;
     memberRole: OrganizerMemberRole;
     status: OrganizerMemberStatus;
@@ -248,9 +257,47 @@ const prismaRepo: OrganizerMembersRepository = {
     }),
   inviteInTx: (input) =>
     prisma.$transaction(async (tx) => {
-      const saved = input.existingMembershipId
+      await tx.$queryRaw`SELECT id FROM "organizer_profiles" WHERE id = ${input.organizerId} FOR UPDATE`;
+
+      const existing = await tx.organizerMember.findUnique({
+        where: {
+          organizerId_userId: {
+            organizerId: input.organizerId,
+            userId: input.targetUserId,
+          },
+        },
+        select: { id: true, status: true },
+      });
+      if (
+        existing &&
+        (existing.status === OrganizerMemberStatus.ACTIVE ||
+          existing.status === OrganizerMemberStatus.INVITED)
+      ) {
+        return {
+          conflict: true as const,
+          message: "Pengguna tersebut sudah tergabung atau sedang diundang ke tim.",
+        };
+      }
+
+      const activeCount = await tx.organizerMember.count({
+        where: {
+          organizerId: input.organizerId,
+          status: {
+            in: [OrganizerMemberStatus.ACTIVE, OrganizerMemberStatus.INVITED],
+          },
+        },
+      });
+      if (activeCount >= MAX_ACTIVE_ORGANIZER_MEMBERS) {
+        return {
+          conflict: true as const,
+          message: `Maksimal ${MAX_ACTIVE_ORGANIZER_MEMBERS} operator aktif/diundang per lembaga.`,
+        };
+      }
+
+      const targetMembershipId = existing?.id ?? input.existingMembershipId;
+      const saved = targetMembershipId
         ? await tx.organizerMember.update({
-            where: { id: input.existingMembershipId },
+            where: { id: targetMembershipId },
             data: {
               memberRole: input.memberRole,
               invitedById: input.actorId,
@@ -295,6 +342,39 @@ const prismaRepo: OrganizerMembersRepository = {
 
       return saved;
     }),
+  async hasOtherActiveOrganizerAccess(userId, excludeOrganizerId) {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        role: true,
+        organizerProfile: {
+          select: { id: true, verificationStatus: true },
+        },
+        organizerMemberships: {
+          where: {
+            organizerId: { not: excludeOrganizerId },
+            status: OrganizerMemberStatus.ACTIVE,
+            organizer: {
+              type: OrganizerType.INSTITUTION,
+              verificationStatus: VerificationStatus.APPROVED,
+              user: { isActive: true },
+            },
+          },
+          take: 1,
+          select: { id: true },
+        },
+      },
+    });
+    if (!user) return false;
+    if (
+      user.organizerProfile &&
+      user.organizerProfile.id !== excludeOrganizerId &&
+      isVerifiedOrganizerUser(user.role, user.organizerProfile.verificationStatus)
+    ) {
+      return true;
+    }
+    return user.organizerMemberships.length > 0;
+  },
   async findMembershipById(membershipId) {
     const row = await prisma.organizerMember.findUnique({
       where: { id: membershipId },
@@ -304,7 +384,15 @@ const prismaRepo: OrganizerMembersRepository = {
         userId: true,
         memberRole: true,
         status: true,
-        organizer: { select: { name: true, userId: true } },
+        organizer: {
+          select: {
+            name: true,
+            userId: true,
+            type: true,
+            verificationStatus: true,
+            user: { select: { isActive: true } },
+          },
+        },
       },
     });
     if (!row) return null;
@@ -313,6 +401,9 @@ const prismaRepo: OrganizerMembersRepository = {
       organizerId: row.organizerId,
       organizerName: row.organizer.name,
       organizerUserId: row.organizer.userId,
+      organizerType: row.organizer.type,
+      organizerVerificationStatus: row.organizer.verificationStatus,
+      organizerOwnerActive: row.organizer.user.isActive,
       userId: row.userId,
       memberRole: row.memberRole,
       status: row.status,
@@ -490,6 +581,21 @@ export async function inviteOrganizerMember(
     };
   }
 
+  if (repo.hasOtherActiveOrganizerAccess) {
+    const hasOther = await repo.hasOtherActiveOrganizerAccess(
+      targetUser.id,
+      organizer.id,
+    );
+    if (hasOther) {
+      return {
+        ok: false,
+        statusCode: 409,
+        message:
+          "Pengguna sudah terhubung sebagai organizer atau operator aktif pada lembaga lain.",
+      };
+    }
+  }
+
   const saved = await repo.inviteInTx({
     existingMembershipId: existing?.id,
     organizerId: organizer.id,
@@ -499,6 +605,10 @@ export async function inviteOrganizerMember(
     actorId: actor.id,
     ip: options.ip,
   });
+
+  if ("conflict" in saved) {
+    return { ok: false, statusCode: 409, message: saved.message };
+  }
 
   return { ok: true, membershipId: saved.id };
 }
@@ -527,6 +637,36 @@ export async function respondOrganizerInvitation(
   }
   if (membership.status !== OrganizerMemberStatus.INVITED) {
     return { ok: false, statusCode: 409, message: "Undangan sudah tidak berlaku." };
+  }
+
+  if (accept) {
+    if (
+      (membership.organizerVerificationStatus !== undefined &&
+        membership.organizerVerificationStatus !== VerificationStatus.APPROVED) ||
+      (membership.organizerType !== undefined &&
+        membership.organizerType !== OrganizerType.INSTITUTION) ||
+      membership.organizerOwnerActive === false
+    ) {
+      return {
+        ok: false,
+        statusCode: 409,
+        message: "Lembaga pengundang saat ini tidak aktif atau tidak memenuhi syarat tim operator.",
+      };
+    }
+
+    if (repo.hasOtherActiveOrganizerAccess) {
+      const hasOther = await repo.hasOtherActiveOrganizerAccess(
+        actor.id,
+        membership.organizerId,
+      );
+      if (hasOther) {
+        return {
+          ok: false,
+          statusCode: 409,
+          message: "Akun Anda sudah aktif sebagai organizer atau operator pada lembaga lain.",
+        };
+      }
+    }
   }
 
   await repo.respondInvitationInTx({
@@ -632,6 +772,7 @@ export async function getOrganizerTeamPageData(userId: string) {
         organizer: {
           type: OrganizerType.INSTITUTION,
           verificationStatus: VerificationStatus.APPROVED,
+          user: { isActive: true },
         },
       },
       orderBy: { createdAt: "desc" },

@@ -2,8 +2,10 @@ import "server-only";
 import {
   AdminSubRole,
   AuditActorType,
+  OrganizerMemberStatus,
   ProgramStatus,
   Role,
+  VerificationStatus,
   WithdrawalStatus,
 } from "@prisma/client";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
@@ -178,6 +180,35 @@ const prismaRepo: AnonymizeAccountRepository = {
           where: { userId: user.id },
           data: { isActive: false, displayName: "Pengguna Terhapus" },
         }),
+        tx.organizerMember.updateMany({
+          where: {
+            userId: user.id,
+            status: {
+              in: [OrganizerMemberStatus.INVITED, OrganizerMemberStatus.ACTIVE],
+            },
+          },
+          data: { status: OrganizerMemberStatus.REVOKED },
+        }),
+        ...(user.organizerProfile
+          ? [
+              tx.organizerMember.updateMany({
+                where: {
+                  organizerId: user.organizerProfile.id,
+                  status: {
+                    in: [OrganizerMemberStatus.INVITED, OrganizerMemberStatus.ACTIVE],
+                  },
+                },
+                data: { status: OrganizerMemberStatus.REVOKED },
+              }),
+              tx.organizerProfile.update({
+                where: { id: user.organizerProfile.id },
+                data: {
+                  verificationStatus: VerificationStatus.REJECTED,
+                  rejectionReason: "Akun pemilik ditutup oleh pengguna.",
+                },
+              }),
+            ]
+          : []),
       ]);
 
       // Catatan finansial (amount, status, orderId, paidAt, ledger) wajib immutable; hanya PII kontak yang disamarkan.

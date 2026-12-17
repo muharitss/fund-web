@@ -19,12 +19,16 @@ export interface VerificationDocumentsCardProps {
   documents: VerificationDocumentRecord[];
   verificationStatus: VerificationStatus;
   canUploadDocuments: boolean;
+  canRenewDocuments?: boolean;
+  renewalCutoffMs?: number;
 }
 
 export function VerificationDocumentsCard({
   documents,
   verificationStatus,
   canUploadDocuments,
+  canRenewDocuments = false,
+  renewalCutoffMs,
 }: VerificationDocumentsCardProps) {
   const router = useRouter();
   const { showToast } = useToast();
@@ -41,6 +45,7 @@ export function VerificationDocumentsCard({
   const isEditable =
     verificationStatus === VerificationStatus.DRAFT ||
     verificationStatus === VerificationStatus.REJECTED;
+  const canUploadNow = isEditable || canRenewDocuments;
   const hasIdCard = documents.some(
     (doc) => doc.docType === VerificationDocumentType.ID_CARD,
   );
@@ -144,6 +149,12 @@ export function VerificationDocumentsCard({
         </div>
       )}
 
+      {canRenewDocuments && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+          Ada dokumen yang akan segera habis atau telah kedaluwarsa. Unggah dokumen pembaruan di bawah ini (hapus dokumen yang kedaluwarsa terlebih dahulu jika jumlah berkas sudah mencapai batas {MAX_VERIFICATION_DOCUMENTS}).
+        </div>
+      )}
+
       {documents.length > 0 && (
         <ul className="space-y-2">
           {documents.map((doc) => (
@@ -173,24 +184,32 @@ export function VerificationDocumentsCard({
                 >
                   <ExternalLink className="h-4 w-4" aria-hidden="true" />
                 </button>
-                {isEditable && (
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(doc.id)}
-                    disabled={busyDocId === doc.id}
-                    aria-label="Hapus dokumen"
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-danger hover:bg-red-50 disabled:opacity-50"
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                )}
+                {(() => {
+                  const canDeleteDoc =
+                    isEditable ||
+                    (canRenewDocuments &&
+                      doc.expiresAt != null &&
+                      renewalCutoffMs != null &&
+                      new Date(doc.expiresAt).getTime() <= renewalCutoffMs);
+                  return canDeleteDoc ? (
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(doc.id)}
+                      disabled={busyDocId === doc.id}
+                      aria-label="Hapus dokumen"
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-danger hover:bg-red-50 disabled:opacity-50"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  ) : null;
+                })()}
               </div>
             </li>
           ))}
         </ul>
       )}
 
-      {isEditable && canUploadDocuments && documents.length < MAX_VERIFICATION_DOCUMENTS && (
+      {canUploadNow && canUploadDocuments && documents.length < MAX_VERIFICATION_DOCUMENTS && (
         <form onSubmit={handleUpload} className="space-y-3 border-t border-border-subtle pt-3">
           <Select
             label="Jenis Dokumen"

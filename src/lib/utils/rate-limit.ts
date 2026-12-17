@@ -429,3 +429,27 @@ export async function checkAccountAnonymizeRateLimit(
     5,
   );
 }
+
+export async function checkOrganizerDocumentUploadRateLimit(
+  userId: string,
+  ip: string,
+  store: AnyRateLimitStore = getDefaultRateLimitStore(),
+): Promise<RateLimitResult> {
+  return store.increment(
+    `org-doc-upload:${userId.trim()}:${ip.trim()}`,
+    15 * 60 * 1000,
+    15,
+  );
+}
+
+export async function checkOrganizerDocumentAccessRateLimit(
+  userId: string,
+  ip: string,
+  store: AnyRateLimitStore = getDefaultRateLimitStore(),
+): Promise<RateLimitResult> {
+  return store.increment(
+    `org-doc-access:${userId.trim()}:${ip.trim()}`,
+    10 * 60 * 1000,
+    60,
+  );
+}

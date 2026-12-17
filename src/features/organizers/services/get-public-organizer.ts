@@ -53,6 +53,7 @@ const prismaRepo: PublicOrganizerRepository = {
       where: {
         id,
         verificationStatus: VerificationStatus.APPROVED,
+        user: { isActive: true },
       },
       select: {
         id: true,

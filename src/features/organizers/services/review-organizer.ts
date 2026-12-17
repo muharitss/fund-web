@@ -38,6 +38,14 @@ export interface OrganizerApplicationSummary {
   expiredDocCount: number;
 }
 
+export interface OrganizerApplicationListResult {
+  items: OrganizerApplicationSummary[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
 export interface OrganizerApplicationDetail {
   id: string;
   userId: string;
@@ -184,6 +192,31 @@ const prismaRepo: ReviewOrganizerRepository = {
         },
       });
 
+      let prevUserRole: Role | undefined;
+      let nextUserRole: Role | undefined;
+      if (input.revoked) {
+        const owner = await tx.user.findUnique({
+          where: { id: input.userId },
+          select: {
+            role: true,
+            fundraiserProfile: { select: { isActive: true } },
+          },
+        });
+        if (owner && owner.role === Role.ORGANIZER) {
+          prevUserRole = owner.role;
+          nextUserRole = owner.fundraiserProfile?.isActive
+            ? Role.FUNDRAISER
+            : Role.USER;
+          await tx.user.update({
+            where: { id: input.userId },
+            data: {
+              role: nextUserRole,
+              tokenVersion: { increment: 1 },
+            },
+          });
+        }
+      }
+
       await writeAuditLog(tx, {
         actorId: input.actorId,
         actorType: AuditActorType.ADMIN,
@@ -192,11 +225,15 @@ const prismaRepo: ReviewOrganizerRepository = {
           : AUDIT_ACTIONS.ORGANIZER_VERIFICATION_REJECTED,
         entityType: "OrganizerProfile",
         entityId: input.organizerId,
-        before: { verificationStatus: input.prevStatus },
+        before: {
+          verificationStatus: input.prevStatus,
+          ...(prevUserRole ? { userRole: prevUserRole } : {}),
+        },
         after: {
           verificationStatus: VerificationStatus.REJECTED,
           rejectionReason: input.reason,
           activeProgramCount: input.activeProgramCount,
+          ...(nextUserRole ? { userRole: nextUserRole } : {}),
         },
         ip: input.ip ?? null,
       });
@@ -212,61 +249,77 @@ const prismaRepo: ReviewOrganizerRepository = {
     }),
 };
 
-export async function listOrganizerApplications(
-  status?: VerificationStatus,
-  docStatus?: "EXPIRING" | "EXPIRED",
-): Promise<OrganizerApplicationSummary[]> {
+export async function listOrganizerApplications(options: {
+  status?: VerificationStatus;
+  docStatus?: "EXPIRING" | "EXPIRED";
+  page?: number;
+  pageSize?: number;
+} = {}): Promise<OrganizerApplicationListResult> {
   const now = new Date();
   const in30Days = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+  const page = Math.max(1, options.page ?? 1);
+  const pageSize = Math.min(50, Math.max(1, options.pageSize ?? 20));
+  const where = {
+    ...(options.status ? { verificationStatus: options.status } : {}),
+    ...(options.docStatus === "EXPIRED"
+      ? { documents: { some: { expiresAt: { lt: now } } } }
+      : options.docStatus === "EXPIRING"
+        ? { documents: { some: { expiresAt: { gte: now, lte: in30Days } } } }
+        : {}),
+  };
 
-  const rows = await prisma.organizerProfile.findMany({
-    where: {
-      ...(status ? { verificationStatus: status } : {}),
-      ...(docStatus === "EXPIRED"
-        ? { documents: { some: { expiresAt: { lt: now } } } }
-        : docStatus === "EXPIRING"
-          ? { documents: { some: { expiresAt: { gte: now, lte: in30Days } } } }
-          : {}),
-    },
-    orderBy: [{ updatedAt: "desc" }],
-    select: {
-      id: true,
-      userId: true,
-      type: true,
-      name: true,
-      phone: true,
-      verificationStatus: true,
-      createdAt: true,
-      updatedAt: true,
-      user: { select: { email: true, name: true } },
-      documents: { select: { expiresAt: true } },
-    },
-  });
+  const [total, rows] = await Promise.all([
+    prisma.organizerProfile.count({ where }),
+    prisma.organizerProfile.findMany({
+      where,
+      orderBy: [{ updatedAt: "desc" }],
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+      select: {
+        id: true,
+        userId: true,
+        type: true,
+        name: true,
+        phone: true,
+        verificationStatus: true,
+        createdAt: true,
+        updatedAt: true,
+        user: { select: { email: true, name: true } },
+        documents: { select: { expiresAt: true } },
+      },
+    }),
+  ]);
 
-  return rows.map((row) => {
-    let expiringDocCount = 0;
-    let expiredDocCount = 0;
-    for (const doc of row.documents) {
-      if (!doc.expiresAt) continue;
-      if (doc.expiresAt < now) expiredDocCount += 1;
-      else if (doc.expiresAt <= in30Days) expiringDocCount += 1;
-    }
-    return {
-      id: row.id,
-      userId: row.userId,
-      type: row.type,
-      name: row.name,
-      phone: row.phone,
-      verificationStatus: row.verificationStatus,
-      createdAt: row.createdAt,
-      updatedAt: row.updatedAt,
-      userEmail: row.user.email,
-      userName: row.user.name,
-      documentCount: row.documents.length,
-      expiringDocCount,
-      expiredDocCount,
-    };
-  });
+  return {
+    items: rows.map((row) => {
+      let expiringDocCount = 0;
+      let expiredDocCount = 0;
+      for (const doc of row.documents) {
+        if (!doc.expiresAt) continue;
+        if (doc.expiresAt < now) expiredDocCount += 1;
+        else if (doc.expiresAt <= in30Days) expiringDocCount += 1;
+      }
+      return {
+        id: row.id,
+        userId: row.userId,
+        type: row.type,
+        name: row.name,
+        phone: row.phone,
+        verificationStatus: row.verificationStatus,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+        userEmail: row.user.email,
+        userName: row.user.name,
+        documentCount: row.documents.length,
+        expiringDocCount,
+        expiredDocCount,
+      };
+    }),
+    total,
+    page,
+    pageSize,
+    totalPages: Math.max(1, Math.ceil(total / pageSize)),
+  };
 }
 
 export async function getOrganizerApplicationDetail(

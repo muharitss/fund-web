@@ -5,7 +5,12 @@ import { redirect } from "next/navigation";
 import { PlusCircle } from "lucide-react";
 import { OrganizerProfileForm } from "@/components/organizer/organizer-profile-form";
 import { VerificationDocumentsCard } from "@/components/organizer/verification-documents-card";
-import { getOrganizerProfileByUserId } from "@/features/organizers/services/organizer-profile";
+import {
+  DOCUMENT_RENEWAL_WINDOW_MS,
+  getOrganizerProfileByUserId,
+  isDocumentRenewalEligible,
+  isVerifiedOrganizerUser,
+} from "@/features/organizers/services/organizer-profile";
 import { requirePageUser } from "@/lib/auth/guards";
 import { isCloudinaryConfigured } from "@/lib/cloudinary/client";
 
@@ -23,10 +28,15 @@ export default async function OrganizerProfilPage() {
   }
 
   const canUploadDocuments = isCloudinaryConfigured();
+  const now = new Date();
+  const renewalCutoffMs = now.getTime() + DOCUMENT_RENEWAL_WINDOW_MS;
+  const canRenewDocuments =
+    profile.verificationStatus === VerificationStatus.APPROVED &&
+    profile.documents.some((doc) => isDocumentRenewalEligible(doc.expiresAt, now));
 
   return (
     <div className="space-y-4 px-4 py-4">
-      {profile.verificationStatus === VerificationStatus.APPROVED && (
+      {isVerifiedOrganizerUser(user.role, profile.verificationStatus) && (
         <Link
           href="/organizer/program/baru"
           className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover"
@@ -42,6 +52,8 @@ export default async function OrganizerProfilPage() {
         documents={profile.documents}
         verificationStatus={profile.verificationStatus}
         canUploadDocuments={canUploadDocuments}
+        canRenewDocuments={canRenewDocuments}
+        renewalCutoffMs={renewalCutoffMs}
       />
     </div>
   );

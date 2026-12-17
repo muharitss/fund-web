@@ -181,7 +181,8 @@ describe("Organizer LPJ Submission & Approval", () => {
     expect(call?.title).toBe("Laporan Tahap 1");
     expect(call?.recipientDescription).not.toContain("<script>");
     expect(call?.activitySummary).not.toContain("<script>");
-    expect(call?.activitySummary).toContain("<p>Penyaluran berjalan lancar.</p>");
+    expect(call?.activitySummary).not.toContain("<p>");
+    expect(call?.activitySummary).toBe("Penyaluran berjalan lancar.");
   });
 
   it("requires ADMIN for approval/revision and triggers broadcast on approval", async () => {

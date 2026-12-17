@@ -106,10 +106,9 @@ export function LpjReviewQueue({ items }: { items: AdminLpjItem[] }) {
                 <strong>Penerima:</strong> {item.recipientDescription}
               </p>
 
-              <div
-                className="prose prose-xs max-w-none rounded bg-slate-50 p-2.5 text-ink-700"
-                dangerouslySetInnerHTML={{ __html: item.activitySummary }}
-              />
+              <p className="whitespace-pre-line rounded bg-slate-50 p-2.5 text-ink-700">
+                {item.activitySummary}
+              </p>
 
               {item.evidenceUrls.length > 0 && (
                 <div className="flex flex-wrap gap-2">

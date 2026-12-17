@@ -1,8 +1,13 @@
 import { NextResponse } from "next/server";
 import { uploadOrganizerDocument } from "@/features/organizers/services/organizer-profile";
 import { requireUser, UnauthorizedError } from "@/lib/auth/guards";
+import { DOCUMENT_MAX_SIZE_BYTES } from "@/lib/cloudinary/upload";
 import { isAllowedRequestOrigin } from "@/lib/security/origin";
-import { extractClientIp } from "@/lib/utils/rate-limit";
+import {
+  buildRateLimitExceededHeaders,
+  checkOrganizerDocumentUploadRateLimit,
+  extractClientIp,
+} from "@/lib/utils/rate-limit";
 
 export async function POST(request: Request) {
   if (!isAllowedRequestOrigin(request)) {
@@ -14,6 +19,20 @@ export async function POST(request: Request) {
 
   try {
     const user = await requireUser();
+    const ip = extractClientIp(request.headers);
+    const rateLimit = await checkOrganizerDocumentUploadRateLimit(user.id, ip);
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        {
+          error: `Terlalu banyak permintaan unggah dokumen, coba lagi dalam ${rateLimit.retryAfterSeconds} detik.`,
+        },
+        {
+          status: 429,
+          headers: buildRateLimitExceededHeaders(rateLimit.retryAfterSeconds),
+        },
+      );
+    }
+
     const formData = await request.formData();
     const docType = formData.get("docType");
     const entry = formData.get("file");
@@ -25,12 +44,19 @@ export async function POST(request: Request) {
       );
     }
 
+    if (entry.size > DOCUMENT_MAX_SIZE_BYTES) {
+      return NextResponse.json(
+        { error: "Ukuran dokumen maksimal 5 MB." },
+        { status: 400 },
+      );
+    }
+
     const bytes = new Uint8Array(await entry.arrayBuffer());
     const result = await uploadOrganizerDocument(
       user.id,
       docType,
       { type: entry.type, size: entry.size, bytes },
-      { ip: extractClientIp(request.headers) },
+      { ip },
     );
 
     if (!result.ok) {

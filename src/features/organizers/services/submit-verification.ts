@@ -8,7 +8,10 @@ import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { isCloudinaryConfigured } from "@/lib/cloudinary/upload";
 import { prisma } from "@/lib/db/prisma";
-import type { OrganizerProfileRecord } from "./organizer-profile";
+import {
+  getOrganizerProfileByUserId,
+  type OrganizerProfileRecord,
+} from "./organizer-profile";
 
 export interface SubmitVerificationRepository {
   findByUserId(userId: string): Promise<OrganizerProfileRecord | null>;
@@ -21,41 +24,7 @@ export interface SubmitVerificationRepository {
 }
 
 const prismaRepo: SubmitVerificationRepository = {
-  findByUserId: (userId) =>
-    prisma.organizerProfile.findUnique({
-      where: { userId },
-      select: {
-        id: true,
-        userId: true,
-        type: true,
-        name: true,
-        description: true,
-        phone: true,
-        address: true,
-        websiteUrl: true,
-        logoUrl: true,
-        logoPublicId: true,
-        verificationStatus: true,
-        rejectionReason: true,
-        verifiedAt: true,
-        verifiedById: true,
-        createdAt: true,
-        updatedAt: true,
-        documents: {
-          orderBy: { createdAt: "asc" },
-          select: {
-            id: true,
-            organizerId: true,
-            docType: true,
-            storageKey: true,
-            resourceType: true,
-            mimeType: true,
-            sizeBytes: true,
-            createdAt: true,
-          },
-        },
-      },
-    }),
+  findByUserId: (userId) => getOrganizerProfileByUserId(userId),
   markSubmitted: (organizerId, userId, prevStatus, ip) =>
     prisma.$transaction(async (tx) => {
       await tx.organizerProfile.update({

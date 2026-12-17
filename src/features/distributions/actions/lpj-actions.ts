@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
+import { PROGRAM_UPDATE_IMAGE_MAX_BYTES } from "@/config/program";
 import {
   approveOrganizerLpj,
   requestOrganizerLpjRevision,
@@ -9,6 +10,7 @@ import {
 } from "@/features/distributions/services/organizer-lpj";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { extractClientIp } from "@/lib/utils/rate-limit";
+import { MAX_LPJ_EVIDENCE_FILES } from "@/lib/validations/organizer-lpj";
 
 export interface LpjActionState {
   status: "idle" | "success" | "error";
@@ -29,15 +31,28 @@ export async function saveOrganizerLpjAction(
 ): Promise<LpjActionState> {
   const [actor, hdrs] = await Promise.all([getCurrentUser(), headers()]);
   const evidenceEntries = formData.getAll("evidenceFiles");
+  const nonEmptyEntries = evidenceEntries.filter(
+    (entry): entry is File => entry instanceof File && entry.size > 0,
+  );
+  if (nonEmptyEntries.length > MAX_LPJ_EVIDENCE_FILES) {
+    return {
+      status: "error",
+      message: `Maksimal ${MAX_LPJ_EVIDENCE_FILES} file/tautan bukti per LPJ.`,
+    };
+  }
   const evidenceFiles = [];
-  for (const entry of evidenceEntries) {
-    if (entry instanceof File && entry.size > 0) {
-      evidenceFiles.push({
-        type: entry.type,
-        size: entry.size,
-        bytes: new Uint8Array(await entry.arrayBuffer()),
-      });
+  for (const entry of nonEmptyEntries) {
+    if (entry.size > PROGRAM_UPDATE_IMAGE_MAX_BYTES) {
+      return {
+        status: "error",
+        message: "Ukuran foto bukti LPJ maksimal 3 MB.",
+      };
     }
+    evidenceFiles.push({
+      type: entry.type,
+      size: entry.size,
+      bytes: new Uint8Array(await entry.arrayBuffer()),
+    });
   }
 
   const rawUrls = String(formData.get("evidenceUrlsText") ?? "")
