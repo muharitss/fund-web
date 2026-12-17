@@ -14,8 +14,9 @@ function isSafeHttpUrl(raw: string): boolean {
 
 export function stripHtmlTags(raw: string): string {
   return raw
-    .replace(/<[^>]*>/g, "")
-    .replace(/[\u0000-\u001F\u007F]/g, " ")
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<\/?[a-zA-Z][^>]*>/g, "")
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, " ")
     .trim();
 }
 
@@ -60,8 +61,13 @@ export const organizerLpjSchema = z.object({
   activitySummary: z
     .string()
     .trim()
-    .min(20, "Uraian kegiatan minimal 20 karakter.")
-    .max(4000, "Uraian kegiatan maksimal 4000 karakter."),
+    .transform(stripHtmlTags)
+    .pipe(
+      z
+        .string()
+        .min(20, "Uraian kegiatan minimal 20 karakter.")
+        .max(4000, "Uraian kegiatan maksimal 4000 karakter."),
+    ),
   evidenceUrls: z
     .array(
       z

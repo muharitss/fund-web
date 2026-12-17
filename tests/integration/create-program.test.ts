@@ -4,7 +4,6 @@ import {
   LedgerEntryType,
   ProgramCategoryType,
   ProgramStatus,
-  Role,
   VerificationStatus,
   WebhookEventResult,
 } from "@prisma/client";
@@ -53,13 +52,8 @@ describe("create, edit, submit organizer program & ZAKAT ledger separation", () 
     } | null = null;
 
     const createRepo: CreateProgramRepository = {
-      findVerifiedOrganizerByUserId: async () => ({
-        id: "org_1",
-        userRole: isApproved ? Role.ORGANIZER : Role.USER,
-        verificationStatus: isApproved
-          ? VerificationStatus.APPROVED
-          : VerificationStatus.SUBMITTED,
-      }),
+      resolveOrganizerAccess: async () =>
+        isApproved ? { organizerId: "org_1" } : null,
       categoryExists: async (id) => id === "cat_sedekah",
       slugExists: async () => false,
       createDraftProgram: async (input) => {
@@ -220,11 +214,10 @@ describe("create, edit, submit organizer program & ZAKAT ledger separation", () 
     const makeRepo = (
       verificationStatus: VerificationStatus,
     ): CreateProgramRepository => ({
-      findVerifiedOrganizerByUserId: async () => ({
-        id: "org_admin_1",
-        userRole: Role.ADMIN,
-        verificationStatus,
-      }),
+      resolveOrganizerAccess: async () =>
+        verificationStatus === VerificationStatus.APPROVED
+          ? { organizerId: "org_admin_1" }
+          : null,
       categoryExists: async () => true,
       slugExists: async () => false,
       createDraftProgram: async (input) => ({ id: "prog_admin", slug: input.slug }),

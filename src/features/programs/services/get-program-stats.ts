@@ -117,6 +117,11 @@ export interface ProgramStatsRepository {
       createdAt: Date;
     }>
   >;
+  aggregateDailyPaidSince?(
+    organizerId: string,
+    programId: string,
+    since: Date,
+  ): Promise<Array<{ dateKey: string; amount: string; count: number }>>;
 }
 
 const prismaRepo: ProgramStatsRepository = {
@@ -211,6 +216,28 @@ const prismaRepo: ProgramStatsRepository = {
         createdAt: true,
       },
     }),
+  aggregateDailyPaidSince: async (organizerId, programId, since) => {
+    const rows = await prisma.$queryRaw<
+      Array<{ date_key: string; total_amount: unknown; tx_count: bigint | number }>
+    >`
+      SELECT
+        to_char(timezone('Asia/Jakarta', COALESCE(d.paid_at, d.created_at)), 'YYYY-MM-DD') AS date_key,
+        COALESCE(SUM(d.amount), 0) AS total_amount,
+        COUNT(*) AS tx_count
+      FROM "donations" d
+      INNER JOIN "programs" p ON p.id = d.program_id
+      WHERE d.program_id = ${programId}
+        AND p.organizer_id = ${organizerId}
+        AND d.status = 'PAID'::"DonationStatus"
+        AND COALESCE(d.paid_at, d.created_at) >= ${since}
+      GROUP BY 1
+    `;
+    return rows.map((r) => ({
+      dateKey: r.date_key,
+      amount: String(r.total_amount ?? "0"),
+      count: Number(r.tx_count ?? 0),
+    }));
+  },
 };
 
 function toJakartaShortLabel(date: Date): string {
@@ -277,12 +304,23 @@ export async function getOrganizerProgramStats(
   const now = (deps.now ?? (() => new Date()))();
   const since = new Date(now.getTime() - 31 * 24 * 60 * 60 * 1000);
 
-  const [fundraiserAgg, recentDonations, recentPeriodDonations] =
-    await Promise.all([
-      repo.aggregateFundraiserPaid(organizerId, program.id),
-      repo.listRecentPaidDonations(organizerId, program.id, 20),
-      repo.listPaidDonationsSince(organizerId, program.id, since),
-    ]);
+  const [fundraiserAgg, recentDonations, dailyRows] = await Promise.all([
+    repo.aggregateFundraiserPaid(organizerId, program.id),
+    repo.listRecentPaidDonations(organizerId, program.id, 20),
+    repo.aggregateDailyPaidSince
+      ? repo.aggregateDailyPaidSince(organizerId, program.id, since)
+      : repo
+          .listPaidDonationsSince(organizerId, program.id, since)
+          .then((list) =>
+            list.map((donation) => ({
+              dateKey: formatJakartaDateInput(
+                donation.paidAt ?? donation.createdAt,
+              ),
+              amount: donation.amount.toString(),
+              count: 1,
+            })),
+          ),
+  ]);
 
   const buckets = new Map<string, DailyDonationBucket>();
   const orderedKeys: string[] = [];
@@ -301,12 +339,11 @@ export async function getOrganizerProgramStats(
     }
   }
 
-  for (const donation of recentPeriodDonations) {
-    const eventDate = donation.paidAt ?? donation.createdAt;
-    const bucket = buckets.get(formatJakartaDateInput(eventDate));
+  for (const row of dailyRows) {
+    const bucket = buckets.get(row.dateKey);
     if (bucket) {
-      bucket.amount += Number(donation.amount.toString());
-      bucket.count += 1;
+      bucket.amount += Number(row.amount);
+      bucket.count += row.count;
     }
   }
 

@@ -65,6 +65,7 @@ const prismaRepo: OrganizerAlertsRepository = {
           title: true,
           endDate: true,
           updates: {
+            where: { isHidden: false },
             orderBy: { publishedAt: "desc" },
             take: 1,
             select: { publishedAt: true },
@@ -85,6 +86,7 @@ const prismaRepo: OrganizerAlertsRepository = {
             select: {
               title: true,
               updates: {
+                where: { isHidden: false },
                 orderBy: { publishedAt: "desc" },
                 take: 1,
                 select: { publishedAt: true },

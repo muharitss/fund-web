@@ -27,6 +27,7 @@ export interface OrganizerUpdateItem {
   rawContent: string;
   contentHtml: string;
   imageUrls: string[];
+  isHidden?: boolean;
   publishedAt: Date;
 }
 
@@ -196,57 +197,66 @@ export function OrganizerUpdateManager({
                       <p className="text-[11px] text-ink-500">
                         {formatDate(item.publishedAt, "long")}
                       </p>
-                      <h3 className="text-sm font-bold text-ink-900">{item.title}</h3>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <h3 className="text-sm font-bold text-ink-900">{item.title}</h3>
+                        {item.isHidden && (
+                          <span className="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-800">
+                            Disembunyikan Admin
+                          </span>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setConfirmDeleteId(null);
-                          setEditingId(item.id);
-                          setEditTitle(item.title);
-                          setEditContent(item.rawContent);
-                        }}
-                        aria-label="Edit kabar"
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-ink-700 hover:bg-slate-100"
-                      >
-                        <Pencil className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                      {confirmDeleteId === item.id ? (
-                        <div className="flex items-center gap-1">
-                          <form action={deleteAction}>
-                            <input type="hidden" name="programId" value={programId} />
-                            <input type="hidden" name="updateId" value={item.id} />
-                            <Button
-                              type="submit"
-                              size="sm"
-                              variant="danger"
-                              loading={deletePending}
-                            >
-                              Hapus
-                            </Button>
-                          </form>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled={deletePending}
-                            onClick={() => setConfirmDeleteId(null)}
-                          >
-                            Batal
-                          </Button>
-                        </div>
-                      ) : (
+                    {!item.isHidden && (
+                      <div className="flex items-center gap-1">
                         <button
                           type="button"
-                          onClick={() => setConfirmDeleteId(item.id)}
-                          aria-label="Hapus kabar"
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-danger hover:bg-red-50"
+                          onClick={() => {
+                            setConfirmDeleteId(null);
+                            setEditingId(item.id);
+                            setEditTitle(item.title);
+                            setEditContent(item.rawContent);
+                          }}
+                          aria-label="Edit kabar"
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-ink-700 hover:bg-slate-100"
                         >
-                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          <Pencil className="h-4 w-4" aria-hidden="true" />
                         </button>
-                      )}
-                    </div>
+                        {confirmDeleteId === item.id ? (
+                          <div className="flex items-center gap-1">
+                            <form action={deleteAction}>
+                              <input type="hidden" name="programId" value={programId} />
+                              <input type="hidden" name="updateId" value={item.id} />
+                              <Button
+                                type="submit"
+                                size="sm"
+                                variant="danger"
+                                loading={deletePending}
+                              >
+                                Hapus
+                              </Button>
+                            </form>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={deletePending}
+                              onClick={() => setConfirmDeleteId(null)}
+                            >
+                              Batal
+                            </Button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(item.id)}
+                            aria-label="Hapus kabar"
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-danger hover:bg-red-50"
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                   {item.imageUrls.length > 0 && (
                     <div className="grid grid-cols-2 gap-2">

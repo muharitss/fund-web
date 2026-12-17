@@ -96,10 +96,20 @@ export function LpjSubmissionForm({
             action={formAction}
             className="space-y-3"
           >
-            {editing && <input type="hidden" name="lpjId" value={editing.id} />}
+            {editing && (
+              <>
+                <input type="hidden" name="lpjId" value={editing.id} />
+                <input
+                  type="hidden"
+                  name="withdrawalId"
+                  value={editing.withdrawalId}
+                />
+              </>
+            )}
             <Select
               label="Pencairan PAID"
-              name="withdrawalId"
+              name={editing ? undefined : "withdrawalId"}
+              disabled={Boolean(editing)}
               defaultValue={editing?.withdrawalId ?? paidWithdrawals[0]?.id ?? ""}
               options={paidWithdrawals.map((w) => ({
                 value: w.id,

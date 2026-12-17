@@ -5,7 +5,11 @@ import {
 } from "@/features/organizers/services/organizer-profile";
 import { requireUser, UnauthorizedError } from "@/lib/auth/guards";
 import { isAllowedRequestOrigin } from "@/lib/security/origin";
-import { extractClientIp } from "@/lib/utils/rate-limit";
+import {
+  buildRateLimitExceededHeaders,
+  checkOrganizerDocumentAccessRateLimit,
+  extractClientIp,
+} from "@/lib/utils/rate-limit";
 
 export async function GET(
   request: Request,
@@ -13,10 +17,22 @@ export async function GET(
 ) {
   try {
     const user = await requireUser();
+    const ip = extractClientIp(request.headers);
+    const rateLimit = await checkOrganizerDocumentAccessRateLimit(user.id, ip);
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        {
+          error: `Terlalu banyak permintaan akses dokumen, coba lagi dalam ${rateLimit.retryAfterSeconds} detik.`,
+        },
+        {
+          status: 429,
+          headers: buildRateLimitExceededHeaders(rateLimit.retryAfterSeconds),
+        },
+      );
+    }
+
     const { id } = await context.params;
-    const result = await getOrganizerDocumentSignedUrl(user, id, {
-      ip: extractClientIp(request.headers),
-    });
+    const result = await getOrganizerDocumentSignedUrl(user, id, { ip });
 
     if (!result.ok) {
       return NextResponse.json(

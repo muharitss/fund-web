@@ -41,6 +41,7 @@ export default async function OrganizerProgramKabarPage({
           content: true,
           imageUrl: true,
           imageUrls: true,
+          isHidden: true,
           publishedAt: true,
         },
       },
@@ -85,6 +86,7 @@ export default async function OrganizerProgramKabarPage({
                 : u.imageUrl
                   ? [u.imageUrl]
                   : [],
+            isHidden: u.isHidden,
             publishedAt: u.publishedAt,
           }))}
         />

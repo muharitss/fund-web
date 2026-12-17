@@ -27,6 +27,18 @@ import {
   organizerProfileSchema,
 } from "@/lib/validations/organizer";
 
+export const DOCUMENT_RENEWAL_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+
+export function isDocumentRenewalEligible(
+  expiresAt: Date | null | undefined,
+  now: Date = new Date(),
+): boolean {
+  return (
+    expiresAt != null &&
+    expiresAt.getTime() <= now.getTime() + DOCUMENT_RENEWAL_WINDOW_MS
+  );
+}
+
 export function isVerifiedOrganizerUser(
   role: Role | null | undefined,
   verificationStatus: VerificationStatus | null | undefined,
@@ -254,6 +266,7 @@ const prismaRepo: OrganizerProfileRepository = {
         resourceType: true,
         mimeType: true,
         sizeBytes: true,
+        expiresAt: true,
         createdAt: true,
         organizer: {
           select: {
@@ -272,6 +285,7 @@ const prismaRepo: OrganizerProfileRepository = {
       resourceType: doc.resourceType,
       mimeType: doc.mimeType,
       sizeBytes: doc.sizeBytes,
+      expiresAt: doc.expiresAt,
       createdAt: doc.createdAt,
       organizerUserId: doc.organizer.userId,
       verificationStatus: doc.organizer.verificationStatus,
@@ -319,6 +333,7 @@ export interface OrganizerProfileDeps {
     resourceType: "image" | "raw";
     expiresInSeconds: number;
   }) => string;
+  now?: () => Date;
 }
 
 export async function getOrganizerProfileByUserId(
@@ -369,6 +384,18 @@ export async function upsertOrganizerProfile(
       statusCode: 409,
       message:
         "Profil sedang dalam proses verifikasi dan tidak dapat diubah sampai tinjauan selesai.",
+    };
+  }
+  if (
+    existing &&
+    existing.verificationStatus === VerificationStatus.APPROVED &&
+    (parsed.data.type !== existing.type || parsed.data.name !== existing.name)
+  ) {
+    return {
+      ok: false,
+      statusCode: 409,
+      message:
+        "Jenis dan nama organizer yang sudah terverifikasi tidak dapat diubah tanpa peninjauan ulang admin.",
     };
   }
 
@@ -437,10 +464,15 @@ export async function uploadOrganizerDocument(
     };
   }
 
-  if (
-    profile.verificationStatus !== VerificationStatus.DRAFT &&
-    profile.verificationStatus !== VerificationStatus.REJECTED
-  ) {
+  const now = (deps.now ?? (() => new Date()))();
+  const canEditStatus =
+    profile.verificationStatus === VerificationStatus.DRAFT ||
+    profile.verificationStatus === VerificationStatus.REJECTED;
+  const canRenewApproved =
+    profile.verificationStatus === VerificationStatus.APPROVED &&
+    profile.documents.some((doc) => isDocumentRenewalEligible(doc.expiresAt, now));
+
+  if (!canEditStatus && !canRenewApproved) {
     return {
       ok: false,
       statusCode: 409,
@@ -502,10 +534,15 @@ export async function deleteOrganizerDocument(
       message: "Anda tidak berhak menghapus dokumen ini.",
     };
   }
-  if (
-    doc.verificationStatus !== VerificationStatus.DRAFT &&
-    doc.verificationStatus !== VerificationStatus.REJECTED
-  ) {
+  const now = (deps.now ?? (() => new Date()))();
+  const canEditStatus =
+    doc.verificationStatus === VerificationStatus.DRAFT ||
+    doc.verificationStatus === VerificationStatus.REJECTED;
+  const canDeleteExpiredApproved =
+    doc.verificationStatus === VerificationStatus.APPROVED &&
+    isDocumentRenewalEligible(doc.expiresAt, now);
+
+  if (!canEditStatus && !canDeleteExpiredApproved) {
     return {
       ok: false,
       statusCode: 409,

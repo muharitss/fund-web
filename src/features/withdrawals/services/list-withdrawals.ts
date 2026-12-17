@@ -1,6 +1,14 @@
 import "server-only";
-import { Prisma, ProgramStatus, WithdrawalStatus } from "@prisma/client";
+import {
+  FundType,
+  LedgerEntryType,
+  Prisma,
+  ProgramCategoryType,
+  ProgramStatus,
+  WithdrawalStatus,
+} from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { formatMoneyCents, toMoneyCents } from "@/lib/utils/money";
 import { maskAccountNumber } from "../withdrawal-status";
 import { getProgramAvailableBalance } from "./get-available-balance";
 
@@ -41,21 +49,99 @@ export async function listOrganizerWithdrawalsData(organizerId: string) {
     }),
   ]);
 
-  const programsWithBalance = await Promise.all(
-    programs.map(async (program) => {
-      const balance = await getProgramAvailableBalance(
-        prisma,
-        program.id,
-        program.category.type,
-      );
-      return {
-        ...program,
-        availableBalance: balance.availableBalance,
-        netDonationLedger: balance.netDonationLedger,
-        reservedWithdrawals: balance.reservedWithdrawals,
-      };
-    }),
-  );
+  const donationIds: string[] = [];
+  const zakatIds: string[] = [];
+  const allIds: string[] = [];
+  for (const program of programs) {
+    allIds.push(program.id);
+    if (program.category.type === ProgramCategoryType.ZAKAT) {
+      zakatIds.push(program.id);
+    } else {
+      donationIds.push(program.id);
+    }
+  }
+
+  const [donationLedgers, zakatLedgers, withdrawalSums] = await Promise.all([
+    donationIds.length > 0
+      ? prisma.financialLedger.groupBy({
+          by: ["programId"],
+          where: {
+            programId: { in: donationIds },
+            fundType: FundType.DONATION,
+            entryType: {
+              in: [
+                LedgerEntryType.DONATION_IN,
+                LedgerEntryType.REFUND_OUT,
+                LedgerEntryType.ADJUSTMENT,
+              ],
+            },
+          },
+          _sum: { amount: true },
+        })
+      : Promise.resolve([]),
+    zakatIds.length > 0
+      ? prisma.financialLedger.groupBy({
+          by: ["programId"],
+          where: {
+            programId: { in: zakatIds },
+            fundType: FundType.ZAKAT,
+            entryType: {
+              in: [
+                LedgerEntryType.ZAKAT_IN,
+                LedgerEntryType.REFUND_OUT,
+                LedgerEntryType.ADJUSTMENT,
+              ],
+            },
+          },
+          _sum: { amount: true },
+        })
+      : Promise.resolve([]),
+    allIds.length > 0
+      ? prisma.withdrawal.groupBy({
+          by: ["programId"],
+          where: {
+            programId: { in: allIds },
+            status: {
+              in: [
+                WithdrawalStatus.PENDING,
+                WithdrawalStatus.APPROVED,
+                WithdrawalStatus.PAID,
+              ],
+            },
+          },
+          _sum: { amount: true },
+        })
+      : Promise.resolve([]),
+  ]);
+
+  const netLedgerByProgram = new Map<string, bigint>();
+  for (const row of [...donationLedgers, ...zakatLedgers]) {
+    if (!row.programId) continue;
+    netLedgerByProgram.set(
+      row.programId,
+      toMoneyCents(row._sum.amount?.toString() ?? "0"),
+    );
+  }
+
+  const reservedByProgram = new Map<string, bigint>();
+  for (const row of withdrawalSums) {
+    reservedByProgram.set(
+      row.programId,
+      toMoneyCents(row._sum.amount?.toString() ?? "0"),
+    );
+  }
+
+  const programsWithBalance = programs.map((program) => {
+    const netCents = netLedgerByProgram.get(program.id) ?? 0n;
+    const reservedCents = reservedByProgram.get(program.id) ?? 0n;
+    const availableCents = netCents > reservedCents ? netCents - reservedCents : 0n;
+    return {
+      ...program,
+      availableBalance: formatMoneyCents(availableCents),
+      netDonationLedger: formatMoneyCents(netCents),
+      reservedWithdrawals: formatMoneyCents(reservedCents),
+    };
+  });
 
   return {
     programs: programsWithBalance,

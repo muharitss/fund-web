@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { OrganizerMemberStatus } from "@prisma/client";
+import {
+  OrganizerMemberStatus,
+  OrganizerType,
+  Role,
+  VerificationStatus,
+} from "@prisma/client";
 import { BellRing, Bookmark } from "lucide-react";
 import { AccountHeader } from "@/components/account/account-header";
 import { CategoryGrid } from "@/components/account/category-grid";
@@ -19,6 +24,7 @@ import {
   getUnreadNotificationCount,
   listUserNotifications,
 } from "@/features/notifications/services/notifications";
+import { resolveOrganizerAccessForUser } from "@/features/organizers/services/organizer-members";
 import { getSiteSettings } from "@/features/settings/services/get-site-settings";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db/prisma";
@@ -53,7 +59,8 @@ export default async function AkunLandingPage() {
     notifications,
     unreadCount,
     organizerProfile,
-    teamMembership,
+    organizerAccess,
+    pendingTeamInviteCount,
     fundraiserProfile,
     settings,
   ] = await Promise.all([
@@ -63,15 +70,17 @@ export default async function AkunLandingPage() {
       where: { userId: data.user.id },
       select: { verificationStatus: true },
     }),
-    prisma.organizerMember.findFirst({
+    resolveOrganizerAccessForUser(data.user.id),
+    prisma.organizerMember.count({
       where: {
         userId: data.user.id,
-        status: {
-          in: [OrganizerMemberStatus.ACTIVE, OrganizerMemberStatus.INVITED],
+        status: OrganizerMemberStatus.INVITED,
+        organizer: {
+          type: OrganizerType.INSTITUTION,
+          verificationStatus: VerificationStatus.APPROVED,
+          user: { isActive: true },
         },
       },
-      orderBy: { createdAt: "desc" },
-      select: { status: true },
     }),
     prisma.fundraiserProfile.findUnique({
       where: { userId: data.user.id },
@@ -80,10 +89,22 @@ export default async function AkunLandingPage() {
     getSiteSettings(),
   ]);
 
+  const roleShortcuts = data.roleShortcuts.filter((shortcut) =>
+    shortcut.role === Role.ORGANIZER ? Boolean(organizerAccess) : true,
+  );
+  const organizerCardLink =
+    organizerAccess && !organizerAccess.isOwner
+      ? { href: "/organizer", label: "Portal Tim Organizer" }
+      : organizerProfile
+        ? { href: "/organizer/profil", label: "Profil Organizer" }
+        : pendingTeamInviteCount > 0
+          ? { href: "/organizer/tim", label: "Undangan Tim Organizer" }
+          : { href: "/organizer/daftar", label: "Daftar Organizer" };
+
   return (
     <div className="flex flex-1 flex-col">
       <div className="flex-1 space-y-5 px-4 py-4">
-        <AccountHeader user={data.user} roleShortcuts={data.roleShortcuts} />
+        <AccountHeader user={data.user} roleShortcuts={roleShortcuts} />
         <NotificationsCard items={notifications} unreadCount={unreadCount} />
         <DonationSummaryCard summary={data.summary} />
         <CategoryGrid />
@@ -107,26 +128,21 @@ export default async function AkunLandingPage() {
           </span>
           <span className="text-xs font-medium text-primary">Atur →</span>
         </Link>
+        {pendingTeamInviteCount > 0 && organizerCardLink.href !== "/organizer/tim" && (
+          <Link
+            href="/organizer/tim"
+            className="flex min-h-11 items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-sm font-semibold text-ink-900 hover:bg-emerald-100/70"
+          >
+            <span>Undangan Tim Operator ({pendingTeamInviteCount})</span>
+            <span className="text-xs font-medium text-primary">Tinjau →</span>
+          </Link>
+        )}
         <Card className="grid grid-cols-2 gap-2 p-3">
           <Link
-            href={
-              organizerProfile
-                ? "/organizer/profil"
-                : teamMembership?.status === OrganizerMemberStatus.ACTIVE
-                  ? "/organizer"
-                  : teamMembership?.status === OrganizerMemberStatus.INVITED
-                    ? "/organizer/tim"
-                    : "/organizer/daftar"
-            }
+            href={organizerCardLink.href}
             className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border-subtle bg-white px-3 text-center text-xs font-semibold text-ink-900 hover:bg-slate-50"
           >
-            {organizerProfile
-              ? "Profil Organizer"
-              : teamMembership?.status === OrganizerMemberStatus.ACTIVE
-                ? "Portal Tim Organizer"
-                : teamMembership?.status === OrganizerMemberStatus.INVITED
-                  ? "Undangan Tim Organizer"
-                  : "Daftar Organizer"}
+            {organizerCardLink.label}
           </Link>
           <Link
             href="/akun/fundraiser"

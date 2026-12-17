@@ -179,12 +179,7 @@ describe("Organizer Team RBAC (Co-Manager)", () => {
       {},
       {
         repo: {
-          findVerifiedOrganizerByUserId: async () => ({
-            id: "org-1",
-            userRole: Role.ORGANIZER,
-            verificationStatus: VerificationStatus.APPROVED,
-            memberRole: OrganizerMemberRole.FINANCE_VIEWER,
-          }),
+          resolveOrganizerAccess: async () => null,
           categoryExists: async () => true,
           slugExists: async () => false,
           createDraftProgram: async () => ({ id: "p-1", slug: "p-1" }),

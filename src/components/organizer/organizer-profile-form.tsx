@@ -37,6 +37,8 @@ export function OrganizerProfileForm({
   );
 
   const isLocked = profile?.verificationStatus === VerificationStatus.SUBMITTED;
+  const isIdentityLocked =
+    isLocked || profile?.verificationStatus === VerificationStatus.APPROVED;
   const statusMeta = profile
     ? VERIFICATION_STATUS_META[profile.verificationStatus]
     : null;
@@ -92,17 +94,23 @@ export function OrganizerProfileForm({
         <div className="flex items-start gap-2 rounded-lg bg-emerald-50 p-3 text-xs text-emerald-800">
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>
-            Akun organizer Anda terverifikasi. Anda dapat membuat dan mengajukan program donasi.
+            Akun organizer Anda terverifikasi. Anda dapat membuat dan mengajukan program donasi. Jenis dan nama resmi organizer dikunci setelah verifikasi.
           </span>
         </div>
       )}
 
       <form action={action} className="space-y-3.5">
+        {profile && !isLocked && isIdentityLocked && (
+          <>
+            <input type="hidden" name="type" value={profile.type} />
+            <input type="hidden" name="name" value={profile.name} />
+          </>
+        )}
         <Select
           label="Jenis Organizer"
           name="type"
           defaultValue={profile?.type ?? OrganizerType.INDIVIDUAL}
-          disabled={isLocked}
+          disabled={isIdentityLocked}
           error={state.fieldErrors?.type}
           options={[
             { value: OrganizerType.INDIVIDUAL, label: "Perorangan" },
@@ -117,7 +125,7 @@ export function OrganizerProfileForm({
           required
           minLength={3}
           maxLength={120}
-          disabled={isLocked}
+          disabled={isIdentityLocked}
           error={state.fieldErrors?.name}
           placeholder="Contoh: Yayasan Cahaya Amanah"
         />

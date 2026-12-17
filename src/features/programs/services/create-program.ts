@@ -1,15 +1,8 @@
 import "server-only";
-import {
-  AuditActorType,
-  OrganizerMemberRole,
-  ProgramStatus,
-  Role,
-  VerificationStatus,
-} from "@prisma/client";
+import { AuditActorType, ProgramStatus } from "@prisma/client";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
-import { hasOrganizerPermission } from "@/features/organizers/services/organizer-members";
-import { isVerifiedOrganizerUser } from "@/features/organizers/services/organizer-profile";
+import { resolveOrganizerAccessForUser } from "@/features/organizers/services/organizer-members";
 import {
   deleteCloudinaryAsset,
   type CloudinaryUploadResult,
@@ -26,7 +19,6 @@ import {
 import { syncProgramPackagesInTx } from "./program-packages";
 import {
   extractZodFieldErrors,
-  findVerifiedOrganizerByUserId,
   isPrismaUniqueViolation,
   uploadProgramCover,
   type CoverUploadInput,
@@ -35,12 +27,7 @@ import {
 export type { CoverUploadInput };
 
 export interface CreateProgramRepository {
-  findVerifiedOrganizerByUserId(userId: string): Promise<{
-    id: string;
-    userRole: Role;
-    verificationStatus: VerificationStatus;
-    memberRole?: OrganizerMemberRole;
-  } | null>;
+  resolveOrganizerAccess(userId: string): Promise<{ organizerId: string } | null>;
   categoryExists(categoryId: string): Promise<boolean>;
   slugExists(slug: string): Promise<boolean>;
   createDraftProgram(input: {
@@ -63,7 +50,10 @@ export interface CreateProgramRepository {
 }
 
 const prismaRepo: CreateProgramRepository = {
-  findVerifiedOrganizerByUserId,
+  resolveOrganizerAccess: async (userId) => {
+    const access = await resolveOrganizerAccessForUser(userId, "MANAGE_PROGRAMS");
+    return access ? { organizerId: access.organizerId } : null;
+  },
   categoryExists: async (categoryId) => {
     const found = await prisma.programCategory.findUnique({
       where: { id: categoryId },
@@ -148,21 +138,15 @@ export async function createOrganizerProgram(
   } = {},
 ): Promise<CreateProgramResult> {
   const repo = deps.repo ?? prismaRepo;
-  const organizer = await repo.findVerifiedOrganizerByUserId(userId);
-  if (
-    !organizer ||
-    !isVerifiedOrganizerUser(organizer.userRole, organizer.verificationStatus) ||
-    !hasOrganizerPermission(
-      organizer.memberRole ?? OrganizerMemberRole.OWNER,
-      "MANAGE_PROGRAMS",
-    )
-  ) {
+  const access = await repo.resolveOrganizerAccess(userId);
+  if (!access) {
     return {
       ok: false,
       statusCode: 403,
       message: "Hanya organizer atau editor program terverifikasi yang dapat membuat program.",
     };
   }
+  const organizerId = access.organizerId;
 
   const parsed = saveProgramSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -197,7 +181,7 @@ export async function createOrganizerProgram(
   let coverImageUrl = "";
   let coverImagePublicId: string | null = null;
   if (coverFile) {
-    const uploaded = await uploadProgramCover(coverFile, organizer.id, deps);
+    const uploaded = await uploadProgramCover(coverFile, organizerId, deps);
     if (!uploaded.ok) {
       return uploaded;
     }
@@ -218,7 +202,7 @@ export async function createOrganizerProgram(
       );
       try {
         const created = await repo.createDraftProgram({
-          organizerId: organizer.id,
+          organizerId,
           userId,
           slug,
           title: parsed.data.title,

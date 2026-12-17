@@ -30,13 +30,18 @@ import {
 } from "@/lib/cloudinary/upload";
 import { prisma } from "@/lib/db/prisma";
 import { formatMoneyCents, toMoneyCents } from "@/lib/utils/money";
-import { sanitizeHtml } from "@/lib/utils/sanitize";
 import {
   approveLpjSchema,
   MAX_LPJ_EVIDENCE_FILES,
   organizerLpjSchema,
   requestLpjRevisionSchema,
 } from "@/lib/validations/organizer-lpj";
+
+class LpjStatusConflictError extends Error {
+  constructor() {
+    super("LPJ sudah diproses oleh permintaan lain.");
+  }
+}
 
 export interface LpjEvidenceFileInput {
   type: string;
@@ -256,145 +261,168 @@ const prismaRepo: OrganizerLpjRepository = {
       return saved;
     }),
 
-  approveAndPublishInTx: (input) =>
-    prisma.$transaction(async (tx) => {
-      const lpj = await tx.organizerLPJSubmission.findUnique({
-        where: { id: input.lpjId },
-        include: {
-          withdrawal: { select: { id: true, status: true } },
-          program: { select: { id: true, category: { select: { type: true } } } },
-          organizer: { select: { userId: true } },
-        },
-      });
-      if (!lpj) {
-        return { ok: false as const, statusCode: 404 as const, message: "Pengajuan LPJ tidak ditemukan." };
-      }
-      if (lpj.status !== OrganizerLPJStatus.SUBMITTED) {
+  approveAndPublishInTx: async (input) => {
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const lpjRef = await tx.organizerLPJSubmission.findUnique({
+          where: { id: input.lpjId },
+          select: { id: true, programId: true },
+        });
+        if (!lpjRef) {
+          return { ok: false as const, statusCode: 404 as const, message: "Pengajuan LPJ tidak ditemukan." };
+        }
+
+        await tx.$queryRaw`SELECT id FROM "programs" WHERE id = ${lpjRef.programId} FOR UPDATE`;
+
+        const lpj = await tx.organizerLPJSubmission.findUnique({
+          where: { id: lpjRef.id },
+          include: {
+            withdrawal: { select: { id: true, status: true } },
+            program: { select: { id: true, category: { select: { type: true } } } },
+            organizer: { select: { userId: true } },
+          },
+        });
+        if (!lpj) {
+          return { ok: false as const, statusCode: 404 as const, message: "Pengajuan LPJ tidak ditemukan." };
+        }
+        if (lpj.status !== OrganizerLPJStatus.SUBMITTED) {
+          return {
+            ok: false as const,
+            statusCode: 409 as const,
+            message: "Hanya LPJ berstatus Menunggu Review yang dapat disetujui.",
+          };
+        }
+        if (lpj.withdrawal.status !== WithdrawalStatus.PAID) {
+          return {
+            ok: false as const,
+            statusCode: 409 as const,
+            message: "Pencairan terkait belum berstatus PAID.",
+          };
+        }
+
+        const [paidAgg, distAgg] = await Promise.all([
+          tx.withdrawal.aggregate({
+            where: { programId: lpj.programId, status: WithdrawalStatus.PAID },
+            _sum: { amount: true },
+          }),
+          tx.distribution.aggregate({
+            where: { programId: lpj.programId },
+            _sum: { amount: true },
+          }),
+        ]);
+
+        const totalPaidCents = toMoneyCents(paidAgg._sum.amount?.toString() ?? "0");
+        const totalDistCents = toMoneyCents(distAgg._sum.amount?.toString() ?? "0");
+        const realizedCents = toMoneyCents(lpj.realizedAmount.toString());
+
+        if (totalDistCents + realizedCents > totalPaidCents) {
+          const remaining = totalPaidCents > totalDistCents
+            ? formatMoneyCents(totalPaidCents - totalDistCents)
+            : "0";
+          return {
+            ok: false as const,
+            statusCode: 409 as const,
+            message: `Realisasi LPJ melebihi sisa dana pencairan PAID yang belum dilaporkan (sisa: Rp ${remaining}).`,
+          };
+        }
+
+        const fundType =
+          lpj.program.category.type === ProgramCategoryType.ZAKAT
+            ? FundType.ZAKAT
+            : FundType.DONATION;
+
+        const distribution = await tx.distribution.create({
+          data: {
+            programId: lpj.programId,
+            withdrawalId: lpj.withdrawalId,
+            amount: lpj.realizedAmount,
+            distributedAt: lpj.distributedAt,
+            recipientDescription: lpj.recipientDescription,
+            description: lpj.activitySummary,
+            fundType,
+            createdById: input.actorId,
+          },
+          select: { id: true },
+        });
+
+        const report = await tx.distributionReport.create({
+          data: {
+            programId: lpj.programId,
+            title: lpj.title,
+            summary: lpj.activitySummary,
+            periodStart: lpj.distributedAt,
+            periodEnd: lpj.distributedAt,
+            totalDistributed: lpj.realizedAmount,
+            status: DistributionReportStatus.PUBLISHED,
+            publishedAt: input.now,
+            attachmentUrls: parseStoredUrls(lpj.evidenceUrls),
+            createdById: input.actorId,
+            items: {
+              create: [{ distributionId: distribution.id }],
+            },
+          },
+          select: { id: true },
+        });
+
+        const claimed = await tx.organizerLPJSubmission.updateMany({
+          where: { id: lpj.id, status: OrganizerLPJStatus.SUBMITTED },
+          data: {
+            status: OrganizerLPJStatus.APPROVED,
+            revisionNote: null,
+            reviewedById: input.actorId,
+            reviewedAt: input.now,
+            distributionId: distribution.id,
+            distributionReportId: report.id,
+          },
+        });
+        if (claimed.count !== 1) {
+          throw new LpjStatusConflictError();
+        }
+
+        await writeAuditLog(tx, {
+          actorId: input.actorId,
+          actorType: AuditActorType.ADMIN,
+          action: AUDIT_ACTIONS.LPJ_APPROVED_AND_PUBLISHED,
+          entityType: "OrganizerLPJSubmission",
+          entityId: lpj.id,
+          before: { status: OrganizerLPJStatus.SUBMITTED },
+          after: {
+            status: OrganizerLPJStatus.APPROVED,
+            distributionId: distribution.id,
+            distributionReportId: report.id,
+            realizedAmount: lpj.realizedAmount.toString(),
+          },
+          ip: input.ip ?? null,
+        });
+
+        await createNotification(tx, {
+          userId: lpj.organizer.userId,
+          type: "LPJ_APPROVED",
+          category: NotificationCategory.PROGRAM_UPDATE,
+          title: "LPJ Disetujui & Dipublikasikan",
+          body: `Laporan "${lpj.title}" telah disetujui admin dan terbit sebagai laporan penyaluran publik.`,
+          actionUrl: "/organizer/pencairan",
+        });
+
         return {
-          ok: false as const,
-          statusCode: 409 as const,
-          message: "Hanya LPJ berstatus Menunggu Review yang dapat disetujui.",
-        };
-      }
-      if (lpj.withdrawal.status !== WithdrawalStatus.PAID) {
-        return {
-          ok: false as const,
-          statusCode: 409 as const,
-          message: "Pencairan terkait belum berstatus PAID.",
-        };
-      }
-
-      await tx.$queryRaw`SELECT id FROM "programs" WHERE id = ${lpj.programId} FOR UPDATE`;
-
-      const [paidAgg, distAgg] = await Promise.all([
-        tx.withdrawal.aggregate({
-          where: { programId: lpj.programId, status: WithdrawalStatus.PAID },
-          _sum: { amount: true },
-        }),
-        tx.distribution.aggregate({
-          where: { programId: lpj.programId },
-          _sum: { amount: true },
-        }),
-      ]);
-
-      const totalPaidCents = toMoneyCents(paidAgg._sum.amount?.toString() ?? "0");
-      const totalDistCents = toMoneyCents(distAgg._sum.amount?.toString() ?? "0");
-      const realizedCents = toMoneyCents(lpj.realizedAmount.toString());
-
-      if (totalDistCents + realizedCents > totalPaidCents) {
-        const remaining = totalPaidCents > totalDistCents
-          ? formatMoneyCents(totalPaidCents - totalDistCents)
-          : "0";
-        return {
-          ok: false as const,
-          statusCode: 409 as const,
-          message: `Realisasi LPJ melebihi sisa dana pencairan PAID yang belum dilaporkan (sisa: Rp ${remaining}).`,
-        };
-      }
-
-      const fundType =
-        lpj.program.category.type === ProgramCategoryType.ZAKAT
-          ? FundType.ZAKAT
-          : FundType.DONATION;
-
-      const distribution = await tx.distribution.create({
-        data: {
-          programId: lpj.programId,
-          withdrawalId: lpj.withdrawalId,
-          amount: lpj.realizedAmount,
-          distributedAt: lpj.distributedAt,
-          recipientDescription: lpj.recipientDescription,
-          description: lpj.activitySummary,
-          fundType,
-          createdById: input.actorId,
-        },
-        select: { id: true },
-      });
-
-      const report = await tx.distributionReport.create({
-        data: {
+          ok: true as const,
+          distributionId: distribution.id,
+          distributionReportId: report.id,
           programId: lpj.programId,
           title: lpj.title,
-          summary: lpj.activitySummary,
-          periodStart: lpj.distributedAt,
-          periodEnd: lpj.distributedAt,
-          totalDistributed: lpj.realizedAmount,
-          status: DistributionReportStatus.PUBLISHED,
-          publishedAt: input.now,
-          attachmentUrls: parseStoredUrls(lpj.evidenceUrls),
-          createdById: input.actorId,
-          items: {
-            create: [{ distributionId: distribution.id }],
-          },
-        },
-        select: { id: true },
+        };
       });
-
-      await tx.organizerLPJSubmission.update({
-        where: { id: lpj.id },
-        data: {
-          status: OrganizerLPJStatus.APPROVED,
-          revisionNote: null,
-          reviewedById: input.actorId,
-          reviewedAt: input.now,
-          distributionId: distribution.id,
-          distributionReportId: report.id,
-        },
-      });
-
-      await writeAuditLog(tx, {
-        actorId: input.actorId,
-        actorType: AuditActorType.ADMIN,
-        action: AUDIT_ACTIONS.LPJ_APPROVED_AND_PUBLISHED,
-        entityType: "OrganizerLPJSubmission",
-        entityId: lpj.id,
-        before: { status: OrganizerLPJStatus.SUBMITTED },
-        after: {
-          status: OrganizerLPJStatus.APPROVED,
-          distributionId: distribution.id,
-          distributionReportId: report.id,
-          realizedAmount: lpj.realizedAmount.toString(),
-        },
-        ip: input.ip ?? null,
-      });
-
-      await createNotification(tx, {
-        userId: lpj.organizer.userId,
-        type: "LPJ_APPROVED",
-        category: NotificationCategory.PROGRAM_UPDATE,
-        title: "LPJ Disetujui & Dipublikasikan",
-        body: `Laporan "${lpj.title}" telah disetujui admin dan terbit sebagai laporan penyaluran publik.`,
-        actionUrl: "/organizer/pencairan",
-      });
-
-      return {
-        ok: true as const,
-        distributionId: distribution.id,
-        distributionReportId: report.id,
-        programId: lpj.programId,
-        title: lpj.title,
-      };
-    }),
+    } catch (error) {
+      if (error instanceof LpjStatusConflictError) {
+        return {
+          ok: false as const,
+          statusCode: 409 as const,
+          message: "LPJ sudah diproses oleh permintaan lain.",
+        };
+      }
+      throw error;
+    }
+  },
 
   requestRevisionInTx: (input) =>
     prisma.$transaction(async (tx) => {
@@ -551,6 +579,33 @@ export async function saveOrSubmitOrganizerLpj(
     };
   }
 
+  if (
+    parsed.data.submitNow &&
+    parsed.data.evidenceUrls.length + evidenceFiles.length === 0
+  ) {
+    return {
+      ok: false,
+      statusCode: 400,
+      message: "Unggah atau sertakan minimal 1 bukti penyaluran sebelum mengirim LPJ.",
+      fieldErrors: { evidenceUrls: "Minimal 1 bukti penyaluran wajib dilampirkan." },
+    };
+  }
+
+  const { totalPaidWithdrawalsCents, usedOrPendingCents } =
+    await repo.getProgramLpjCeilingCents(withdrawal.programId, parsed.data.lpjId);
+  const realizedCents = toMoneyCents(parsed.data.realizedAmount);
+  if (usedOrPendingCents + realizedCents > totalPaidWithdrawalsCents) {
+    const remaining =
+      totalPaidWithdrawalsCents > usedOrPendingCents
+        ? formatMoneyCents(totalPaidWithdrawalsCents - usedOrPendingCents)
+        : "0";
+    return {
+      ok: false,
+      statusCode: 409,
+      message: `Nominal realisasi melebihi sisa dana pencairan PAID program yang belum ber-LPJ (sisa dapat dilaporkan: Rp ${remaining}).`,
+    };
+  }
+
   const uploadedUrls: string[] = [];
   const uploadedPublicIds: string[] = [];
 
@@ -593,30 +648,6 @@ export async function saveOrSubmitOrganizerLpj(
   }
 
   const combinedUrls = [...parsed.data.evidenceUrls, ...uploadedUrls];
-  if (parsed.data.submitNow && combinedUrls.length === 0) {
-    return {
-      ok: false,
-      statusCode: 400,
-      message: "Unggah atau sertakan minimal 1 bukti penyaluran sebelum mengirim LPJ.",
-      fieldErrors: { evidenceUrls: "Minimal 1 bukti penyaluran wajib dilampirkan." },
-    };
-  }
-
-  const { totalPaidWithdrawalsCents, usedOrPendingCents } =
-    await repo.getProgramLpjCeilingCents(withdrawal.programId, parsed.data.lpjId);
-  const realizedCents = toMoneyCents(parsed.data.realizedAmount);
-  if (usedOrPendingCents + realizedCents > totalPaidWithdrawalsCents) {
-    const remaining =
-      totalPaidWithdrawalsCents > usedOrPendingCents
-        ? formatMoneyCents(totalPaidWithdrawalsCents - usedOrPendingCents)
-        : "0";
-    return {
-      ok: false,
-      statusCode: 409,
-      message: `Nominal realisasi melebihi sisa dana pencairan PAID program yang belum ber-LPJ (sisa dapat dilaporkan: Rp ${remaining}).`,
-    };
-  }
-
   const nextStatus = parsed.data.submitNow
     ? OrganizerLPJStatus.SUBMITTED
     : OrganizerLPJStatus.DRAFT;
@@ -632,7 +663,7 @@ export async function saveOrSubmitOrganizerLpj(
       realizedAmount: parsed.data.realizedAmount,
       distributedAt: parsed.data.distributedAt,
       recipientDescription: parsed.data.recipientDescription,
-      activitySummary: sanitizeHtml(parsed.data.activitySummary),
+      activitySummary: parsed.data.activitySummary,
       evidenceUrls: combinedUrls,
       evidencePublicIds: [...existingPublicIds, ...uploadedPublicIds],
       nextStatus,

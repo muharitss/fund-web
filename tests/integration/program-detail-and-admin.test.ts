@@ -2,7 +2,6 @@ import {
   ProgramCategoryType,
   ProgramStatus,
   Role,
-  VerificationStatus,
 } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -263,11 +262,7 @@ describe("program detail, admin moderation, Jakarta boundaries, and conflict saf
     let createCalls = 0;
 
     const createRepo: CreateProgramRepository = {
-      findVerifiedOrganizerByUserId: async () => ({
-        id: "org_1",
-        userRole: Role.ORGANIZER,
-        verificationStatus: VerificationStatus.APPROVED,
-      }),
+      resolveOrganizerAccess: async () => ({ organizerId: "org_1" }),
       categoryExists: async () => true,
       slugExists: async () => false,
       createDraftProgram: async (input) => {

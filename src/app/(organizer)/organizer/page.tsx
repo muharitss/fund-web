@@ -31,11 +31,17 @@ export default async function OrganizerDashboardPage() {
     getOrganizerOperationalAlerts(organizer.id),
   ]);
 
+  const visibleAlerts = alerts.filter((alert) => {
+    if (alert.kind === "DOCUMENT_EXPIRY") return isOwner;
+    if (alert.kind === "WITHDRAWAL_REPORT_OVERDUE") return canViewFinance;
+    return true;
+  });
+
   return (
     <div className="space-y-4 px-4 py-4">
-      {alerts.length > 0 && (
+      {visibleAlerts.length > 0 && (
         <div className="space-y-2" aria-label="Peringatan operasional organizer">
-          {alerts.map((alert) => {
+          {visibleAlerts.map((alert) => {
             const isDanger = alert.severity === "danger";
             return (
               <Card

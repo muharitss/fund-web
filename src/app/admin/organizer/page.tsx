@@ -5,6 +5,7 @@ import { requireAdminPagePermission } from "@/lib/auth/guards";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { UrlPagination } from "@/components/shared/url-pagination";
 import { VERIFICATION_STATUS_META } from "@/config/program";
 import { listOrganizerApplications } from "@/features/organizers/services/review-organizer";
 import { formatDate } from "@/lib/utils/format";
@@ -40,12 +41,22 @@ export default async function AdminOrganizerListPage({
   const rawDocStatus = Array.isArray(rawSearch.docStatus)
     ? rawSearch.docStatus[0]
     : rawSearch.docStatus;
+  const rawPage = Array.isArray(rawSearch.halaman)
+    ? rawSearch.halaman[0]
+    : rawSearch.halaman;
   const parsedStatus = verificationStatusFilterSchema.safeParse(rawStatus);
   const parsedDocStatus = documentExpiryFilterSchema.safeParse(rawDocStatus);
   const activeStatus = parsedStatus.success ? parsedStatus.data : undefined;
   const activeDocStatus = parsedDocStatus.success ? parsedDocStatus.data : undefined;
+  const page = Math.max(1, Number.parseInt(rawPage ?? "1", 10) || 1);
 
-  const items = await listOrganizerApplications(activeStatus, activeDocStatus);
+  const list = await listOrganizerApplications({
+    status: activeStatus,
+    docStatus: activeDocStatus,
+    page,
+    pageSize: 20,
+  });
+  const items = list.items;
 
   return (
     <div className="space-y-4">
@@ -157,6 +168,14 @@ export default async function AdminOrganizerListPage({
             </tbody>
           </table>
         </Card>
+      )}
+
+      {list.totalPages > 1 && (
+        <UrlPagination
+          page={list.page}
+          totalPages={list.totalPages}
+          paramName="halaman"
+        />
       )}
     </div>
   );

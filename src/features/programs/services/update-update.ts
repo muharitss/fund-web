@@ -12,6 +12,7 @@ export interface EditableUpdateRecord {
   programId: string;
   title: string;
   content: string;
+  isHidden?: boolean;
   programOrganizerId: string | null;
   programStatus: ProgramStatus;
 }
@@ -37,6 +38,7 @@ const prismaRepo: UpdateProgramUpdateRepository = {
         programId: true,
         title: true,
         content: true,
+        isHidden: true,
         program: {
           select: { organizerId: true, status: true },
         },
@@ -48,6 +50,7 @@ const prismaRepo: UpdateProgramUpdateRepository = {
       programId: row.programId,
       title: row.title,
       content: row.content,
+      isHidden: row.isHidden,
       programOrganizerId: row.program.organizerId,
       programStatus: row.program.status,
     };
@@ -110,6 +113,14 @@ export async function updateProgramUpdate(
       ok: false,
       statusCode: 409,
       message: "Kabar hanya dapat diubah pada program yang aktif atau selesai.",
+    };
+  }
+  if (existing.isHidden) {
+    return {
+      ok: false,
+      statusCode: 409,
+      message:
+        "Kabar yang sedang disembunyikan oleh admin tidak dapat diubah.",
     };
   }
 

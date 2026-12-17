@@ -16,11 +16,13 @@ const mockAuthState = vi.hoisted(() => ({
   user: null as { id: string; role: Role } | null,
   withdrawal: {
     id: "wd_1",
+    organizerId: "org_1",
     proofStorageKey: "fund-zakat/private/withdrawal-proofs/proof_1",
     proofResourceType: "image",
     organizer: { userId: "org_owner_1" },
   } as {
     id: string;
+    organizerId?: string;
     proofStorageKey: string | null;
     proofResourceType: string | null;
     organizer: { userId: string };
@@ -73,6 +75,9 @@ vi.mock("@/lib/auth/guards", () => {
 
 vi.mock("@/lib/db/prisma", () => ({
   prisma: {
+    user: {
+      findUnique: async () => null,
+    },
     withdrawal: {
       findUnique: async () => mockAuthState.withdrawal,
     },

@@ -2,6 +2,7 @@ import { AuditActorType } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
+import { resolveOrganizerAccessForUser } from "@/features/organizers/services/organizer-members";
 import {
   ForbiddenError,
   requireAdminPermission,
@@ -32,6 +33,7 @@ export async function GET(
       where: { id },
       select: {
         id: true,
+        organizerId: true,
         proofStorageKey: true,
         proofResourceType: true,
         organizer: { select: { userId: true } },
@@ -47,7 +49,15 @@ export async function GET(
 
     const isOwner = withdrawal.organizer.userId === user.id;
     const isAdmin = hasAdminPermission(user, "FINANCE_VIEW");
+    let isFinanceTeam = false;
     if (!isOwner && !isAdmin) {
+      const teamAccess = await resolveOrganizerAccessForUser(
+        user.id,
+        "VIEW_FINANCE",
+      );
+      isFinanceTeam = teamAccess?.organizerId === withdrawal.organizerId;
+    }
+    if (!isOwner && !isAdmin && !isFinanceTeam) {
       return NextResponse.json({ error: "Akses ditolak." }, { status: 403 });
     }
 
