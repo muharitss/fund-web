@@ -124,7 +124,7 @@ const prismaRepo: AdjustmentRepository = {
         if (input.programId) {
           await tx.$queryRaw`SELECT id FROM "programs" WHERE id = ${input.programId} FOR UPDATE`;
         } else {
-          await tx.$queryRaw`SELECT pg_advisory_xact_lock(742001)`;
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(742001)`;
         }
 
         const currentAgg = await tx.financialLedger.aggregate({
