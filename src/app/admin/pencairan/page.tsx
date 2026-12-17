@@ -5,8 +5,10 @@ import { DataTable, type DataTableColumn } from "@/components/admin/data-table";
 import { FilterBar } from "@/components/admin/filter-bar";
 import { PageHeader } from "@/components/admin/page-header";
 import { StatusBadge } from "@/components/admin/status-badge";
+import { WithdrawalProofModalButton } from "@/components/admin/withdrawal-proof-modal-button";
 import { listAdminWithdrawals } from "@/features/withdrawals/services/list-withdrawals";
 import { requireAdminPagePermission } from "@/lib/auth/guards";
+import { isCloudinaryConfigured } from "@/lib/cloudinary/upload";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +35,7 @@ export default async function AdminWithdrawalsPage({
   const page = Math.max(1, Number(typeof raw.page === "string" ? raw.page : 1) || 1);
 
   const data = await listAdminWithdrawals({ q, status, page });
+  const cloudinaryEnabled = isCloudinaryConfigured();
 
   const columns: DataTableColumn<WithdrawalRow>[] = [
     {
@@ -83,12 +86,23 @@ export default async function AdminWithdrawalsPage({
       key: "action",
       header: "Aksi",
       render: (row) => (
-        <Link
-          href={`/admin/pencairan/${row.id}`}
-          className="inline-flex min-h-9 items-center rounded-lg border border-border-subtle px-3 text-xs font-semibold text-ink-900 hover:bg-slate-100"
-        >
-          Tinjau
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          {row.hasProof && cloudinaryEnabled && (
+            <WithdrawalProofModalButton
+              withdrawalId={row.id}
+              label="Bukti"
+              title={`Bukti Transfer · ${row.program.title}`}
+              variant="outline"
+              className="min-h-9 rounded-lg px-2.5"
+            />
+          )}
+          <Link
+            href={`/admin/pencairan/${row.id}`}
+            className="inline-flex min-h-9 items-center rounded-lg border border-border-subtle px-3 text-xs font-semibold text-ink-900 hover:bg-slate-100"
+          >
+            Tinjau
+          </Link>
+        </div>
       ),
     },
   ];

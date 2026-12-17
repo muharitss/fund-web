@@ -163,6 +163,9 @@ describe("keamanan upload, CSRF origin, header keamanan, dan error handling", ()
     expect(csp).toContain("https://app.sandbox.midtrans.com");
     expect(csp).toContain("https://app.midtrans.com");
     expect(csp).toContain("https://res.cloudinary.com");
+    expect(csp).toContain(
+      "img-src 'self' data: blob: https://res.cloudinary.com https://api.cloudinary.com",
+    );
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).not.toContain("'unsafe-eval'");
     expect(prodMap.get("Strict-Transport-Security")).toContain("max-age=31536000");

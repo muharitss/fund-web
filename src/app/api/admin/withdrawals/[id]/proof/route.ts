@@ -66,10 +66,11 @@ export async function GET(
     }
 
     const expiresInSeconds = 120;
+    const resourceType: "image" | "raw" =
+      withdrawal.proofResourceType === "raw" ? "raw" : "image";
     const url = generateSignedPrivateDocumentUrl({
       publicId: withdrawal.proofStorageKey,
-      resourceType:
-        withdrawal.proofResourceType === "raw" ? "raw" : "image",
+      resourceType,
       expiresInSeconds,
     });
 
@@ -84,7 +85,7 @@ export async function GET(
     });
 
     return NextResponse.json(
-      { url, expiresInSeconds },
+      { url, resourceType, expiresInSeconds },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {

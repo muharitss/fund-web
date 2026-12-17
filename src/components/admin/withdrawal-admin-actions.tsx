@@ -3,8 +3,9 @@
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { WithdrawalStatus } from "@prisma/client";
-import { ExternalLink, Upload } from "lucide-react";
+import { Upload } from "lucide-react";
 import { ConfirmDialog } from "@/components/admin/confirm-dialog";
+import { WithdrawalProofModalButton } from "@/components/admin/withdrawal-proof-modal-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -72,16 +73,6 @@ export function WithdrawalAdminActions({
     } finally {
       setUploadLoading(false);
     }
-  }
-
-  async function handleOpenProof() {
-    const res = await fetch(`/api/admin/withdrawals/${withdrawalId}/proof`);
-    const data = (await res.json()) as { url?: string; error?: string };
-    if (!res.ok || !data.url) {
-      setFeedback({ ok: false, message: data.error ?? "Gagal membuka bukti." });
-      return;
-    }
-    window.open(data.url, "_blank", "noopener,noreferrer");
   }
 
   return (
@@ -189,15 +180,10 @@ export function WithdrawalAdminActions({
               </label>
 
               {hasProof && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => void handleOpenProof()}
-                >
-                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Buka Bukti Privat</span>
-                </Button>
+                <WithdrawalProofModalButton
+                  withdrawalId={withdrawalId}
+                  label="Lihat Bukti Transfer"
+                />
               )}
             </div>
           )}

@@ -117,6 +117,9 @@ vi.mock("@/lib/cloudinary/upload", async () => {
 describe("Cloudinary asset config & private access", () => {
   beforeEach(() => {
     mockAuthState.user = null;
+    if (mockAuthState.withdrawal) {
+      mockAuthState.withdrawal.proofResourceType = "image";
+    }
     mockAuthState.auditCalls.length = 0;
   });
 
@@ -183,12 +186,27 @@ describe("Cloudinary asset config & private access", () => {
     expect(ownerRes.headers.get("Cache-Control")).toBe("no-store");
     const ownerJson = (await ownerRes.json()) as {
       url: string;
+      resourceType: string;
       expiresInSeconds: number;
     };
     expect(ownerJson.url).toContain("type=authenticated");
     expect(ownerJson.url).toContain("signature=");
+    expect(ownerJson.resourceType).toBe("image");
     expect(ownerJson.expiresInSeconds).toBeLessThanOrEqual(300);
     expect(mockAuthState.auditCalls).toHaveLength(1);
+
+    mockAuthState.withdrawal!.proofResourceType = "raw";
+    const rawRes = await GET(
+      new Request("https://example.org/api/admin/withdrawals/wd_1/proof"),
+      { params: Promise.resolve({ id: "wd_1" }) },
+    );
+    expect(rawRes.status).toBe(200);
+    const rawJson = (await rawRes.json()) as {
+      url: string;
+      resourceType: string;
+    };
+    expect(rawJson.resourceType).toBe("raw");
+    expect(rawJson.url).toContain("/raw/download?");
 
     const directSigned = generateSignedPrivateDocumentUrl(
       {

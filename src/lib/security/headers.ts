@@ -16,7 +16,7 @@ export function buildContentSecurityPolicy(isProd: boolean): string {
     "default-src 'self'",
     `script-src ${scriptSrc}`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https://res.cloudinary.com",
+    "img-src 'self' data: blob: https://res.cloudinary.com https://api.cloudinary.com",
     "font-src 'self' data:",
     "connect-src 'self' https://app.sandbox.midtrans.com https://app.midtrans.com https://api.sandbox.midtrans.com https://api.midtrans.com https://api.cloudinary.com",
     "frame-src 'self' https://app.sandbox.midtrans.com https://app.midtrans.com",
