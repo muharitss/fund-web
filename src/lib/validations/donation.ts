@@ -20,6 +20,68 @@ export function normalizeIndonesianPhone(input: string): string {
   return sanitizePlainText(input).replace(/[\s()-]/g, "");
 }
 
+const DONOR_EMAIL_MAX_LENGTH = 120;
+const PHONE_CANDIDATE_REGEX = /^[+\d\s()-]+$/;
+const DONOR_EMAIL_SCHEMA = z
+  .string()
+  .max(DONOR_EMAIL_MAX_LENGTH, `Email maksimal ${DONOR_EMAIL_MAX_LENGTH} karakter`)
+  .email("Format email tidak valid (contoh: nama@contoh.com)");
+
+export type DonorContactParseResult =
+  | { ok: true; type: "email"; value: string }
+  | { ok: true; type: "phone"; value: string }
+  | {
+      ok: false;
+      type: "empty" | "email" | "phone" | "unknown";
+      error: string;
+    };
+
+/** Deteksi dan validasi input kontak tunggal sebagai email atau nomor WhatsApp Indonesia. */
+export function parseDonorContact(raw: string): DonorContactParseResult {
+  const cleaned = sanitizePlainText(raw);
+  if (!cleaned) {
+    return {
+      ok: false,
+      type: "empty",
+      error: "Email atau nomor WhatsApp wajib diisi",
+    };
+  }
+
+  if (cleaned.includes("@")) {
+    const parsed = DONOR_EMAIL_SCHEMA.safeParse(cleaned.toLowerCase());
+    if (parsed.success) {
+      return { ok: true, type: "email", value: parsed.data };
+    }
+    return {
+      ok: false,
+      type: "email",
+      error:
+        parsed.error.issues[0]?.message ??
+        "Format email tidak valid (contoh: nama@contoh.com)",
+    };
+  }
+
+  if (/\d/.test(cleaned) && PHONE_CANDIDATE_REGEX.test(cleaned)) {
+    const normalized = normalizeIndonesianPhone(cleaned);
+    if (INDONESIAN_PHONE_REGEX.test(normalized)) {
+      return { ok: true, type: "phone", value: normalized };
+    }
+    return {
+      ok: false,
+      type: "phone",
+      error:
+        "Format nomor WhatsApp Indonesia tidak valid (contoh: 081234567890 atau +6281234567890)",
+    };
+  }
+
+  return {
+    ok: false,
+    type: "unknown",
+    error:
+      "Masukkan email yang valid atau nomor WhatsApp Indonesia (contoh: nama@contoh.com atau 081234567890)",
+  };
+}
+
 function optionalTrimmedString(maxLength: number) {
   return z.preprocess((value) => {
     if (typeof value !== "string") return value;
