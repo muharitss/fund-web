@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { OrganizerType } from "@prisma/client";
 import { ArrowLeft } from "lucide-react";
+import { OrganizerNav } from "@/components/organizer/organizer-nav";
 import { MobileHeader } from "@/components/shared/mobile-header";
 import { MobileShell } from "@/components/shared/mobile-shell";
 import {
@@ -41,47 +42,11 @@ export default async function OrganizerLayout({
             }
           />
           {access && (
-            <nav
-              aria-label="Navigasi organizer"
-              className="flex flex-wrap items-center gap-1 border-b border-border-subtle px-4 py-2 text-xs font-semibold"
-            >
-              <Link
-                href="/organizer"
-                className="inline-flex min-h-9 items-center rounded-lg px-2.5 text-ink-700 hover:bg-slate-100"
-              >
-                Ringkasan
-              </Link>
-              <Link
-                href="/organizer/program"
-                className="inline-flex min-h-9 items-center rounded-lg px-2.5 text-ink-700 hover:bg-slate-100"
-              >
-                Program
-              </Link>
-              {canViewFinance && (
-                <Link
-                  href="/organizer/pencairan"
-                  className="inline-flex min-h-9 items-center rounded-lg px-2.5 text-ink-700 hover:bg-slate-100"
-                >
-                  Pencairan
-                </Link>
-              )}
-              {canViewTeam && (
-                <Link
-                  href="/organizer/tim"
-                  className="inline-flex min-h-9 items-center rounded-lg px-2.5 text-ink-700 hover:bg-slate-100"
-                >
-                  Tim
-                </Link>
-              )}
-              {access.isOwner && (
-                <Link
-                  href="/organizer/profil"
-                  className="inline-flex min-h-9 items-center rounded-lg px-2.5 text-ink-700 hover:bg-slate-100"
-                >
-                  Profil
-                </Link>
-              )}
-            </nav>
+            <OrganizerNav
+              canViewFinance={canViewFinance}
+              canViewTeam={canViewTeam}
+              isOwner={access.isOwner}
+            />
           )}
         </div>
       }

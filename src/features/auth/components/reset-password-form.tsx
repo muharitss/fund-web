@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, KeyRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,8 @@ import {
 const INITIAL_STATE: AuthActionState = {};
 
 export function ResetPasswordForm({ token }: { token: string }) {
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [state, formAction, isPending] = useActionState(
     resetPasswordAction,
     INITIAL_STATE,
@@ -93,6 +95,8 @@ export function ResetPasswordForm({ token }: { token: string }) {
             placeholder="Minimal 8 karakter (huruf & angka)"
             autoComplete="new-password"
             maxLength={72}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
             error={state.fieldErrors?.password}
             required
           />
@@ -103,6 +107,8 @@ export function ResetPasswordForm({ token }: { token: string }) {
             placeholder="Ulangi password baru"
             autoComplete="new-password"
             maxLength={72}
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
             error={state.fieldErrors?.confirmPassword}
             required
           />

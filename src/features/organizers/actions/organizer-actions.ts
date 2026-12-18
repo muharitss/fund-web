@@ -10,8 +10,12 @@ import {
   updateVerificationDocumentExpiry,
 } from "@/features/organizers/services/review-organizer";
 import { submitOrganizerVerification } from "@/features/organizers/services/submit-verification";
-import { getCurrentUser, requireUser } from "@/lib/auth/guards";
-import { extractClientIp } from "@/lib/utils/rate-limit";
+import { getCurrentUser, requireUser, UnauthorizedError } from "@/lib/auth/guards";
+import {
+  checkOrganizerProfileSaveRateLimit,
+  checkOrganizerVerificationSubmitRateLimit,
+  extractClientIp,
+} from "@/lib/utils/rate-limit";
 
 export interface OrganizerActionState {
   status: "idle" | "success" | "error";
@@ -24,10 +28,17 @@ export async function saveOrganizerProfileAction(
   _prev: OrganizerActionState,
   formData: FormData,
 ): Promise<OrganizerActionState> {
-  const [user, hdrs] = await Promise.all([requireUser(), headers()]);
-  const ip = extractClientIp(hdrs);
-
   try {
+    const [user, hdrs] = await Promise.all([requireUser(), headers()]);
+    const ip = extractClientIp(hdrs);
+    const rateLimit = await checkOrganizerProfileSaveRateLimit(user.id, ip);
+    if (!rateLimit.allowed) {
+      return {
+        status: "error",
+        message: `Terlalu banyak percobaan menyimpan profil. Coba lagi dalam ${rateLimit.retryAfterSeconds} detik.`,
+      };
+    }
+
     const result = await upsertOrganizerProfile(
       user.id,
       {
@@ -49,14 +60,20 @@ export async function saveOrganizerProfileAction(
       };
     }
 
-    revalidatePath("/organizer/daftar");
     revalidatePath("/organizer/profil");
     revalidatePath("/organizer");
+    revalidatePath("/akun");
     return {
       status: "success",
       message: "Profil organizer berhasil disimpan.",
     };
   } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      return {
+        status: "error",
+        message: "Sesi login Anda telah berakhir. Silakan masuk kembali.",
+      };
+    }
     console.error("[organizer/profil] Gagal menyimpan profil", error);
     return {
       status: "error",
@@ -69,10 +86,20 @@ export async function submitOrganizerVerificationAction(
   prev: OrganizerActionState,
 ): Promise<OrganizerActionState> {
   void prev;
-  const [user, hdrs] = await Promise.all([requireUser(), headers()]);
-  const ip = extractClientIp(hdrs);
-
   try {
+    const [user, hdrs] = await Promise.all([requireUser(), headers()]);
+    const ip = extractClientIp(hdrs);
+    const rateLimit = await checkOrganizerVerificationSubmitRateLimit(
+      user.id,
+      ip,
+    );
+    if (!rateLimit.allowed) {
+      return {
+        status: "error",
+        message: `Terlalu banyak percobaan pengajuan verifikasi. Coba lagi dalam ${rateLimit.retryAfterSeconds} detik.`,
+      };
+    }
+
     const result = await submitOrganizerVerification(user.id, { ip });
     if (!result.ok) {
       return {
@@ -82,12 +109,20 @@ export async function submitOrganizerVerificationAction(
     }
 
     revalidatePath("/organizer/profil");
+    revalidatePath("/organizer");
+    revalidatePath("/akun");
     revalidatePath("/admin/organizer");
     return {
       status: "success",
       message: "Pengajuan verifikasi dikirim. Tim admin akan meninjau profil Anda.",
     };
   } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      return {
+        status: "error",
+        message: "Sesi login Anda telah berakhir. Silakan masuk kembali.",
+      };
+    }
     console.error("[organizer/profil] Gagal mengajukan verifikasi", error);
     return {
       status: "error",

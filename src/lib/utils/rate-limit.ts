@@ -453,3 +453,27 @@ export async function checkOrganizerDocumentAccessRateLimit(
     60,
   );
 }
+
+export async function checkOrganizerProfileSaveRateLimit(
+  userId: string,
+  ip: string,
+  store: AnyRateLimitStore = getDefaultRateLimitStore(),
+): Promise<RateLimitResult> {
+  return store.increment(
+    `org-profile-save:${userId.trim()}:${ip.trim()}`,
+    10 * 60 * 1000,
+    15,
+  );
+}
+
+export async function checkOrganizerVerificationSubmitRateLimit(
+  userId: string,
+  ip: string,
+  store: AnyRateLimitStore = getDefaultRateLimitStore(),
+): Promise<RateLimitResult> {
+  return store.increment(
+    `org-verify-submit:${userId.trim()}:${ip.trim()}`,
+    15 * 60 * 1000,
+    10,
+  );
+}

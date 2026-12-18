@@ -4,23 +4,21 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
+import {
+  enqueueToast,
+  type ToastInput,
+  type ToastItem,
+  type ToastVariant,
+} from "./toast-queue";
 
-export type ToastVariant = "info" | "success" | "error";
-
-export interface ToastInput {
-  message: string;
-  variant?: ToastVariant;
-  durationMs?: number;
-}
-
-interface ToastItem extends Required<ToastInput> {
-  id: string;
-}
+export type { ToastInput, ToastVariant };
 
 interface ToastContextValue {
   showToast: (input: ToastInput) => void;
@@ -30,19 +28,61 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const toastsRef = useRef<ToastItem[]>([]);
+  const timersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
-  const dismiss = useCallback((id: string) => {
-    setToasts((prev) => prev.filter((item) => item.id !== id));
+  const clearTimer = useCallback((id: string | null) => {
+    if (!id) return;
+    const timer = timersRef.current.get(id);
+    if (timer) {
+      clearTimeout(timer);
+      timersRef.current.delete(id);
+    }
   }, []);
+
+  const dismiss = useCallback(
+    (id: string) => {
+      clearTimer(id);
+      const next = toastsRef.current.filter((item) => item.id !== id);
+      toastsRef.current = next;
+      setToasts(next);
+    },
+    [clearTimer],
+  );
 
   const showToast = useCallback(
     ({ message, variant = "info", durationMs = 3500 }: ToastInput) => {
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      setToasts((prev) => [...prev, { id, message, variant, durationMs }]);
-      setTimeout(() => dismiss(id), durationMs);
+      const result = enqueueToast(toastsRef.current, {
+        id,
+        message,
+        variant,
+        durationMs,
+      });
+
+      clearTimer(result.replacedId);
+      for (const evictedId of result.evictedIds) {
+        clearTimer(evictedId);
+      }
+
+      toastsRef.current = result.items;
+      setToasts(result.items);
+
+      const timer = setTimeout(() => dismiss(id), durationMs);
+      timersRef.current.set(id, timer);
     },
-    [dismiss],
+    [clearTimer, dismiss],
   );
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      for (const timer of timers.values()) {
+        clearTimeout(timer);
+      }
+      timers.clear();
+    };
+  }, []);
 
   return (
     <ToastContext.Provider value={{ showToast }}>

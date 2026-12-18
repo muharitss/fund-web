@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { ProgramCategoryType } from "@prisma/client";
-import { ArrowLeft, CheckCircle2, HeartHandshake } from "lucide-react";
+import { ArrowLeft, CheckCircle2, HeartHandshake, Mail, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils/cn";
 import {
   buildWakafPledgeText,
   createDonationSchema,
+  parseDonorContact,
 } from "@/lib/validations/donation";
 import {
   PackageSelector,
@@ -79,8 +80,9 @@ export function DonationForm({
       : "50000",
   );
   const [donorName, setDonorName] = useState(initialUser?.name ?? "");
-  const [donorEmail, setDonorEmail] = useState(initialUser?.email ?? "");
-  const [donorPhone, setDonorPhone] = useState(initialUser?.phone ?? "");
+  const [donorContact, setDonorContact] = useState(
+    () => initialUser?.email?.trim() || initialUser?.phone?.trim() || "",
+  );
   const [hasOnBehalfOf, setHasOnBehalfOf] = useState(false);
   const [onBehalfOf, setOnBehalfOf] = useState("");
   const [message, setMessage] = useState("");
@@ -104,6 +106,11 @@ export function DonationForm({
     return digits ? Number(digits) : 0;
   }, [amountText, selectedPackage, packageQuantity]);
 
+  const parsedContact = useMemo(
+    () => parseDonorContact(donorContact),
+    [donorContact],
+  );
+
   const payload: PayButtonPayload = useMemo(
     () => ({
       programId: program.id,
@@ -112,8 +119,14 @@ export function DonationForm({
         ? { packageId: selectedPackage.id, packageQuantity }
         : {}),
       donorName: donorName.trim(),
-      donorEmail: donorEmail.trim() || undefined,
-      donorPhone: donorPhone.trim() || undefined,
+      donorEmail:
+        parsedContact.ok && parsedContact.type === "email"
+          ? parsedContact.value
+          : undefined,
+      donorPhone:
+        parsedContact.ok && parsedContact.type === "phone"
+          ? parsedContact.value
+          : undefined,
       onBehalfOf: hasOnBehalfOf ? onBehalfOf.trim() || undefined : undefined,
       isAnonymous,
       message: message.trim() || undefined,
@@ -125,8 +138,7 @@ export function DonationForm({
       selectedPackage,
       packageQuantity,
       donorName,
-      donorEmail,
-      donorPhone,
+      parsedContact,
       hasOnBehalfOf,
       onBehalfOf,
       isAnonymous,
@@ -152,13 +164,7 @@ export function DonationForm({
     }
 
     const step1Keys = ["amount", "packageId", "packageQuantity"];
-    const step2Keys = [
-      "donorName",
-      "donorEmail",
-      "donorPhone",
-      "onBehalfOf",
-      "message",
-    ];
+    const step2Keys = ["donorName", "onBehalfOf", "message"];
     const relevantKeys = targetStep === 1 ? step1Keys : step2Keys;
     const filtered: Record<string, string> = {};
     for (const key of relevantKeys) {
@@ -170,6 +176,10 @@ export function DonationForm({
       (parsedAmount < DONATION_MIN_AMOUNT || parsedAmount > DONATION_MAX_AMOUNT)
     ) {
       filtered.amount = `Total nominal paket harus antara ${formatRupiah(DONATION_MIN_AMOUNT)} dan ${formatRupiah(DONATION_MAX_AMOUNT)}`;
+    }
+
+    if (targetStep === 2 && !parsedContact.ok) {
+      filtered.donorContact = parsedContact.error;
     }
 
     if (targetStep === 2 && hasOnBehalfOf && !onBehalfOf.trim()) {
@@ -196,8 +206,13 @@ export function DonationForm({
   ) {
     setServerError(errMessage);
     if (serverFields && Object.keys(serverFields).length > 0) {
-      setFieldErrors(serverFields);
-      if (serverFields.amount || serverFields.packageId || serverFields.packageQuantity) {
+      const mappedFields = { ...serverFields };
+      const contactError = mappedFields.donorEmail ?? mappedFields.donorPhone;
+      if (contactError && !mappedFields.donorContact) {
+        mappedFields.donorContact = contactError;
+      }
+      setFieldErrors(mappedFields);
+      if (mappedFields.amount || mappedFields.packageId || mappedFields.packageQuantity) {
         setStep(1);
       } else {
         setStep(2);
@@ -351,25 +366,53 @@ export function DonationForm({
             error={fieldErrors.donorName}
           />
 
-          <Input
-            label="Email"
-            type="email"
-            value={donorEmail}
-            onChange={(e) => setDonorEmail(e.target.value)}
-            placeholder="nama@contoh.com"
-            error={fieldErrors.donorEmail}
-            hint="Isi email atau nomor WhatsApp (minimal salah satu)"
-          />
-
-          <Input
-            label="Nomor WhatsApp"
-            type="tel"
-            inputMode="tel"
-            value={donorPhone}
-            onChange={(e) => setDonorPhone(e.target.value)}
-            placeholder="081234567890"
-            error={fieldErrors.donorPhone}
-          />
+          <div className="space-y-1.5">
+            <Input
+              label="Email atau Nomor WhatsApp"
+              required
+              type="text"
+              inputMode="text"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              value={donorContact}
+              onChange={(e) => {
+                setDonorContact(e.target.value);
+                if (fieldErrors.donorContact) {
+                  setFieldErrors((prev) => ({ ...prev, donorContact: "" }));
+                }
+              }}
+              onBlur={() => {
+                if (donorContact.trim() && !parsedContact.ok) {
+                  setFieldErrors((prev) => ({
+                    ...prev,
+                    donorContact: parsedContact.error,
+                  }));
+                }
+              }}
+              placeholder="nama@contoh.com atau 081234567890"
+              error={fieldErrors.donorContact || undefined}
+              hint={
+                !parsedContact.ok
+                  ? "Bukti donasi dikirim ke email atau WhatsApp ini."
+                  : undefined
+              }
+            />
+            {parsedContact.ok && !fieldErrors.donorContact && (
+              <p className="flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                {parsedContact.type === "email" ? (
+                  <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Phone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                )}
+                <span className="min-w-0 truncate">
+                  {parsedContact.type === "email"
+                    ? `Terdeteksi sebagai Email (${parsedContact.value})`
+                    : `Terdeteksi sebagai WhatsApp (${parsedContact.value})`}
+                </span>
+              </p>
+            )}
+          </div>
 
           <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-border-subtle px-3 py-2 text-sm text-ink-900">
             <input
@@ -454,6 +497,16 @@ export function DonationForm({
                 <span className="text-ink-500">Atas Nama</span>
                 <span className="text-right font-medium text-ink-900">
                   {onBehalfOf.trim()}
+                </span>
+              </div>
+            )}
+            {parsedContact.ok && (
+              <div className="flex justify-between gap-2">
+                <span className="text-ink-500">
+                  {parsedContact.type === "email" ? "Email" : "WhatsApp"}
+                </span>
+                <span className="max-w-[60%] truncate text-right font-medium text-ink-900">
+                  {parsedContact.value}
                 </span>
               </div>
             )}

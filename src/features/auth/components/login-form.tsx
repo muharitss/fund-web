@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import Link from "next/link";
 import { LogIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import {
 const INITIAL_STATE: AuthActionState = {};
 
 export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
+  const [email, setEmail] = useState("");
   const [state, formAction, isPending] = useActionState(
     loginAction,
     INITIAL_STATE,
@@ -45,6 +46,8 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
           label="Email"
           placeholder="nama@contoh.id"
           autoComplete="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
           required
         />
         <Input

@@ -1,7 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useActionState, useState, useTransition } from "react";
 import { WithdrawalStatus } from "@prisma/client";
 import { ExternalLink, Info } from "lucide-react";
 import { StatusBadge } from "@/components/admin/status-badge";
@@ -11,11 +10,13 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/components/ui/toast";
 import {
   cancelWithdrawalAction,
   requestWithdrawalAction,
   type WithdrawalActionState,
 } from "@/features/withdrawals/actions/withdrawal-actions";
+import { useActionFeedback } from "@/hooks/use-action-feedback";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
 
 export interface OrganizerWithdrawalProgram {
@@ -45,6 +46,14 @@ export interface OrganizerWithdrawalItem {
 
 const INITIAL_STATE: WithdrawalActionState = { status: "idle" };
 
+const EMPTY_FORM = {
+  amount: "",
+  purpose: "",
+  bankName: "",
+  accountNumber: "",
+  accountHolder: "",
+};
+
 export function WithdrawalRequestView({
   programs,
   withdrawals,
@@ -54,34 +63,41 @@ export function WithdrawalRequestView({
   withdrawals: OrganizerWithdrawalItem[];
   readOnly?: boolean;
 }) {
-  const router = useRouter();
+  const { showToast } = useToast();
   const [selectedProgramId, setSelectedProgramId] = useState(
     programs[0]?.id ?? "",
   );
+  const [form, setForm] = useState(EMPTY_FORM);
   const [state, formAction, isPending] = useActionState(
     requestWithdrawalAction,
     INITIAL_STATE,
   );
   const [cancelPending, startCancel] = useTransition();
-  const [actionMsg, setActionMsg] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (state.status === "success") {
-      router.refresh();
-    }
-  }, [state.status, router]);
+  useActionFeedback(state, {
+    onSuccess: () => setForm(EMPTY_FORM),
+  });
 
   const activeProgram = programs.find((p) => p.id === selectedProgramId);
 
   async function handleOpenProof(withdrawalId: string) {
-    setActionMsg(null);
-    const res = await fetch(`/api/admin/withdrawals/${withdrawalId}/proof`);
-    const data = (await res.json()) as { url?: string; error?: string };
-    if (!res.ok || !data.url) {
-      setActionMsg(data.error ?? "Gagal membuka bukti transfer.");
-      return;
+    try {
+      const res = await fetch(`/api/admin/withdrawals/${withdrawalId}/proof`);
+      const data = (await res.json()) as { url?: string; error?: string };
+      if (!res.ok || !data.url) {
+        showToast({
+          message: data.error ?? "Gagal membuka bukti transfer.",
+          variant: "error",
+        });
+        return;
+      }
+      window.open(data.url, "_blank", "noopener,noreferrer");
+    } catch {
+      showToast({
+        message: "Gagal mengambil bukti transfer.",
+        variant: "error",
+      });
     }
-    window.open(data.url, "_blank", "noopener,noreferrer");
   }
 
   return (
@@ -142,27 +158,47 @@ export function WithdrawalRequestView({
               name="amount"
               type="number"
               min={10000}
+              value={form.amount}
+              onChange={(e) =>
+                setForm((prev) => ({ ...prev, amount: e.target.value }))
+              }
               placeholder="Contoh: 500000"
             />
             <Textarea
               label="Tujuan Penggunaan Dana (min. 20 karakter)"
               name="purpose"
               rows={3}
+              value={form.purpose}
+              onChange={(e) =>
+                setForm((prev) => ({ ...prev, purpose: e.target.value }))
+              }
               placeholder="Jelaskan rencana penyaluran dan rincian kebutuhan..."
             />
             <Input
               label="Nama Bank"
               name="bankName"
+              value={form.bankName}
+              onChange={(e) =>
+                setForm((prev) => ({ ...prev, bankName: e.target.value }))
+              }
               placeholder="Contoh: Bank Syariah Indonesia (BSI)"
             />
             <Input
               label="Nomor Rekening"
               name="accountNumber"
+              value={form.accountNumber}
+              onChange={(e) =>
+                setForm((prev) => ({ ...prev, accountNumber: e.target.value }))
+              }
               placeholder="Hanya angka, disimpan secara privat"
             />
             <Input
               label="Nama Pemilik Rekening"
               name="accountHolder"
+              value={form.accountHolder}
+              onChange={(e) =>
+                setForm((prev) => ({ ...prev, accountHolder: e.target.value }))
+              }
               placeholder="Sesuai buku tabungan lembaga"
             />
 
@@ -189,9 +225,6 @@ export function WithdrawalRequestView({
         <h3 className="text-sm font-bold text-ink-900">
           Riwayat Pengajuan ({withdrawals.length})
         </h3>
-        {actionMsg && (
-          <p className="text-xs font-medium text-danger">{actionMsg}</p>
-        )}
         {withdrawals.length === 0 ? (
           <EmptyState
             title="Belum ada pengajuan pencairan"
@@ -237,8 +270,10 @@ export function WithdrawalRequestView({
                     onClick={() =>
                       startCancel(async () => {
                         const res = await cancelWithdrawalAction(w.id);
-                        if (!res.ok) setActionMsg(res.message);
-                        else router.refresh();
+                        showToast({
+                          message: res.message,
+                          variant: res.ok ? "success" : "error",
+                        });
                       })
                     }
                   >

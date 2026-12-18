@@ -6,6 +6,7 @@ export * from "./card";
 export * from "./drawer";
 export * from "./empty-state";
 export * from "./error-state";
+export * from "./file-dropzone";
 export * from "./input";
 export * from "./loading-state";
 export * from "./modal";

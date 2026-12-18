@@ -1,17 +1,16 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ProgramStatus } from "@prisma/client";
 import { ExternalLink, Newspaper, Pencil, RotateCcw, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useToast } from "@/components/ui/toast";
 import {
   reopenProgramAction,
   submitProgramAction,
   type OrganizerProgramActionState,
 } from "@/features/programs/actions/organizer-program-actions";
+import { useActionFeedback } from "@/hooks/use-action-feedback";
 
 const INITIAL_STATE: OrganizerProgramActionState = { status: "idle" };
 
@@ -28,8 +27,6 @@ export function OrganizerProgramActions({
   canManagePrograms?: boolean;
   canManageUpdates?: boolean;
 }) {
-  const router = useRouter();
-  const { showToast } = useToast();
   const [submitState, submitAction, submitPending] = useActionState(
     submitProgramAction,
     INITIAL_STATE,
@@ -39,15 +36,8 @@ export function OrganizerProgramActions({
     INITIAL_STATE,
   );
 
-  useEffect(() => {
-    const active = submitState.status !== "idle" ? submitState : reopenState;
-    if (active.status === "success" && active.message) {
-      showToast({ message: active.message, variant: "success" });
-      router.refresh();
-    } else if (active.status === "error" && active.message) {
-      showToast({ message: active.message, variant: "error" });
-    }
-  }, [submitState, reopenState, router, showToast]);
+  useActionFeedback(submitState);
+  useActionFeedback(reopenState);
 
   const canEdit =
     canManagePrograms &&
@@ -114,6 +104,9 @@ export function OrganizerProgramActions({
 
       {submitState.status === "error" && submitState.message && (
         <p className="text-xs text-danger">{submitState.message}</p>
+      )}
+      {reopenState.status === "error" && reopenState.message && (
+        <p className="text-xs text-danger">{reopenState.message}</p>
       )}
     </div>
   );

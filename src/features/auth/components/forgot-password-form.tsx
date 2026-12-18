@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,10 +14,17 @@ import {
 const INITIAL_STATE: AuthActionState = {};
 
 export function ForgotPasswordForm() {
+  const [email, setEmail] = useState("");
   const [state, formAction, isPending] = useActionState(
     requestPasswordResetAction,
     INITIAL_STATE,
   );
+
+  useEffect(() => {
+    if (state.success) {
+      setEmail("");
+    }
+  }, [state]);
 
   return (
     <Card className="space-y-5 p-5">
@@ -61,6 +68,8 @@ export function ForgotPasswordForm() {
           label="Email Terdaftar"
           placeholder="nama@contoh.id"
           autoComplete="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
           error={state.fieldErrors?.email}
           required
         />

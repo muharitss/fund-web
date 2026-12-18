@@ -1,21 +1,22 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ProgramCategoryType } from "@prisma/client";
 import { SafeImage } from "@/components/shared/safe-image";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { FileDropzone } from "@/components/ui/file-dropzone";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { useToast } from "@/components/ui/toast";
 import { PROGRAM_MAX_TARGET, PROGRAM_MIN_TARGET } from "@/config/program";
 import {
   createProgramAction,
   updateProgramAction,
   type OrganizerProgramActionState,
 } from "@/features/programs/actions/organizer-program-actions";
+import { useActionFeedback } from "@/hooks/use-action-feedback";
 import { formatJakartaDateInput } from "@/lib/utils/format";
 import {
   ProgramPackagesEditor,
@@ -65,7 +66,6 @@ export function OrganizerProgramForm({
   initialData,
 }: OrganizerProgramFormProps) {
   const router = useRouter();
-  const { showToast } = useToast();
   const [state, action, pending] = useActionState(
     mode === "create" ? createProgramAction : updateProgramAction,
     INITIAL_STATE,
@@ -100,18 +100,13 @@ export function OrganizerProgramForm({
     })),
   );
 
-  useEffect(() => {
-    if (state.status === "success" && state.message) {
-      showToast({ message: state.message, variant: "success" });
-      if (mode === "create" && state.programId) {
-        router.push(`/organizer/program/${state.programId}`);
-      } else {
-        router.refresh();
+  useActionFeedback(state, {
+    onSuccess: (next) => {
+      if (mode === "create" && next.programId) {
+        router.push(`/organizer/program/${next.programId}`);
       }
-    } else if (state.status === "error" && state.message) {
-      showToast({ message: state.message, variant: "error" });
-    }
-  }, [state, mode, router, showToast]);
+    },
+  });
 
   return (
     <Card className="space-y-4 p-4">
@@ -223,19 +218,23 @@ export function OrganizerProgramForm({
             </div>
           )}
           {canUploadCover ? (
-            <input
-              type="file"
+            <FileDropzone
               name="cover"
               accept="image/jpeg,image/png,image/webp"
-              className="block w-full text-xs text-ink-700 file:mr-3 file:min-h-11 file:rounded-lg file:border file:border-border-subtle file:bg-slate-50 file:px-3 file:text-xs file:font-semibold file:text-ink-900 hover:file:bg-slate-100"
+              formatsLabel="JPG, PNG, WebP"
+              maxSizeMb={5}
+              disabled={pending}
+              error={state.fieldErrors?.cover}
             />
           ) : (
-            <p className="rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-800">
-              Unggah gambar sampul belum aktif karena Cloudinary belum dikonfigurasi. Anda masih dapat menyimpan draft, tetapi pengajuan review memerlukan gambar sampul.
-            </p>
-          )}
-          {state.fieldErrors?.cover && (
-            <p className="text-xs text-danger">{state.fieldErrors.cover}</p>
+            <>
+              <p className="rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-800">
+                Unggah gambar sampul belum aktif karena Cloudinary belum dikonfigurasi. Anda masih dapat menyimpan draft, tetapi pengajuan review memerlukan gambar sampul.
+              </p>
+              {state.fieldErrors?.cover && (
+                <p className="text-xs text-danger">{state.fieldErrors.cover}</p>
+              )}
+            </>
           )}
         </div>
 

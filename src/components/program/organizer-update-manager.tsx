@@ -1,14 +1,13 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useActionState, useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { SafeImage } from "@/components/shared/safe-image";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { FileDropzone } from "@/components/ui/file-dropzone";
 import { Input } from "@/components/ui/input";
-import { useToast } from "@/components/ui/toast";
 import { PROGRAM_UPDATE_MAX_IMAGES } from "@/config/program";
 import {
   createProgramUpdateAction,
@@ -16,6 +15,7 @@ import {
   editProgramUpdateAction,
   type OrganizerProgramActionState,
 } from "@/features/programs/actions/organizer-program-actions";
+import { useActionFeedback } from "@/hooks/use-action-feedback";
 import { formatDate } from "@/lib/utils/format";
 import { RichTextField } from "./rich-text-field";
 
@@ -40,8 +40,6 @@ export function OrganizerUpdateManager({
   updates: OrganizerUpdateItem[];
   canUploadImages: boolean;
 }) {
-  const router = useRouter();
-  const { showToast } = useToast();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [createTitle, setCreateTitle] = useState("");
@@ -63,37 +61,25 @@ export function OrganizerUpdateManager({
     INITIAL_STATE,
   );
 
-  useEffect(() => {
-    if (createState.status === "success" && createState.message) {
-      showToast({ message: createState.message, variant: "success" });
+  useActionFeedback(createState, {
+    onSuccess: () => {
       setCreateTitle("");
       setCreateContent("");
       setCreateFormKey((prev) => prev + 1);
-      router.refresh();
-    } else if (createState.status === "error" && createState.message) {
-      showToast({ message: createState.message, variant: "error" });
-    }
-  }, [createState, router, showToast]);
+    },
+  });
 
-  useEffect(() => {
-    if (editState.status === "success" && editState.message) {
-      showToast({ message: editState.message, variant: "success" });
+  useActionFeedback(editState, {
+    onSuccess: () => {
       setEditingId(null);
-      router.refresh();
-    } else if (editState.status === "error" && editState.message) {
-      showToast({ message: editState.message, variant: "error" });
-    }
-  }, [editState, router, showToast]);
+    },
+  });
 
-  useEffect(() => {
-    if (deleteState.status === "success" && deleteState.message) {
-      showToast({ message: deleteState.message, variant: "success" });
+  useActionFeedback(deleteState, {
+    onSuccess: () => {
       setConfirmDeleteId(null);
-      router.refresh();
-    } else if (deleteState.status === "error" && deleteState.message) {
-      showToast({ message: deleteState.message, variant: "error" });
-    }
-  }, [deleteState, router, showToast]);
+    },
+  });
 
   return (
     <div className="space-y-4">
@@ -126,18 +112,16 @@ export function OrganizerUpdateManager({
             placeholder="<p>Ceritakan perkembangan penyaluran atau kondisi terbaru (min. 20 karakter)...</p>"
           />
           {canUploadImages && (
-            <div className="space-y-1">
-              <p className="text-xs font-medium text-ink-900">
-                Foto Pendukung (Opsional, maks. {PROGRAM_UPDATE_MAX_IMAGES} foto, maks. 3 MB/foto)
-              </p>
-              <input
-                type="file"
-                name="images"
-                multiple
-                accept="image/jpeg,image/png,image/webp"
-                className="block w-full text-xs text-ink-700 file:mr-3 file:min-h-11 file:rounded-lg file:border file:border-border-subtle file:bg-slate-50 file:px-3 file:text-xs file:font-semibold file:text-ink-900 hover:file:bg-slate-100"
-              />
-            </div>
+            <FileDropzone
+              name="images"
+              label="Foto Pendukung (Opsional)"
+              accept="image/jpeg,image/png,image/webp"
+              formatsLabel={`JPG, PNG, WebP (maks. ${PROGRAM_UPDATE_MAX_IMAGES} berkas)`}
+              maxSizeMb={3}
+              multiple
+              maxFiles={PROGRAM_UPDATE_MAX_IMAGES}
+              disabled={createPending}
+            />
           )}
           <Button type="submit" fullWidth loading={createPending}>
             Terbitkan Kabar
