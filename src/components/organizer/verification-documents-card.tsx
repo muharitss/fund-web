@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useState } from "react";
 import { useRouter } from "next/navigation";
 import { VerificationDocumentType, VerificationStatus } from "@prisma/client";
 import { ExternalLink, FileText, Lock, Send, Trash2, Upload } from "lucide-react";
@@ -10,6 +10,7 @@ import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
 import { submitOrganizerVerificationAction, type OrganizerActionState } from "@/features/organizers/actions/organizer-actions";
 import type { VerificationDocumentRecord } from "@/features/organizers/services/organizer-profile";
+import { useActionFeedback } from "@/hooks/use-action-feedback";
 import { formatDate } from "@/lib/utils/format";
 import { DOC_TYPE_LABELS, MAX_VERIFICATION_DOCUMENTS } from "@/lib/validations/organizer";
 
@@ -51,14 +52,7 @@ export function VerificationDocumentsCard({
   );
   const canSubmit = isEditable && canUploadDocuments && hasIdCard;
 
-  useEffect(() => {
-    if (submitState.status === "success" && submitState.message) {
-      showToast({ message: submitState.message, variant: "success" });
-      router.refresh();
-    } else if (submitState.status === "error" && submitState.message) {
-      showToast({ message: submitState.message, variant: "error" });
-    }
-  }, [submitState, router, showToast]);
+  useActionFeedback(submitState);
 
   async function handleUpload(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();

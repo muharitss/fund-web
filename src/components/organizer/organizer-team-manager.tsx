@@ -1,7 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useActionState, useState, useTransition } from "react";
 import {
   OrganizerMemberRole,
   OrganizerMemberStatus,
@@ -13,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { useToast } from "@/components/ui/toast";
 import {
   inviteOrganizerMemberAction,
   respondOrganizerInvitationAction,
@@ -20,6 +20,7 @@ import {
   updateOrganizerMemberRoleAction,
   type OrganizerTeamActionState,
 } from "@/features/organizers/actions/organizer-team-actions";
+import { useActionFeedback } from "@/hooks/use-action-feedback";
 import { ORGANIZER_MEMBER_ROLE_LABELS } from "@/lib/validations/organizer-member";
 
 const INITIAL_STATE: OrganizerTeamActionState = { status: "idle" };
@@ -53,7 +54,7 @@ export function OrganizerTeamManager({
   pendingInvitations: TeamInvitationItem[];
   members: TeamMemberItem[];
 }) {
-  const router = useRouter();
+  const { showToast } = useToast();
   const [inviteState, inviteAction, invitePending] = useActionState(
     inviteOrganizerMemberAction,
     INITIAL_STATE,
@@ -63,40 +64,37 @@ export function OrganizerTeamManager({
     INITIAL_STATE,
   );
   const [busy, startTransition] = useTransition();
-  const [actionMsg, setActionMsg] = useState<string | null>(null);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<OrganizerMemberRole>(
     OrganizerMemberRole.PROGRAM_EDITOR,
   );
 
-  useEffect(() => {
-    if (inviteState.status === "success") {
+  useActionFeedback(inviteState, {
+    onSuccess: () => {
       setInviteEmail("");
       setInviteRole(OrganizerMemberRole.PROGRAM_EDITOR);
-    }
-  }, [inviteState]);
+    },
+  });
 
-  useEffect(() => {
-    if (inviteState.status === "success" || roleState.status === "success") {
-      router.refresh();
-    }
-  }, [inviteState.status, roleState.status, router]);
+  useActionFeedback(roleState);
 
   function handleRespond(membershipId: string, accept: boolean) {
-    setActionMsg(null);
     startTransition(async () => {
       const res = await respondOrganizerInvitationAction(membershipId, accept);
-      setActionMsg(res.message);
-      if (res.ok) router.refresh();
+      showToast({
+        message: res.message,
+        variant: res.ok ? "success" : "error",
+      });
     });
   }
 
   function handleRevoke(membershipId: string) {
-    setActionMsg(null);
     startTransition(async () => {
       const res = await revokeOrganizerMemberAction(membershipId);
-      setActionMsg(res.message);
-      if (res.ok) router.refresh();
+      showToast({
+        message: res.message,
+        variant: res.ok ? "success" : "error",
+      });
     });
   }
 
@@ -144,10 +142,6 @@ export function OrganizerTeamManager({
             </div>
           ))}
         </Card>
-      )}
-
-      {actionMsg && (
-        <p className="text-xs font-medium text-primary">{actionMsg}</p>
       )}
 
       {organizerType === OrganizerType.INDIVIDUAL && (

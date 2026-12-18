@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { VerificationStatus } from "@prisma/client";
+import { VerificationDocumentType, VerificationStatus } from "@prisma/client";
 import { redirect } from "next/navigation";
-import { PlusCircle } from "lucide-react";
+import { CheckCircle2, PlusCircle } from "lucide-react";
 import { OrganizerProfileForm } from "@/components/organizer/organizer-profile-form";
 import { VerificationDocumentsCard } from "@/components/organizer/verification-documents-card";
+import { Card } from "@/components/ui/card";
 import {
   DOCUMENT_RENEWAL_WINDOW_MS,
   getOrganizerProfileByUserId,
@@ -33,9 +34,65 @@ export default async function OrganizerProfilPage() {
   const canRenewDocuments =
     profile.verificationStatus === VerificationStatus.APPROVED &&
     profile.documents.some((doc) => isDocumentRenewalEligible(doc.expiresAt, now));
+  const hasIdCard = profile.documents.some(
+    (doc) => doc.docType === VerificationDocumentType.ID_CARD,
+  );
+  const prioritizeDocuments =
+    profile.verificationStatus === VerificationStatus.DRAFT && !hasIdCard;
+  const onboardingSteps = [
+    { label: "Data Profil", done: true },
+    { label: "Dokumen Privat", done: hasIdCard },
+    {
+      label: "Ajukan Verifikasi",
+      done: profile.verificationStatus === VerificationStatus.SUBMITTED,
+    },
+  ];
+
+  const profileForm = <OrganizerProfileForm profile={profile} />;
+  const documentsCard = (
+    <VerificationDocumentsCard
+      documents={profile.documents}
+      verificationStatus={profile.verificationStatus}
+      canUploadDocuments={canUploadDocuments}
+      canRenewDocuments={canRenewDocuments}
+      renewalCutoffMs={renewalCutoffMs}
+    />
+  );
 
   return (
     <div className="space-y-4 px-4 py-4">
+      {profile.verificationStatus !== VerificationStatus.APPROVED && (
+        <Card className="space-y-2.5 p-3.5">
+          <p className="text-xs font-bold text-ink-900">
+            Alur Verifikasi Organizer
+          </p>
+          <ol className="grid grid-cols-3 gap-2">
+            {onboardingSteps.map((step, idx) => (
+              <li
+                key={step.label}
+                className={`flex items-center gap-1.5 rounded-lg border px-2 py-2 text-[11px] font-semibold ${
+                  step.done
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                    : "border-border-subtle bg-secondary text-ink-600"
+                }`}
+              >
+                {step.done ? (
+                  <CheckCircle2
+                    className="h-3.5 w-3.5 shrink-0 text-primary"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-slate-200 text-[10px] font-bold text-ink-700">
+                    {idx + 1}
+                  </span>
+                )}
+                <span className="truncate">{step.label}</span>
+              </li>
+            ))}
+          </ol>
+        </Card>
+      )}
+
       {isVerifiedOrganizerUser(user.role, profile.verificationStatus) && (
         <Link
           href="/organizer/program/baru"
@@ -46,15 +103,17 @@ export default async function OrganizerProfilPage() {
         </Link>
       )}
 
-      <OrganizerProfileForm profile={profile} />
-
-      <VerificationDocumentsCard
-        documents={profile.documents}
-        verificationStatus={profile.verificationStatus}
-        canUploadDocuments={canUploadDocuments}
-        canRenewDocuments={canRenewDocuments}
-        renewalCutoffMs={renewalCutoffMs}
-      />
+      {prioritizeDocuments ? (
+        <>
+          {documentsCard}
+          {profileForm}
+        </>
+      ) : (
+        <>
+          {profileForm}
+          {documentsCard}
+        </>
+      )}
     </div>
   );
 }

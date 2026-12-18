@@ -1,7 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useActionState, useState } from "react";
 import { OrganizerLPJStatus, WithdrawalStatus } from "@prisma/client";
 import { FileCheck2, Pencil } from "lucide-react";
 import { StatusBadge } from "@/components/admin/status-badge";
@@ -14,6 +13,7 @@ import {
   saveOrganizerLpjAction,
   type LpjActionState,
 } from "@/features/distributions/actions/lpj-actions";
+import { useActionFeedback } from "@/hooks/use-action-feedback";
 import { formatDate, formatJakartaDateInput, formatRupiah } from "@/lib/utils/format";
 
 export interface PaidWithdrawalForLpj {
@@ -41,6 +41,18 @@ export interface OrganizerLpjListItem {
 
 const INITIAL_STATE: LpjActionState = { status: "idle" };
 
+function makeEmptyForm(defaultWithdrawalId: string) {
+  return {
+    withdrawalId: defaultWithdrawalId,
+    title: "",
+    realizedAmount: "",
+    distributedAt: "",
+    recipientDescription: "",
+    activitySummary: "",
+    evidenceUrlsText: "",
+  };
+}
+
 export function LpjSubmissionForm({
   withdrawals,
   submissions,
@@ -52,22 +64,45 @@ export function LpjSubmissionForm({
   canUploadImages: boolean;
   readOnly?: boolean;
 }) {
-  const router = useRouter();
   const paidWithdrawals = withdrawals.filter(
     (w) => w.status === WithdrawalStatus.PAID,
   );
+  const defaultWithdrawalId = paidWithdrawals[0]?.id ?? "";
   const [editing, setEditing] = useState<OrganizerLpjListItem | null>(null);
+  const [form, setForm] = useState(() => makeEmptyForm(defaultWithdrawalId));
+  const [fileInputKey, setFileInputKey] = useState(0);
   const [state, formAction, pending] = useActionState(
     saveOrganizerLpjAction,
     INITIAL_STATE,
   );
 
-  useEffect(() => {
-    if (state.status === "success") {
+  useActionFeedback(state, {
+    onSuccess: () => {
       setEditing(null);
-      router.refresh();
-    }
-  }, [state.status, router]);
+      setForm(makeEmptyForm(defaultWithdrawalId));
+      setFileInputKey((prev) => prev + 1);
+    },
+  });
+
+  function startEdit(item: OrganizerLpjListItem) {
+    setEditing(item);
+    setForm({
+      withdrawalId: item.withdrawalId,
+      title: item.title,
+      realizedAmount: item.realizedAmount,
+      distributedAt: formatJakartaDateInput(item.distributedAt),
+      recipientDescription: item.recipientDescription,
+      activitySummary: item.activitySummary,
+      evidenceUrlsText: item.evidenceUrls.join("\n"),
+    });
+    setFileInputKey((prev) => prev + 1);
+  }
+
+  function cancelEdit() {
+    setEditing(null);
+    setForm(makeEmptyForm(defaultWithdrawalId));
+    setFileInputKey((prev) => prev + 1);
+  }
 
   return (
     <div className="space-y-3">
@@ -83,7 +118,7 @@ export function LpjSubmissionForm({
             {editing && (
               <button
                 type="button"
-                onClick={() => setEditing(null)}
+                onClick={cancelEdit}
                 className="text-xs font-semibold text-ink-500 hover:text-ink-900"
               >
                 Batal Edit
@@ -91,11 +126,7 @@ export function LpjSubmissionForm({
             )}
           </div>
 
-          <form
-            key={editing?.id ?? "new"}
-            action={formAction}
-            className="space-y-3"
-          >
+          <form action={formAction} className="space-y-3">
             {editing && (
               <>
                 <input type="hidden" name="lpjId" value={editing.id} />
@@ -110,7 +141,10 @@ export function LpjSubmissionForm({
               label="Pencairan PAID"
               name={editing ? undefined : "withdrawalId"}
               disabled={Boolean(editing)}
-              defaultValue={editing?.withdrawalId ?? paidWithdrawals[0]?.id ?? ""}
+              value={form.withdrawalId}
+              onChange={(e) =>
+                setForm((prev) => ({ ...prev, withdrawalId: e.target.value }))
+              }
               options={paidWithdrawals.map((w) => ({
                 value: w.id,
                 label: `${w.program.title} · ${formatRupiah(w.amount)}`,
@@ -122,7 +156,10 @@ export function LpjSubmissionForm({
               required
               minLength={5}
               maxLength={160}
-              defaultValue={editing?.title ?? ""}
+              value={form.title}
+              onChange={(e) =>
+                setForm((prev) => ({ ...prev, title: e.target.value }))
+              }
               placeholder="Contoh: Penyaluran Bantuan Pangan Tahap 1"
             />
             <div className="grid grid-cols-2 gap-2">
@@ -132,15 +169,25 @@ export function LpjSubmissionForm({
                 type="number"
                 min={1}
                 required
-                defaultValue={editing?.realizedAmount ?? ""}
+                value={form.realizedAmount}
+                onChange={(e) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    realizedAmount: e.target.value,
+                  }))
+                }
               />
               <Input
                 label="Tanggal Penyaluran"
                 name="distributedAt"
                 type="date"
                 required
-                defaultValue={
-                  editing ? formatJakartaDateInput(editing.distributedAt) : ""
+                value={form.distributedAt}
+                onChange={(e) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    distributedAt: e.target.value,
+                  }))
                 }
               />
             </div>
@@ -149,7 +196,13 @@ export function LpjSubmissionForm({
               name="recipientDescription"
               rows={2}
               required
-              defaultValue={editing?.recipientDescription ?? ""}
+              value={form.recipientDescription}
+              onChange={(e) =>
+                setForm((prev) => ({
+                  ...prev,
+                  recipientDescription: e.target.value,
+                }))
+              }
               placeholder="Contoh: 45 keluarga dhuafa di Kecamatan X"
             />
             <Textarea
@@ -157,7 +210,13 @@ export function LpjSubmissionForm({
               name="activitySummary"
               rows={3}
               required
-              defaultValue={editing?.activitySummary ?? ""}
+              value={form.activitySummary}
+              onChange={(e) =>
+                setForm((prev) => ({
+                  ...prev,
+                  activitySummary: e.target.value,
+                }))
+              }
               placeholder="Jelaskan kegiatan penyaluran, jumlah paket, dan kondisi lapangan..."
             />
             {canUploadImages && (
@@ -166,6 +225,7 @@ export function LpjSubmissionForm({
                   Unggah Foto/Bukti Penyaluran (maks. 5)
                 </label>
                 <input
+                  key={fileInputKey}
                   type="file"
                   name="evidenceFiles"
                   multiple
@@ -178,7 +238,13 @@ export function LpjSubmissionForm({
               label="Tautan Bukti Tambahan (opsional, 1 URL per baris)"
               name="evidenceUrlsText"
               rows={2}
-              defaultValue={editing?.evidenceUrls.join("\n") ?? ""}
+              value={form.evidenceUrlsText}
+              onChange={(e) =>
+                setForm((prev) => ({
+                  ...prev,
+                  evidenceUrlsText: e.target.value,
+                }))
+              }
               placeholder="https://..."
             />
 
@@ -259,7 +325,7 @@ export function LpjSubmissionForm({
                       type="button"
                       size="sm"
                       variant="outline"
-                      onClick={() => setEditing(item)}
+                      onClick={() => startEdit(item)}
                     >
                       <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Edit &amp; Kirim Ulang</span>

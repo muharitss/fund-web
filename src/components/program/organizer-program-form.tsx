@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ProgramCategoryType } from "@prisma/client";
 import { SafeImage } from "@/components/shared/safe-image";
@@ -9,13 +9,13 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { useToast } from "@/components/ui/toast";
 import { PROGRAM_MAX_TARGET, PROGRAM_MIN_TARGET } from "@/config/program";
 import {
   createProgramAction,
   updateProgramAction,
   type OrganizerProgramActionState,
 } from "@/features/programs/actions/organizer-program-actions";
+import { useActionFeedback } from "@/hooks/use-action-feedback";
 import { formatJakartaDateInput } from "@/lib/utils/format";
 import {
   ProgramPackagesEditor,
@@ -65,7 +65,6 @@ export function OrganizerProgramForm({
   initialData,
 }: OrganizerProgramFormProps) {
   const router = useRouter();
-  const { showToast } = useToast();
   const [state, action, pending] = useActionState(
     mode === "create" ? createProgramAction : updateProgramAction,
     INITIAL_STATE,
@@ -100,18 +99,13 @@ export function OrganizerProgramForm({
     })),
   );
 
-  useEffect(() => {
-    if (state.status === "success" && state.message) {
-      showToast({ message: state.message, variant: "success" });
-      if (mode === "create" && state.programId) {
-        router.push(`/organizer/program/${state.programId}`);
-      } else {
-        router.refresh();
+  useActionFeedback(state, {
+    onSuccess: (next) => {
+      if (mode === "create" && next.programId) {
+        router.push(`/organizer/program/${next.programId}`);
       }
-    } else if (state.status === "error" && state.message) {
-      showToast({ message: state.message, variant: "error" });
-    }
-  }, [state, mode, router, showToast]);
+    },
+  });
 
   return (
     <Card className="space-y-4 p-4">

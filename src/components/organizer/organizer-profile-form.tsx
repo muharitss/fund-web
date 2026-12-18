@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { OrganizerType, VerificationStatus } from "@prisma/client";
 import { AlertCircle, CheckCircle2, Clock } from "lucide-react";
@@ -10,15 +10,26 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { useToast } from "@/components/ui/toast";
 import { VERIFICATION_STATUS_META } from "@/config/program";
 import {
   saveOrganizerProfileAction,
   type OrganizerActionState,
 } from "@/features/organizers/actions/organizer-actions";
 import type { OrganizerProfileRecord } from "@/features/organizers/services/organizer-profile";
+import { useActionFeedback } from "@/hooks/use-action-feedback";
 
 const INITIAL_STATE: OrganizerActionState = { status: "idle" };
+
+function toFormValues(profile: OrganizerProfileRecord | null) {
+  return {
+    type: profile?.type ?? OrganizerType.INDIVIDUAL,
+    name: profile?.name ?? "",
+    description: profile?.description ?? "",
+    phone: profile?.phone ?? "",
+    address: profile?.address ?? "",
+    websiteUrl: profile?.websiteUrl ?? "",
+  };
+}
 
 export interface OrganizerProfileFormProps {
   profile: OrganizerProfileRecord | null;
@@ -30,11 +41,30 @@ export function OrganizerProfileForm({
   redirectOnCreateTo,
 }: OrganizerProfileFormProps) {
   const router = useRouter();
-  const { showToast } = useToast();
   const [state, action, pending] = useActionState(
     saveOrganizerProfileAction,
     INITIAL_STATE,
   );
+  const [form, setForm] = useState(() => toFormValues(profile));
+  const profileSyncKey = profile
+    ? `${profile.id}:${new Date(profile.updatedAt).getTime()}`
+    : "new";
+  const prevSyncKeyRef = useRef(profileSyncKey);
+
+  useEffect(() => {
+    if (prevSyncKeyRef.current !== profileSyncKey) {
+      prevSyncKeyRef.current = profileSyncKey;
+      setForm(toFormValues(profile));
+    }
+  }, [profileSyncKey, profile]);
+
+  useActionFeedback(state, {
+    onSuccess: () => {
+      if (!profile && redirectOnCreateTo) {
+        router.push(redirectOnCreateTo);
+      }
+    },
+  });
 
   const isLocked = profile?.verificationStatus === VerificationStatus.SUBMITTED;
   const isIdentityLocked =
@@ -42,19 +72,6 @@ export function OrganizerProfileForm({
   const statusMeta = profile
     ? VERIFICATION_STATUS_META[profile.verificationStatus]
     : null;
-
-  useEffect(() => {
-    if (state.status === "success" && state.message) {
-      showToast({ message: state.message, variant: "success" });
-      if (!profile && redirectOnCreateTo) {
-        router.push(redirectOnCreateTo);
-      } else {
-        router.refresh();
-      }
-    } else if (state.status === "error" && state.message) {
-      showToast({ message: state.message, variant: "error" });
-    }
-  }, [state, profile, redirectOnCreateTo, router, showToast]);
 
   return (
     <Card className="space-y-4 p-4">
@@ -109,7 +126,13 @@ export function OrganizerProfileForm({
         <Select
           label="Jenis Organizer"
           name="type"
-          defaultValue={profile?.type ?? OrganizerType.INDIVIDUAL}
+          value={form.type}
+          onChange={(e) =>
+            setForm((prev) => ({
+              ...prev,
+              type: e.target.value as OrganizerType,
+            }))
+          }
           disabled={isIdentityLocked}
           error={state.fieldErrors?.type}
           options={[
@@ -121,7 +144,10 @@ export function OrganizerProfileForm({
         <Input
           label="Nama Penanggung Jawab / Lembaga"
           name="name"
-          defaultValue={profile?.name ?? ""}
+          value={form.name}
+          onChange={(e) =>
+            setForm((prev) => ({ ...prev, name: e.target.value }))
+          }
           required
           minLength={3}
           maxLength={120}
@@ -134,7 +160,10 @@ export function OrganizerProfileForm({
           label="Deskripsi Profil & Aktivitas"
           name="description"
           rows={3}
-          defaultValue={profile?.description ?? ""}
+          value={form.description}
+          onChange={(e) =>
+            setForm((prev) => ({ ...prev, description: e.target.value }))
+          }
           required
           minLength={20}
           maxLength={1000}
@@ -147,7 +176,10 @@ export function OrganizerProfileForm({
           label="Nomor Telepon / WhatsApp Aktif"
           name="phone"
           type="tel"
-          defaultValue={profile?.phone ?? ""}
+          value={form.phone}
+          onChange={(e) =>
+            setForm((prev) => ({ ...prev, phone: e.target.value }))
+          }
           required
           disabled={isLocked}
           error={state.fieldErrors?.phone}
@@ -158,7 +190,10 @@ export function OrganizerProfileForm({
           label="Alamat Lengkap"
           name="address"
           rows={2}
-          defaultValue={profile?.address ?? ""}
+          value={form.address}
+          onChange={(e) =>
+            setForm((prev) => ({ ...prev, address: e.target.value }))
+          }
           required
           minLength={10}
           maxLength={300}
@@ -171,7 +206,10 @@ export function OrganizerProfileForm({
           label="Situs Web (Opsional)"
           name="websiteUrl"
           type="url"
-          defaultValue={profile?.websiteUrl ?? ""}
+          value={form.websiteUrl}
+          onChange={(e) =>
+            setForm((prev) => ({ ...prev, websiteUrl: e.target.value }))
+          }
           disabled={isLocked}
           error={state.fieldErrors?.websiteUrl}
           placeholder="https://contoh.or.id"
