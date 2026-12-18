@@ -6,6 +6,7 @@ import { FileCheck2, Pencil } from "lucide-react";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { FileDropzone } from "@/components/ui/file-dropzone";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -220,19 +221,17 @@ export function LpjSubmissionForm({
               placeholder="Jelaskan kegiatan penyaluran, jumlah paket, dan kondisi lapangan..."
             />
             {canUploadImages && (
-              <div className="space-y-1">
-                <label className="block text-xs font-semibold text-ink-700">
-                  Unggah Foto/Bukti Penyaluran (maks. 5)
-                </label>
-                <input
-                  key={fileInputKey}
-                  type="file"
-                  name="evidenceFiles"
-                  multiple
-                  accept="image/jpeg,image/png,image/webp"
-                  className="block w-full text-xs text-ink-700 file:mr-2 file:min-h-10 file:rounded-lg file:border file:border-border-subtle file:bg-slate-50 file:px-3 file:text-xs file:font-semibold"
-                />
-              </div>
+              <FileDropzone
+                key={fileInputKey}
+                name="evidenceFiles"
+                label="Foto / Bukti Penyaluran (Opsional)"
+                accept="image/jpeg,image/png,image/webp"
+                formatsLabel="JPG, PNG, WebP (maks. 5 berkas)"
+                maxSizeMb={3}
+                multiple
+                maxFiles={5}
+                disabled={pending}
+              />
             )}
             <Textarea
               label="Tautan Bukti Tambahan (opsional, 1 URL per baris)"

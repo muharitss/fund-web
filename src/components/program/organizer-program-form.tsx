@@ -6,6 +6,7 @@ import { ProgramCategoryType } from "@prisma/client";
 import { SafeImage } from "@/components/shared/safe-image";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { FileDropzone } from "@/components/ui/file-dropzone";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -217,19 +218,23 @@ export function OrganizerProgramForm({
             </div>
           )}
           {canUploadCover ? (
-            <input
-              type="file"
+            <FileDropzone
               name="cover"
               accept="image/jpeg,image/png,image/webp"
-              className="block w-full text-xs text-ink-700 file:mr-3 file:min-h-11 file:rounded-lg file:border file:border-border-subtle file:bg-slate-50 file:px-3 file:text-xs file:font-semibold file:text-ink-900 hover:file:bg-slate-100"
+              formatsLabel="JPG, PNG, WebP"
+              maxSizeMb={5}
+              disabled={pending}
+              error={state.fieldErrors?.cover}
             />
           ) : (
-            <p className="rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-800">
-              Unggah gambar sampul belum aktif karena Cloudinary belum dikonfigurasi. Anda masih dapat menyimpan draft, tetapi pengajuan review memerlukan gambar sampul.
-            </p>
-          )}
-          {state.fieldErrors?.cover && (
-            <p className="text-xs text-danger">{state.fieldErrors.cover}</p>
+            <>
+              <p className="rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-800">
+                Unggah gambar sampul belum aktif karena Cloudinary belum dikonfigurasi. Anda masih dapat menyimpan draft, tetapi pengajuan review memerlukan gambar sampul.
+              </p>
+              {state.fieldErrors?.cover && (
+                <p className="text-xs text-danger">{state.fieldErrors.cover}</p>
+              )}
+            </>
           )}
         </div>
 

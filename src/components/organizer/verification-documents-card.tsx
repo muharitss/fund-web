@@ -6,6 +6,7 @@ import { VerificationDocumentType, VerificationStatus } from "@prisma/client";
 import { ExternalLink, FileText, Lock, Send, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { FileDropzone } from "@/components/ui/file-dropzone";
 import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
 import { submitOrganizerVerificationAction, type OrganizerActionState } from "@/features/organizers/actions/organizer-actions";
@@ -38,6 +39,7 @@ export function VerificationDocumentsCard({
   );
   const [uploading, setUploading] = useState(false);
   const [busyDocId, setBusyDocId] = useState<string | null>(null);
+  const [fileInputKey, setFileInputKey] = useState(0);
   const [submitState, submitAction, submitPending] = useActionState(
     submitOrganizerVerificationAction,
     INITIAL_STATE,
@@ -79,6 +81,7 @@ export function VerificationDocumentsCard({
         return;
       }
       form.reset();
+      setFileInputKey((prev) => prev + 1);
       showToast({ message: "Dokumen berhasil diunggah secara privat.", variant: "success" });
       router.refresh();
     } catch {
@@ -215,12 +218,13 @@ export function VerificationDocumentsCard({
               { value: VerificationDocumentType.SUPPORTING, label: DOC_TYPE_LABELS.SUPPORTING },
             ]}
           />
-          <input
-            type="file"
+          <FileDropzone
+            key={fileInputKey}
             name="file"
             accept="application/pdf,image/jpeg,image/png,image/webp"
-            required
-            className="block w-full text-xs text-ink-700 file:mr-3 file:min-h-11 file:rounded-lg file:border file:border-border-subtle file:bg-slate-50 file:px-3 file:text-xs file:font-semibold file:text-ink-900 hover:file:bg-slate-100"
+            formatsLabel="PDF, JPG, PNG, WebP"
+            maxSizeMb={5}
+            disabled={uploading}
           />
           <Button type="submit" variant="outline" fullWidth loading={uploading}>
             <Upload className="h-4 w-4" aria-hidden="true" />

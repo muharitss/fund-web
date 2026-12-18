@@ -6,6 +6,7 @@ import { SafeImage } from "@/components/shared/safe-image";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { FileDropzone } from "@/components/ui/file-dropzone";
 import { Input } from "@/components/ui/input";
 import { PROGRAM_UPDATE_MAX_IMAGES } from "@/config/program";
 import {
@@ -111,18 +112,16 @@ export function OrganizerUpdateManager({
             placeholder="<p>Ceritakan perkembangan penyaluran atau kondisi terbaru (min. 20 karakter)...</p>"
           />
           {canUploadImages && (
-            <div className="space-y-1">
-              <p className="text-xs font-medium text-ink-900">
-                Foto Pendukung (Opsional, maks. {PROGRAM_UPDATE_MAX_IMAGES} foto, maks. 3 MB/foto)
-              </p>
-              <input
-                type="file"
-                name="images"
-                multiple
-                accept="image/jpeg,image/png,image/webp"
-                className="block w-full text-xs text-ink-700 file:mr-3 file:min-h-11 file:rounded-lg file:border file:border-border-subtle file:bg-slate-50 file:px-3 file:text-xs file:font-semibold file:text-ink-900 hover:file:bg-slate-100"
-              />
-            </div>
+            <FileDropzone
+              name="images"
+              label="Foto Pendukung (Opsional)"
+              accept="image/jpeg,image/png,image/webp"
+              formatsLabel={`JPG, PNG, WebP (maks. ${PROGRAM_UPDATE_MAX_IMAGES} berkas)`}
+              maxSizeMb={3}
+              multiple
+              maxFiles={PROGRAM_UPDATE_MAX_IMAGES}
+              disabled={createPending}
+            />
           )}
           <Button type="submit" fullWidth loading={createPending}>
             Terbitkan Kabar
