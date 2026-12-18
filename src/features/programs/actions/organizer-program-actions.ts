@@ -3,6 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import {
+  PROGRAM_COVER_MAX_BYTES,
+  PROGRAM_UPDATE_IMAGE_MAX_BYTES,
+  PROGRAM_UPDATE_MAX_IMAGES,
+} from "@/config/program";
+import {
   resolveOrganizerAccessForUser,
   type OrganizerPermission,
 } from "@/features/organizers/services/organizer-members";
@@ -38,6 +43,10 @@ async function resolveVerifiedOrganizer(
 
 async function parseProgramFormData(formData: FormData) {
   const coverEntry = formData.get("cover");
+  if (coverEntry instanceof File && coverEntry.size > PROGRAM_COVER_MAX_BYTES) {
+    return { coverTooLarge: true as const };
+  }
+
   const coverFile =
     coverEntry instanceof File && coverEntry.size > 0
       ? {
@@ -48,6 +57,7 @@ async function parseProgramFormData(formData: FormData) {
       : null;
 
   return {
+    coverTooLarge: false as const,
     input: {
       title: formData.get("title"),
       categoryId: formData.get("categoryId"),
@@ -69,7 +79,15 @@ export async function createProgramAction(
 ): Promise<OrganizerProgramActionState> {
   const [user, hdrs] = await Promise.all([requireUser(), headers()]);
   const ip = extractClientIp(hdrs);
-  const { input, packagesJson, coverFile } = await parseProgramFormData(formData);
+  const parsed = await parseProgramFormData(formData);
+  if (parsed.coverTooLarge) {
+    return {
+      status: "error",
+      message: "Ukuran gambar sampul maksimal 5 MB.",
+      fieldErrors: { cover: "Ukuran gambar sampul maksimal 5 MB." },
+    };
+  }
+  const { input, packagesJson, coverFile } = parsed;
 
   try {
     const result = await createOrganizerProgram(
@@ -111,7 +129,15 @@ export async function updateProgramAction(
   }
 
   const programId = String(formData.get("programId") ?? "").trim();
-  const { input, packagesJson, coverFile } = await parseProgramFormData(formData);
+  const parsed = await parseProgramFormData(formData);
+  if (parsed.coverTooLarge) {
+    return {
+      status: "error",
+      message: "Ukuran gambar sampul maksimal 5 MB.",
+      fieldErrors: { cover: "Ukuran gambar sampul maksimal 5 MB." },
+    };
+  }
+  const { input, packagesJson, coverFile } = parsed;
 
   try {
     const result = await updateOrganizerProgram(
@@ -211,15 +237,28 @@ export async function createProgramUpdateAction(
 
   const programId = String(formData.get("programId") ?? "").trim();
   const entries = formData.getAll("images");
+  const nonEmptyEntries = entries.filter(
+    (entry): entry is File => entry instanceof File && entry.size > 0,
+  );
+  if (nonEmptyEntries.length > PROGRAM_UPDATE_MAX_IMAGES) {
+    return {
+      status: "error",
+      message: `Maksimal ${PROGRAM_UPDATE_MAX_IMAGES} foto per kabar terbaru.`,
+    };
+  }
   const images = [];
-  for (const entry of entries) {
-    if (entry instanceof File && entry.size > 0) {
-      images.push({
-        type: entry.type,
-        size: entry.size,
-        bytes: new Uint8Array(await entry.arrayBuffer()),
-      });
+  for (const entry of nonEmptyEntries) {
+    if (entry.size > PROGRAM_UPDATE_IMAGE_MAX_BYTES) {
+      return {
+        status: "error",
+        message: "Ukuran foto kabar maksimal 3 MB.",
+      };
     }
+    images.push({
+      type: entry.type,
+      size: entry.size,
+      bytes: new Uint8Array(await entry.arrayBuffer()),
+    });
   }
 
   try {

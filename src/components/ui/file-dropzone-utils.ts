@@ -8,6 +8,20 @@ export function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
 }
 
+const MIME_EXTENSION_FALLBACKS: Record<string, readonly string[]> = {
+  "application/pdf": [".pdf"],
+  "image/jpeg": [".jpg", ".jpeg"],
+  "image/png": [".png"],
+  "image/webp": [".webp"],
+};
+
+function normalizeClientMime(raw: string): string {
+  const base = raw.split(";")[0]?.trim().toLowerCase() ?? "";
+  if (base === "image/jpg" || base === "image/pjpeg") return "image/jpeg";
+  if (base === "image/x-png") return "image/png";
+  return base;
+}
+
 export function matchesAccept(
   file: Pick<FileLike, "name" | "type">,
   accept?: string,
@@ -20,11 +34,19 @@ export function matchesAccept(
   if (tokens.length === 0) return true;
 
   const fileName = file.name.toLowerCase();
-  const fileType = file.type.toLowerCase();
+  const fileType = normalizeClientMime(file.type);
+  const isGenericType =
+    fileType === "" || fileType === "application/octet-stream";
 
   return tokens.some((token) => {
     if (token.startsWith(".")) {
       return fileName.endsWith(token);
+    }
+    if (isGenericType) {
+      const extensions = MIME_EXTENSION_FALLBACKS[token];
+      return extensions
+        ? extensions.some((ext) => fileName.endsWith(ext))
+        : false;
     }
     if (token.endsWith("/*")) {
       return fileType.startsWith(token.slice(0, -1));

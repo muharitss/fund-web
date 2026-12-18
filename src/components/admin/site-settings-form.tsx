@@ -61,7 +61,8 @@ export function SiteSettingsForm({
   );
 
   async function handleLogoUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+    const input = e.currentTarget;
+    const file = input.files?.[0];
     if (!file) return;
     setUploading(true);
     setFeedback(null);
@@ -82,6 +83,7 @@ export function SiteSettingsForm({
     } catch {
       setFeedback({ ok: false, message: "Gagal menghubungi layanan unggahan." });
     } finally {
+      input.value = "";
       setUploading(false);
     }
   }

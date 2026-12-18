@@ -10,7 +10,8 @@ import {
   updateUserProfile,
 } from "@/features/users/services/update-profile";
 import { signIn, signOut } from "@/lib/auth";
-import { requireUser } from "@/lib/auth/guards";
+import { requireUser, UnauthorizedError } from "@/lib/auth/guards";
+import { AVATAR_MAX_SIZE_BYTES } from "@/lib/cloudinary/upload";
 import { extractClientIp } from "@/lib/utils/rate-limit";
 
 export interface ProfileActionState {
@@ -24,9 +25,8 @@ export async function updateProfileAction(
   _prev: ProfileActionState,
   formData: FormData,
 ): Promise<ProfileActionState> {
-  const user = await requireUser();
-
   try {
+    const user = await requireUser();
     const result = await updateUserProfile(user.id, {
       name: formData.get("name"),
       phone: formData.get("phone"),
@@ -49,6 +49,12 @@ export async function updateProfileAction(
       message: "Profil berhasil diperbarui.",
     };
   } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      return {
+        status: "error",
+        message: "Sesi login Anda telah berakhir. Silakan masuk kembali.",
+      };
+    }
     console.error("[akun/profil] Gagal memperbarui profil", error);
     return {
       status: "error",
@@ -61,17 +67,24 @@ export async function uploadAvatarAction(
   _prev: ProfileActionState,
   formData: FormData,
 ): Promise<ProfileActionState> {
-  const user = await requireUser();
-  const entry = formData.get("avatar");
-
-  if (!(entry instanceof File) || entry.size === 0) {
-    return {
-      status: "error",
-      message: "Pilih berkas foto terlebih dahulu.",
-    };
-  }
-
   try {
+    const user = await requireUser();
+    const entry = formData.get("avatar");
+
+    if (!(entry instanceof File) || entry.size === 0) {
+      return {
+        status: "error",
+        message: "Pilih berkas foto terlebih dahulu.",
+      };
+    }
+
+    if (entry.size > AVATAR_MAX_SIZE_BYTES) {
+      return {
+        status: "error",
+        message: "Ukuran foto maksimal 2 MB.",
+      };
+    }
+
     const bytes = new Uint8Array(await entry.arrayBuffer());
     const result = await updateUserAvatar(user.id, {
       type: entry.type,
@@ -94,6 +107,12 @@ export async function uploadAvatarAction(
       imageUrl: result.imageUrl,
     };
   } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      return {
+        status: "error",
+        message: "Sesi login Anda telah berakhir. Silakan masuk kembali.",
+      };
+    }
     console.error("[akun/profil] Gagal mengunggah avatar", error);
     return {
       status: "error",

@@ -75,7 +75,8 @@ export function ArticleForm({
   }, [state, router]);
 
   async function handleCoverUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+    const input = e.currentTarget;
+    const file = input.files?.[0];
     if (!file) return;
     setUploading(true);
     setUploadError(null);
@@ -105,6 +106,7 @@ export function ArticleForm({
     } catch {
       setUploadError("Gagal menghubungi server unggahan.");
     } finally {
+      input.value = "";
       setUploading(false);
     }
   }

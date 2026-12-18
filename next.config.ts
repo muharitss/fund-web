@@ -6,7 +6,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   experimental: {
     serverActions: {
-      bodySizeLimit: "15mb",
+      // Headroom untuk 5 foto LPJ x 3 MB plus overhead multipart.
+      bodySizeLimit: "18mb",
     },
   },
   images: {

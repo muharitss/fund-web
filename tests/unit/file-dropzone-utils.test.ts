@@ -32,6 +32,9 @@ describe("matchesAccept", () => {
     expect(matchesAccept({ name: "foto.WEBP", type: "" }, accept)).toBe(true);
     expect(matchesAccept({ name: "foto.png", type: "image/png" }, "image/*")).toBe(true);
     expect(matchesAccept({ name: "script.exe", type: "application/octet-stream" }, accept)).toBe(false);
+    expect(matchesAccept({ name: "ktp.png", type: "" }, "application/pdf,image/png")).toBe(true);
+    expect(matchesAccept({ name: "scan.pdf", type: "application/octet-stream" }, "application/pdf,image/png")).toBe(true);
+    expect(matchesAccept({ name: "foto.jpg", type: "image/jpg" }, "image/jpeg")).toBe(true);
   });
 });
 

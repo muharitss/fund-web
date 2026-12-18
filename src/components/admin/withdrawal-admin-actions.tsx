@@ -50,7 +50,8 @@ export function WithdrawalAdminActions({
   }, [paidState.status, router]);
 
   async function handleProofUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+    const input = e.currentTarget;
+    const file = input.files?.[0];
     if (!file) return;
     setUploadLoading(true);
     setFeedback(null);
@@ -71,6 +72,7 @@ export function WithdrawalAdminActions({
     } catch {
       setFeedback({ ok: false, message: "Terjadi kesalahan saat mengunggah bukti." });
     } finally {
+      input.value = "";
       setUploadLoading(false);
     }
   }

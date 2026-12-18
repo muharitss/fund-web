@@ -496,20 +496,34 @@ export async function uploadOrganizerDocument(
     folder: `${CLOUDINARY_FOLDERS.privateVerification}/${profile.id}`,
   });
 
-  const document = await repo.addDocument(
-    profile.id,
-    userId,
-    {
-      docType: docTypeParsed.data,
-      storageKey: uploaded.publicId,
-      resourceType: uploaded.resourceType,
-      mimeType: fileCheck.mimeType,
-      sizeBytes: file.size,
-    },
-    context.ip,
-  );
+  try {
+    const document = await repo.addDocument(
+      profile.id,
+      userId,
+      {
+        docType: docTypeParsed.data,
+        storageKey: uploaded.publicId,
+        resourceType: uploaded.resourceType,
+        mimeType: fileCheck.mimeType,
+        sizeBytes: file.size,
+      },
+      context.ip,
+    );
 
-  return { ok: true, document };
+    return { ok: true, document };
+  } catch (error) {
+    const delFn =
+      deps.deleteAsset ?? ((id, opts) => deleteCloudinaryAsset(id, opts));
+    try {
+      await delFn(uploaded.publicId, {
+        resourceType: uploaded.resourceType,
+        deliveryType: "authenticated",
+      });
+    } catch {
+      // Abaikan kegagalan cleanup aset orphan agar error DB asli tetap dilaporkan.
+    }
+    throw error;
+  }
 }
 
 export type DeleteDocumentResult =

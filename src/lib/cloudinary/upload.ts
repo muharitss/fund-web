@@ -80,6 +80,17 @@ export function detectImageMimeType(bytes: Uint8Array): AvatarMimeType | null {
   return null;
 }
 
+export function normalizeDeclaredMimeType(rawType: string): string {
+  const base = rawType.split(";")[0]?.trim().toLowerCase() ?? "";
+  if (base === "image/jpg" || base === "image/pjpeg") return "image/jpeg";
+  if (base === "image/x-png") return "image/png";
+  return base;
+}
+
+function isGenericMimeType(normalized: string): boolean {
+  return normalized === "" || normalized === "application/octet-stream";
+}
+
 export type ImageValidationResult =
   | { ok: true; mimeType: AvatarMimeType }
   | { ok: false; message: string };
@@ -97,8 +108,9 @@ export function validateImageFile(
     return { ok: false, message: `Ukuran ${label} maksimal ${maxMb} MB.` };
   }
 
-  const normalizedType = file.type.trim().toLowerCase();
+  const normalizedType = normalizeDeclaredMimeType(file.type);
   if (
+    !isGenericMimeType(normalizedType) &&
     !AVATAR_ALLOWED_MIME_TYPES.includes(normalizedType as AvatarMimeType)
   ) {
     return {
@@ -108,10 +120,10 @@ export function validateImageFile(
   }
 
   const detected = detectImageMimeType(file.bytes);
-  if (!detected || detected !== normalizedType) {
+  if (!detected) {
     return {
       ok: false,
-      message: "Isi berkas tidak sesuai dengan format gambar yang diizinkan.",
+      message: "Isi berkas bukan gambar JPEG, PNG, atau WebP yang valid.",
     };
   }
 
@@ -145,8 +157,9 @@ export function validateDocumentFile(file: {
     return { ok: false, message: "Ukuran dokumen maksimal 5 MB." };
   }
 
-  const normalizedType = file.type.trim().toLowerCase();
+  const normalizedType = normalizeDeclaredMimeType(file.type);
   if (
+    !isGenericMimeType(normalizedType) &&
     !DOCUMENT_ALLOWED_MIME_TYPES.includes(normalizedType as DocumentMimeType)
   ) {
     return {
@@ -165,11 +178,15 @@ export function validateDocumentFile(file: {
     return { ok: true, mimeType: "application/pdf" };
   }
 
+  if (isGenericMimeType(normalizedType) && detectPdfMagicBytes(file.bytes)) {
+    return { ok: true, mimeType: "application/pdf" };
+  }
+
   const detected = detectImageMimeType(file.bytes);
-  if (!detected || detected !== normalizedType) {
+  if (!detected) {
     return {
       ok: false,
-      message: "Isi berkas tidak sesuai dengan format gambar yang diizinkan.",
+      message: "Isi berkas bukan gambar JPEG, PNG, atau WebP yang valid.",
     };
   }
 
@@ -227,6 +244,10 @@ export async function uploadImageToCloudinary(
   );
 
   if (!response.ok) {
+    console.error("[cloudinary] Upload gagal", {
+      status: response.status,
+      resourceType: "image",
+    });
     throw new Error("Gagal mengunggah gambar ke layanan penyimpanan.");
   }
 
@@ -296,6 +317,10 @@ export async function uploadPrivateDocumentToCloudinary(
   );
 
   if (!response.ok) {
+    console.error("[cloudinary] Upload gagal", {
+      status: response.status,
+      resourceType,
+    });
     throw new Error("Gagal mengunggah dokumen privat ke layanan penyimpanan.");
   }
 
