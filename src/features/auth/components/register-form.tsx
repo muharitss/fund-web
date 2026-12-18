@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import Link from "next/link";
 import { UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,10 @@ import {
 const INITIAL_STATE: AuthActionState = {};
 
 export function RegisterForm({ callbackUrl }: { callbackUrl: string }) {
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [state, formAction, isPending] = useActionState(
     registerAction,
     INITIAL_STATE,
@@ -45,6 +49,8 @@ export function RegisterForm({ callbackUrl }: { callbackUrl: string }) {
           label="Nama Lengkap"
           placeholder="Contoh: Ahmad Fauzi"
           autoComplete="name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
           error={state.fieldErrors?.name}
           required
         />
@@ -54,6 +60,8 @@ export function RegisterForm({ callbackUrl }: { callbackUrl: string }) {
           label="Email"
           placeholder="nama@contoh.id"
           autoComplete="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
           error={state.fieldErrors?.email}
           required
         />
@@ -65,6 +73,8 @@ export function RegisterForm({ callbackUrl }: { callbackUrl: string }) {
           autoComplete="new-password"
           hint="Minimal 8 karakter, maksimal 72 karakter, kombinasi huruf dan angka."
           maxLength={72}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
           error={state.fieldErrors?.password}
           required
         />
@@ -75,6 +85,8 @@ export function RegisterForm({ callbackUrl }: { callbackUrl: string }) {
           placeholder="Ulangi password"
           autoComplete="new-password"
           maxLength={72}
+          value={confirmPassword}
+          onChange={(e) => setConfirmPassword(e.target.value)}
           error={state.fieldErrors?.confirmPassword}
           required
         />

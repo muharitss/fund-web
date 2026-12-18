@@ -64,6 +64,17 @@ export function OrganizerTeamManager({
   );
   const [busy, startTransition] = useTransition();
   const [actionMsg, setActionMsg] = useState<string | null>(null);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState<OrganizerMemberRole>(
+    OrganizerMemberRole.PROGRAM_EDITOR,
+  );
+
+  useEffect(() => {
+    if (inviteState.status === "success") {
+      setInviteEmail("");
+      setInviteRole(OrganizerMemberRole.PROGRAM_EDITOR);
+    }
+  }, [inviteState]);
 
   useEffect(() => {
     if (inviteState.status === "success" || roleState.status === "success") {
@@ -162,12 +173,17 @@ export function OrganizerTeamManager({
               name="email"
               type="email"
               required
+              value={inviteEmail}
+              onChange={(e) => setInviteEmail(e.target.value)}
               placeholder="operator@lembaga.or.id"
             />
             <Select
               label="Peran Operator"
               name="memberRole"
-              defaultValue={OrganizerMemberRole.PROGRAM_EDITOR}
+              value={inviteRole}
+              onChange={(e) =>
+                setInviteRole(e.target.value as OrganizerMemberRole)
+              }
               options={[
                 {
                   value: OrganizerMemberRole.PROGRAM_EDITOR,

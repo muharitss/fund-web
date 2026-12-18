@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -14,7 +14,9 @@ const INITIAL_STATE: ProfileActionState = { status: "idle" };
 
 export function ChangePasswordForm() {
   const { showToast } = useToast();
-  const formRef = useRef<HTMLFormElement>(null);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
   const [state, action, pending] = useActionState(
     changePasswordAction,
     INITIAL_STATE,
@@ -22,7 +24,9 @@ export function ChangePasswordForm() {
 
   useEffect(() => {
     if (state.status === "success") {
-      formRef.current?.reset();
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmNewPassword("");
       if (state.message) {
         showToast({ message: state.message, variant: "success" });
       }
@@ -40,7 +44,7 @@ export function ChangePasswordForm() {
         </p>
       </div>
 
-      <form ref={formRef} action={action} className="space-y-3.5">
+      <form action={action} className="space-y-3.5">
         <Input
           label="Password Saat Ini"
           name="currentPassword"
@@ -48,6 +52,8 @@ export function ChangePasswordForm() {
           autoComplete="current-password"
           maxLength={72}
           required
+          value={currentPassword}
+          onChange={(e) => setCurrentPassword(e.target.value)}
           error={state.fieldErrors?.currentPassword}
         />
 
@@ -59,6 +65,8 @@ export function ChangePasswordForm() {
           required
           minLength={8}
           maxLength={72}
+          value={newPassword}
+          onChange={(e) => setNewPassword(e.target.value)}
           error={state.fieldErrors?.newPassword}
         />
 
@@ -70,6 +78,8 @@ export function ChangePasswordForm() {
           required
           minLength={8}
           maxLength={72}
+          value={confirmNewPassword}
+          onChange={(e) => setConfirmNewPassword(e.target.value)}
           error={state.fieldErrors?.confirmNewPassword}
         />
 
