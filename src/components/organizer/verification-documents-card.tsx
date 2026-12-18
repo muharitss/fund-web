@@ -40,6 +40,7 @@ export function VerificationDocumentsCard({
   const [uploading, setUploading] = useState(false);
   const [busyDocId, setBusyDocId] = useState<string | null>(null);
   const [fileInputKey, setFileInputKey] = useState(0);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [submitState, submitAction, submitPending] = useActionState(
     submitOrganizerVerificationAction,
     INITIAL_STATE,
@@ -58,11 +59,14 @@ export function VerificationDocumentsCard({
 
   async function handleUpload(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setUploadError(null);
     const form = event.currentTarget;
     const fileInput = form.elements.namedItem("file") as HTMLInputElement | null;
     const file = fileInput?.files?.[0];
     if (!file) {
-      showToast({ message: "Pilih berkas dokumen terlebih dahulu.", variant: "error" });
+      const errMsg = "Pilih berkas dokumen terlebih dahulu.";
+      setUploadError(errMsg);
+      showToast({ message: errMsg, variant: "error" });
       return;
     }
 
@@ -77,7 +81,9 @@ export function VerificationDocumentsCard({
       });
       const json = (await res.json()) as { error?: string };
       if (!res.ok) {
-        showToast({ message: json.error ?? "Gagal mengunggah dokumen.", variant: "error" });
+        const errMsg = json.error ?? "Gagal mengunggah dokumen.";
+        setUploadError(errMsg);
+        showToast({ message: errMsg, variant: "error" });
         return;
       }
       form.reset();
@@ -85,7 +91,9 @@ export function VerificationDocumentsCard({
       showToast({ message: "Dokumen berhasil diunggah secara privat.", variant: "success" });
       router.refresh();
     } catch {
-      showToast({ message: "Terjadi kesalahan jaringan saat mengunggah.", variant: "error" });
+      const errMsg = "Terjadi kesalahan jaringan saat mengunggah.";
+      setUploadError(errMsg);
+      showToast({ message: errMsg, variant: "error" });
     } finally {
       setUploading(false);
     }
@@ -225,6 +233,7 @@ export function VerificationDocumentsCard({
             formatsLabel="PDF, JPG, PNG, WebP"
             maxSizeMb={5}
             disabled={uploading}
+            error={uploadError ?? undefined}
           />
           <Button type="submit" variant="outline" fullWidth loading={uploading}>
             <Upload className="h-4 w-4" aria-hidden="true" />
