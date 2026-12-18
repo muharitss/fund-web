@@ -1,19 +1,20 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useState } from "react";
 import { Upload } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { FileDropzone } from "@/components/ui/file-dropzone";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { useToast } from "@/components/ui/toast";
 import {
   updateProfileAction,
   uploadAvatarAction,
   type ProfileActionState,
 } from "@/features/users/actions/profile-actions";
 import type { UserProfileView } from "@/features/users/services/get-user-profile";
+import { useActionFeedback } from "@/hooks/use-action-feedback";
 
 const INITIAL_STATE: ProfileActionState = { status: "idle" };
 
@@ -23,8 +24,8 @@ export interface ProfileFormProps {
 }
 
 export function ProfileForm({ profile, canUploadAvatar }: ProfileFormProps) {
-  const { showToast } = useToast();
   const [avatarUrl, setAvatarUrl] = useState(profile.image);
+  const [avatarInputKey, setAvatarInputKey] = useState(0);
 
   const [profileState, profileAction, profilePending] = useActionState(
     updateProfileAction,
@@ -35,26 +36,15 @@ export function ProfileForm({ profile, canUploadAvatar }: ProfileFormProps) {
     INITIAL_STATE,
   );
 
-  useEffect(() => {
-    if (profileState.status === "success" && profileState.message) {
-      showToast({ message: profileState.message, variant: "success" });
-    } else if (profileState.status === "error" && profileState.message) {
-      showToast({ message: profileState.message, variant: "error" });
-    }
-  }, [profileState, showToast]);
-
-  useEffect(() => {
-    if (avatarState.status === "success") {
-      if (avatarState.imageUrl) {
-        setAvatarUrl(avatarState.imageUrl);
+  useActionFeedback(profileState);
+  useActionFeedback(avatarState, {
+    onSuccess: (next) => {
+      if (next.imageUrl) {
+        setAvatarUrl(next.imageUrl);
       }
-      if (avatarState.message) {
-        showToast({ message: avatarState.message, variant: "success" });
-      }
-    } else if (avatarState.status === "error" && avatarState.message) {
-      showToast({ message: avatarState.message, variant: "error" });
-    }
-  }, [avatarState, showToast]);
+      setAvatarInputKey((prev) => prev + 1);
+    },
+  });
 
   return (
     <div className="space-y-4">
@@ -73,17 +63,15 @@ export function ProfileForm({ profile, canUploadAvatar }: ProfileFormProps) {
 
         {canUploadAvatar && (
           <form action={avatarAction} className="space-y-2.5 border-t border-border-subtle pt-3">
-            <input
-              type="file"
+            <FileDropzone
+              key={avatarInputKey}
               name="avatar"
               accept="image/jpeg,image/png,image/webp"
-              aria-label="Pilih foto profil"
-              required
-              className="block w-full text-xs text-ink-700 file:mr-3 file:min-h-11 file:rounded-lg file:border file:border-border-subtle file:bg-slate-50 file:px-3 file:text-xs file:font-semibold file:text-ink-900 hover:file:bg-slate-100"
+              formatsLabel="JPG, PNG, WebP"
+              maxSizeMb={2}
+              disabled={avatarPending}
+              error={avatarState.status === "error" ? avatarState.message : undefined}
             />
-            {avatarState.status === "error" && avatarState.message && (
-              <p className="text-xs text-danger">{avatarState.message}</p>
-            )}
             <Button
               type="submit"
               variant="outline"

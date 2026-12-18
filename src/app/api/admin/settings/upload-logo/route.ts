@@ -37,6 +37,12 @@ export async function POST(request: Request) {
     if (!(file instanceof File)) {
       return NextResponse.json({ error: "Berkas logo wajib dipilih." }, { status: 400 });
     }
+    if (file.size === 0) {
+      return NextResponse.json({ error: "Berkas logo lembaga tidak boleh kosong." }, { status: 400 });
+    }
+    if (file.size > LOGO_MAX_BYTES) {
+      return NextResponse.json({ error: "Ukuran logo lembaga maksimal 1 MB." }, { status: 400 });
+    }
 
     const bytes = new Uint8Array(await file.arrayBuffer());
     const validation = validateImageFile(

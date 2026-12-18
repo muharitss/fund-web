@@ -40,6 +40,18 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
+    if (file.size === 0) {
+      return NextResponse.json(
+        { error: "Berkas gambar sampul tidak boleh kosong." },
+        { status: 400 },
+      );
+    }
+    if (file.size > ARTICLE_COVER_MAX_BYTES) {
+      return NextResponse.json(
+        { error: "Ukuran gambar sampul maksimal 3 MB." },
+        { status: 400 },
+      );
+    }
 
     const bytes = new Uint8Array(await file.arrayBuffer());
     const validation = validateImageFile(

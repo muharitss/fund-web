@@ -13,6 +13,7 @@ import { hasAdminPermission } from "@/lib/auth/permissions";
 import { CLOUDINARY_FOLDERS } from "@/lib/cloudinary/folders";
 import {
   deleteCloudinaryAsset,
+  DOCUMENT_MAX_SIZE_BYTES,
   generateSignedPrivateDocumentUrl,
   isCloudinaryConfigured,
   uploadPrivateDocumentToCloudinary,
@@ -150,6 +151,18 @@ export async function POST(
         { status: 400 },
       );
     }
+    if (file.size === 0) {
+      return NextResponse.json(
+        { error: "Berkas bukti transfer tidak boleh kosong." },
+        { status: 400 },
+      );
+    }
+    if (file.size > DOCUMENT_MAX_SIZE_BYTES) {
+      return NextResponse.json(
+        { error: "Ukuran dokumen maksimal 5 MB." },
+        { status: 400 },
+      );
+    }
 
     const bytes = new Uint8Array(await file.arrayBuffer());
     const validation = validateDocumentFile({
@@ -171,27 +184,35 @@ export async function POST(
     const oldProofType =
       withdrawal.proofResourceType === "raw" ? "raw" : "image";
 
-    await prisma.$transaction(async (tx) => {
-      await tx.withdrawal.update({
-        where: { id: withdrawal.id },
-        data: {
-          proofStorageKey: uploaded.publicId,
-          proofResourceType: uploaded.resourceType,
-        },
+    try {
+      await prisma.$transaction(async (tx) => {
+        await tx.withdrawal.update({
+          where: { id: withdrawal.id },
+          data: {
+            proofStorageKey: uploaded.publicId,
+            proofResourceType: uploaded.resourceType,
+          },
+        });
+        await writeAuditLog(tx, {
+          actorId: admin.id,
+          actorType: AuditActorType.ADMIN,
+          action: AUDIT_ACTIONS.WITHDRAWAL_PROOF_UPLOADED,
+          entityType: "Withdrawal",
+          entityId: withdrawal.id,
+          after: {
+            proofStorageKey: uploaded.publicId,
+            resourceType: uploaded.resourceType,
+          },
+          ip: extractClientIp(request.headers),
+        });
       });
-      await writeAuditLog(tx, {
-        actorId: admin.id,
-        actorType: AuditActorType.ADMIN,
-        action: AUDIT_ACTIONS.WITHDRAWAL_PROOF_UPLOADED,
-        entityType: "Withdrawal",
-        entityId: withdrawal.id,
-        after: {
-          proofStorageKey: uploaded.publicId,
-          resourceType: uploaded.resourceType,
-        },
-        ip: extractClientIp(request.headers),
-      });
-    });
+    } catch (error) {
+      await deleteCloudinaryAsset(uploaded.publicId, {
+        resourceType: uploaded.resourceType,
+        deliveryType: "authenticated",
+      }).catch(() => undefined);
+      throw error;
+    }
 
     if (oldProofKey && oldProofKey !== uploaded.publicId) {
       await deleteCloudinaryAsset(oldProofKey, {
