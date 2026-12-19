@@ -10,6 +10,9 @@ const prismaMock = vi.hoisted(() => {
     fundraiserProfile: {
       updateMany: vi.fn(),
     },
+    organizerProfile: {
+      findUnique: vi.fn().mockResolvedValue(null),
+    },
     donation: {
       create: vi.fn(),
       groupBy: vi.fn(),
@@ -202,6 +205,11 @@ describe("fundraiser deactivation & user.isActive enforcement (prismaRepo)", () 
       targetAmount: { toString: () => "10000000" },
       donorCount: 10,
       category: { name: "Sedekah", type: "SEDEKAH" },
+      organizerId: "org-1",
+      organizer: {
+        verificationStatus: "APPROVED",
+        user: { isActive: true, role: Role.ORGANIZER },
+      },
     });
 
     expect(await getPublicPersonalCampaign("bantuan-pangan", "BUDI-1234")).toBeNull();
