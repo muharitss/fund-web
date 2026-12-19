@@ -128,6 +128,15 @@ export type CreateProgramReferralResult =
   | { ok: true; referralId: string; code: string; programSlug: string }
   | { ok: false; statusCode: 400 | 403 | 404; message: string };
 
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: unknown }).code === "P2002"
+  );
+}
+
 export async function getOrCreateProgramReferral(
   userId: string,
   programId: string,
@@ -165,24 +174,42 @@ export async function getOrCreateProgramReferral(
     };
   }
 
-  let code = `${profile.referralCode}-${generateReferralCode(4)}`;
-  for (let attempt = 0; attempt < 10; attempt += 1) {
-    if (!(await repo.referralCodeExists(code))) break;
-    code = `${profile.referralCode}-${generateReferralCode(4)}`;
+  for (let createAttempt = 0; createAttempt < 3; createAttempt += 1) {
+    let code = `${profile.referralCode}-${generateReferralCode(4)}`;
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      if (!(await repo.referralCodeExists(code))) break;
+      code = `${profile.referralCode}-${generateReferralCode(4)}`;
+    }
+
+    try {
+      const created = await repo.createProgramReferral({
+        fundraiserId: profile.id,
+        programId: program.id,
+        code,
+      });
+
+      return {
+        ok: true,
+        referralId: created.id,
+        code: created.code,
+        programSlug: program.slug,
+      };
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+      const raced = await repo.findProgramReferral(profile.id, program.id);
+      if (raced) {
+        return {
+          ok: true,
+          referralId: raced.id,
+          code: raced.code,
+          programSlug: program.slug,
+        };
+      }
+      if (createAttempt === 2) throw error;
+    }
   }
 
-  const created = await repo.createProgramReferral({
-    fundraiserId: profile.id,
-    programId: program.id,
-    code,
-  });
-
-  return {
-    ok: true,
-    referralId: created.id,
-    code: created.code,
-    programSlug: program.slug,
-  };
+  throw new Error("Gagal membuat tautan referral program.");
 }
 
 export async function trackReferralClick(

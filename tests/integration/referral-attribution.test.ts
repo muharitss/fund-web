@@ -13,6 +13,7 @@ import {
   type FundraiserStatsRepository,
 } from "@/features/fundraisers/services/get-fundraiser-stats";
 import {
+  getOrCreateProgramReferral,
   trackReferralClick,
   type ReferralTrackingRepository,
 } from "@/features/fundraisers/services/track-referral";
@@ -248,5 +249,52 @@ describe("referral tracking & webhook attribution", () => {
       }),
     });
     expect(inactiveDash).toBeNull();
+  });
+
+  it("returns existing referral on P2002 race and rethrows non-P2002 errors", async () => {
+    let findCalls = 0;
+    const raceRepo: ReferralTrackingRepository = {
+      findFundraiserProfileByUserId: async () => ({
+        id: "fr_1",
+        referralCode: "ABCD2345",
+        isActive: true,
+      }),
+      findProgramForReferral: async () => ({
+        id: "prog_a",
+        slug: "wakaf-sumur",
+        status: ProgramStatus.ACTIVE,
+      }),
+      findProgramReferral: async () => {
+        findCalls += 1;
+        return findCalls === 1 ? null : { id: "ref_existing", code: "ABCD2345-WXYZ" };
+      },
+      referralCodeExists: async () => false,
+      createProgramReferral: async () => {
+        const err = new Error("Unique violation") as Error & { code: string };
+        err.code = "P2002";
+        throw err;
+      },
+      findByCode: async () => null,
+      incrementClickCount: async () => undefined,
+    };
+
+    const res = await getOrCreateProgramReferral("user_fr", "prog_a", { repo: raceRepo });
+    expect(res).toEqual({
+      ok: true,
+      referralId: "ref_existing",
+      code: "ABCD2345-WXYZ",
+      programSlug: "wakaf-sumur",
+    });
+
+    const failingRepo: ReferralTrackingRepository = {
+      ...raceRepo,
+      findProgramReferral: async () => null,
+      createProgramReferral: async () => {
+        throw new Error("DB down");
+      },
+    };
+    await expect(
+      getOrCreateProgramReferral("user_fr", "prog_a", { repo: failingRepo }),
+    ).rejects.toThrow("DB down");
   });
 });

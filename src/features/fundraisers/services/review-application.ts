@@ -49,7 +49,7 @@ export interface ReviewFundraiserRepository {
     actorId: string;
     reviewedAt: Date;
     ip?: string | null;
-  }): Promise<void>;
+  }): Promise<boolean>;
   rejectInTx(input: {
     applicationId: string;
     userId: string;
@@ -57,7 +57,7 @@ export interface ReviewFundraiserRepository {
     actorId: string;
     reviewedAt: Date;
     ip?: string | null;
-  }): Promise<void>;
+  }): Promise<boolean>;
 }
 
 const prismaRepo: ReviewFundraiserRepository = {
@@ -98,8 +98,11 @@ const prismaRepo: ReviewFundraiserRepository = {
   },
   approveInTx: (input) =>
     prisma.$transaction(async (tx) => {
-      await tx.fundraiserApplication.update({
-        where: { id: input.applicationId },
+      const updated = await tx.fundraiserApplication.updateMany({
+        where: {
+          id: input.applicationId,
+          status: FundraiserApplicationStatus.PENDING,
+        },
         data: {
           status: FundraiserApplicationStatus.APPROVED,
           reviewedById: input.actorId,
@@ -107,16 +110,23 @@ const prismaRepo: ReviewFundraiserRepository = {
           rejectionReason: null,
         },
       });
+      if (updated.count !== 1) return false;
 
       if (input.createProfile) {
-        await tx.fundraiserProfile.create({
-          data: {
-            userId: input.userId,
-            displayName: input.displayName,
-            referralCode: input.referralCode,
-            isActive: true,
-          },
+        const existingProfile = await tx.fundraiserProfile.findUnique({
+          where: { userId: input.userId },
+          select: { id: true },
         });
+        if (!existingProfile) {
+          await tx.fundraiserProfile.create({
+            data: {
+              userId: input.userId,
+              displayName: input.displayName,
+              referralCode: input.referralCode,
+              isActive: true,
+            },
+          });
+        }
       }
 
       if (input.prevRole !== input.nextRole) {
@@ -150,11 +160,16 @@ const prismaRepo: ReviewFundraiserRepository = {
         title: "Pengajuan Fundraiser Disetujui",
         body: "Selamat, Anda kini aktif sebagai relawan fundraiser. Buat dan bagikan tautan referral program di halaman Fundraiser.",
       });
+
+      return true;
     }),
   rejectInTx: (input) =>
     prisma.$transaction(async (tx) => {
-      await tx.fundraiserApplication.update({
-        where: { id: input.applicationId },
+      const updated = await tx.fundraiserApplication.updateMany({
+        where: {
+          id: input.applicationId,
+          status: FundraiserApplicationStatus.PENDING,
+        },
         data: {
           status: FundraiserApplicationStatus.REJECTED,
           rejectionReason: input.reason,
@@ -162,6 +177,7 @@ const prismaRepo: ReviewFundraiserRepository = {
           reviewedAt: input.reviewedAt,
         },
       });
+      if (updated.count !== 1) return false;
 
       await writeAuditLog(tx, {
         actorId: input.actorId,
@@ -183,6 +199,8 @@ const prismaRepo: ReviewFundraiserRepository = {
         title: "Pengajuan Fundraiser Ditolak",
         body: `Catatan admin: ${input.reason}`,
       });
+
+      return true;
     }),
 };
 
@@ -261,7 +279,7 @@ export async function approveFundraiserApplication(
   const displayName =
     app.userName?.trim() || app.userEmail.split("@")[0] || "Relawan Kebaikan";
 
-  await repo.approveInTx({
+  const approved = await repo.approveInTx({
     applicationId: app.id,
     userId: app.userId,
     displayName,
@@ -273,6 +291,13 @@ export async function approveFundraiserApplication(
     reviewedAt: (deps.now ?? (() => new Date()))(),
     ip: context.ip,
   });
+  if (!approved) {
+    return {
+      ok: false,
+      statusCode: 409,
+      message: "Hanya pengajuan berstatus Menunggu Review yang dapat disetujui.",
+    };
+  }
 
   return { ok: true };
 }
@@ -316,7 +341,7 @@ export async function rejectFundraiserApplication(
     };
   }
 
-  await repo.rejectInTx({
+  const rejected = await repo.rejectInTx({
     applicationId: app.id,
     userId: app.userId,
     reason: parsed.data.rejectionReason,
@@ -324,6 +349,13 @@ export async function rejectFundraiserApplication(
     reviewedAt: (deps.now ?? (() => new Date()))(),
     ip: context.ip,
   });
+  if (!rejected) {
+    return {
+      ok: false,
+      statusCode: 409,
+      message: "Pengajuan sudah pernah ditinjau sebelumnya.",
+    };
+  }
 
   return { ok: true };
 }

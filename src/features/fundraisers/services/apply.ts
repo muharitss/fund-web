@@ -17,6 +17,10 @@ export interface FundraiserApplicationRecord {
   createdAt: Date;
 }
 
+export type CreateApplicationInTxResult =
+  | { ok: true; application: FundraiserApplicationRecord }
+  | { ok: false; statusCode: 409 | 429; message: string };
+
 export interface FundraiserApplyRepository {
   hasFundraiserProfile(userId: string): Promise<boolean>;
   findLatestApplication(userId: string): Promise<FundraiserApplicationRecord | null>;
@@ -24,8 +28,49 @@ export interface FundraiserApplyRepository {
     userId: string;
     motivation: string;
     socialMediaUrl: string | null;
+    now: Date;
     ip?: string | null;
-  }): Promise<FundraiserApplicationRecord>;
+  }): Promise<CreateApplicationInTxResult>;
+}
+
+function checkApplicationEligibility(
+  hasProfile: boolean,
+  hasPending: boolean,
+  latest: Pick<FundraiserApplicationRecord, "status" | "reviewedAt"> | null,
+  now: Date,
+): { ok: false; statusCode: 409 | 429; message: string } | null {
+  if (hasProfile) {
+    return {
+      ok: false,
+      statusCode: 409,
+      message: "Profil fundraiser akun ini sudah terdaftar. Hubungi admin jika akses Anda sedang nonaktif.",
+    };
+  }
+
+  if (hasPending || latest?.status === FundraiserApplicationStatus.PENDING) {
+    return {
+      ok: false,
+      statusCode: 409,
+      message: "Pengajuan fundraiser Anda sedang menunggu tinjauan admin.",
+    };
+  }
+
+  if (latest?.status === FundraiserApplicationStatus.REJECTED && latest.reviewedAt) {
+    const cooldownMs = FUNDRAISER_REAPPLY_COOLDOWN_DAYS * 24 * 60 * 60 * 1000;
+    const eligibleAt = new Date(latest.reviewedAt.getTime() + cooldownMs);
+    if (now.getTime() < eligibleAt.getTime()) {
+      const remainingDays = Math.ceil(
+        (eligibleAt.getTime() - now.getTime()) / (24 * 60 * 60 * 1000),
+      );
+      return {
+        ok: false,
+        statusCode: 429,
+        message: `Anda dapat mengajukan kembali dalam ${remainingDays} hari setelah penolakan terakhir.`,
+      };
+    }
+  }
+
+  return null;
 }
 
 const prismaRepo: FundraiserApplyRepository = {
@@ -53,6 +98,35 @@ const prismaRepo: FundraiserApplyRepository = {
     }),
   createApplicationInTx: (input) =>
     prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "users" WHERE id = ${input.userId} FOR UPDATE`;
+
+      const [profile, pendingApp, latest] = await Promise.all([
+        tx.fundraiserProfile.findUnique({
+          where: { userId: input.userId },
+          select: { id: true },
+        }),
+        tx.fundraiserApplication.findFirst({
+          where: {
+            userId: input.userId,
+            status: FundraiserApplicationStatus.PENDING,
+          },
+          select: { id: true },
+        }),
+        tx.fundraiserApplication.findFirst({
+          where: { userId: input.userId },
+          orderBy: { createdAt: "desc" },
+          select: { status: true, reviewedAt: true },
+        }),
+      ]);
+
+      const blocked = checkApplicationEligibility(
+        Boolean(profile),
+        Boolean(pendingApp),
+        latest,
+        input.now,
+      );
+      if (blocked) return blocked;
+
       const app = await tx.fundraiserApplication.create({
         data: {
           userId: input.userId,
@@ -82,7 +156,7 @@ const prismaRepo: FundraiserApplyRepository = {
         ip: input.ip ?? null,
       });
 
-      return app;
+      return { ok: true, application: app };
     }),
 };
 
@@ -104,37 +178,10 @@ export async function applyAsFundraiser(
   const repo = deps.repo ?? prismaRepo;
   const now = (deps.now ?? (() => new Date()))();
 
-  if (await repo.hasFundraiserProfile(userId)) {
-    return {
-      ok: false,
-      statusCode: 409,
-      message: "Profil fundraiser akun ini sudah terdaftar. Hubungi admin jika akses Anda sedang nonaktif.",
-    };
-  }
-
-  const latest = await repo.findLatestApplication(userId);
-  if (latest?.status === FundraiserApplicationStatus.PENDING) {
-    return {
-      ok: false,
-      statusCode: 409,
-      message: "Pengajuan fundraiser Anda sedang menunggu tinjauan admin.",
-    };
-  }
-
-  if (latest?.status === FundraiserApplicationStatus.REJECTED && latest.reviewedAt) {
-    const cooldownMs = FUNDRAISER_REAPPLY_COOLDOWN_DAYS * 24 * 60 * 60 * 1000;
-    const eligibleAt = new Date(latest.reviewedAt.getTime() + cooldownMs);
-    if (now.getTime() < eligibleAt.getTime()) {
-      const remainingDays = Math.ceil(
-        (eligibleAt.getTime() - now.getTime()) / (24 * 60 * 60 * 1000),
-      );
-      return {
-        ok: false,
-        statusCode: 429,
-        message: `Anda dapat mengajukan kembali dalam ${remainingDays} hari setelah penolakan terakhir.`,
-      };
-    }
-  }
+  const hasProfile = await repo.hasFundraiserProfile(userId);
+  const latest = hasProfile ? null : await repo.findLatestApplication(userId);
+  const blocked = checkApplicationEligibility(hasProfile, false, latest, now);
+  if (blocked) return blocked;
 
   const parsed = fundraiserApplicationSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -153,12 +200,11 @@ export async function applyAsFundraiser(
     };
   }
 
-  const application = await repo.createApplicationInTx({
+  return repo.createApplicationInTx({
     userId,
     motivation: parsed.data.motivation,
     socialMediaUrl: parsed.data.socialMediaUrl ?? null,
+    now,
     ip: context.ip,
   });
-
-  return { ok: true, application };
 }
