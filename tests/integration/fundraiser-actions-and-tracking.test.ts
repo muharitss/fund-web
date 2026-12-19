@@ -351,6 +351,22 @@ describe("fundraiser tracking route, services (prismaRepo), and server actions",
     });
   });
 
+  it("blocks ADMIN from applying as fundraiser without touching DB", async () => {
+    getCurrentUserMock.mockResolvedValueOnce(ADMIN);
+    const res = await applyFundraiserAction(
+      INITIAL,
+      formDataOf({
+        motivation: "Admin tidak seharusnya mendaftar sebagai fundraiser.",
+      }),
+    );
+    expect(res).toEqual({
+      status: "error",
+      message: "Akun admin platform tidak dapat mendaftar sebagai fundraiser.",
+    });
+    expect(prismaMock.fundraiserProfile.findUnique).not.toHaveBeenCalled();
+    expect(prismaMock.fundraiserApplication.findFirst).not.toHaveBeenCalled();
+  });
+
   it("covers all 6 fundraiser Server Actions", async () => {
     // 1. applyFundraiserAction — validation error & success
     prismaMock.fundraiserProfile.findUnique.mockResolvedValueOnce(null);

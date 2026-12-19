@@ -7,6 +7,12 @@ import {
   type AccountDashboardDeps,
 } from "@/features/account/services/get-account-dashboard";
 
+import {
+  canApplyAsFundraiser,
+  canApplyAsOrganizer,
+  resolveAccountViewKind,
+} from "@/features/account/services/get-account-role-context";
+
 vi.mock("@/lib/db/prisma", () => ({ prisma: {} }));
 
 function makeDeps(overrides: Partial<AccountDashboardDeps> = {}): AccountDashboardDeps {
@@ -127,5 +133,61 @@ describe("account dashboard integration", () => {
         role: Role.FUNDRAISER,
       },
     ]);
+  });
+
+  it("enforces role policy for registration eligibility and account view selection", () => {
+    expect(canApplyAsOrganizer(Role.ADMIN)).toBe(false);
+    expect(canApplyAsFundraiser(Role.ADMIN)).toBe(false);
+    expect(
+      resolveAccountViewKind({
+        role: Role.ADMIN,
+        hasActiveOrganizerAccess: true,
+        hasActiveFundraiserProfile: true,
+      }),
+    ).toBe("admin");
+
+    expect(canApplyAsOrganizer(Role.ORGANIZER)).toBe(true);
+    expect(canApplyAsFundraiser(Role.ORGANIZER)).toBe(true);
+    expect(
+      resolveAccountViewKind({
+        role: Role.ORGANIZER,
+        hasActiveOrganizerAccess: false,
+        hasActiveFundraiserProfile: false,
+      }),
+    ).toBe("organizer");
+    expect(
+      resolveAccountViewKind({
+        role: Role.USER,
+        hasActiveOrganizerAccess: true,
+        hasActiveFundraiserProfile: false,
+      }),
+    ).toBe("organizer");
+
+    expect(canApplyAsOrganizer(Role.FUNDRAISER)).toBe(true);
+    expect(canApplyAsFundraiser(Role.FUNDRAISER)).toBe(true);
+    expect(
+      resolveAccountViewKind({
+        role: Role.FUNDRAISER,
+        hasActiveOrganizerAccess: false,
+        hasActiveFundraiserProfile: false,
+      }),
+    ).toBe("fundraiser");
+    expect(
+      resolveAccountViewKind({
+        role: Role.USER,
+        hasActiveOrganizerAccess: false,
+        hasActiveFundraiserProfile: true,
+      }),
+    ).toBe("fundraiser");
+
+    expect(canApplyAsOrganizer(Role.USER)).toBe(true);
+    expect(canApplyAsFundraiser(Role.USER)).toBe(true);
+    expect(
+      resolveAccountViewKind({
+        role: Role.USER,
+        hasActiveOrganizerAccess: false,
+        hasActiveFundraiserProfile: false,
+      }),
+    ).toBe("user");
   });
 });

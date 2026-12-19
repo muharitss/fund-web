@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
+import { canApplyAsFundraiser } from "@/features/account/services/get-account-role-context";
 import { applyAsFundraiser } from "@/features/fundraisers/services/apply";
 import {
   moderatePersonalCampaign,
@@ -31,6 +32,12 @@ export async function applyFundraiserAction(
   const [user, hdrs] = await Promise.all([getCurrentUser(), headers()]);
   if (!user) {
     return { status: "error", message: SESSION_EXPIRED_MESSAGE };
+  }
+  if (!canApplyAsFundraiser(user.role)) {
+    return {
+      status: "error",
+      message: "Akun admin platform tidak dapat mendaftar sebagai fundraiser.",
+    };
   }
   const result = await applyAsFundraiser(
     user.id,

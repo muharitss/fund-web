@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
+import { canApplyAsOrganizer } from "@/features/account/services/get-account-role-context";
 import { upsertOrganizerProfile } from "@/features/organizers/services/organizer-profile";
 import {
   approveOrganizer,
@@ -30,6 +31,12 @@ export async function saveOrganizerProfileAction(
 ): Promise<OrganizerActionState> {
   try {
     const [user, hdrs] = await Promise.all([requireUser(), headers()]);
+    if (!canApplyAsOrganizer(user.role)) {
+      return {
+        status: "error",
+        message: "Akun admin platform tidak dapat mendaftar sebagai organizer.",
+      };
+    }
     const ip = extractClientIp(hdrs);
     const rateLimit = await checkOrganizerProfileSaveRateLimit(user.id, ip);
     if (!rateLimit.allowed) {
@@ -88,6 +95,13 @@ export async function submitOrganizerVerificationAction(
   void prev;
   try {
     const [user, hdrs] = await Promise.all([requireUser(), headers()]);
+    if (!canApplyAsOrganizer(user.role)) {
+      return {
+        status: "error",
+        message:
+          "Akun admin platform tidak dapat mengajukan verifikasi organizer.",
+      };
+    }
     const ip = extractClientIp(hdrs);
     const rateLimit = await checkOrganizerVerificationSubmitRateLimit(
       user.id,
