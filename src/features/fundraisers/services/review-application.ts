@@ -2,6 +2,7 @@ import "server-only";
 import {
   AuditActorType,
   FundraiserApplicationStatus,
+  Prisma,
   Role,
 } from "@prisma/client";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
@@ -25,6 +26,14 @@ export interface FundraiserApplicationListItem {
   userName: string | null;
   userEmail: string;
   userRole: Role;
+}
+
+export interface FundraiserApplicationListResult {
+  items: FundraiserApplicationListItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
 }
 
 export interface ReviewFundraiserRepository {
@@ -204,38 +213,68 @@ const prismaRepo: ReviewFundraiserRepository = {
     }),
 };
 
-export async function listFundraiserApplications(
-  status?: FundraiserApplicationStatus,
-): Promise<FundraiserApplicationListItem[]> {
-  const rows = await prisma.fundraiserApplication.findMany({
-    where: status ? { status } : undefined,
-    orderBy: { createdAt: "desc" },
-    select: {
-      id: true,
-      userId: true,
-      motivation: true,
-      socialMediaUrl: true,
-      status: true,
-      rejectionReason: true,
-      createdAt: true,
-      reviewedAt: true,
-      user: { select: { name: true, email: true, role: true } },
-    },
-  });
+export async function listFundraiserApplications(options: {
+  status?: FundraiserApplicationStatus;
+  q?: string;
+  page?: number;
+  pageSize?: number;
+} = {}): Promise<FundraiserApplicationListResult> {
+  const page = Math.max(1, options.page ?? 1);
+  const pageSize = Math.min(50, Math.max(1, options.pageSize ?? 20));
+  const q = options.q?.trim();
+  const where: Prisma.FundraiserApplicationWhereInput = {
+    ...(options.status ? { status: options.status } : {}),
+    ...(q
+      ? {
+          OR: [
+            { motivation: { contains: q, mode: "insensitive" } },
+            { user: { name: { contains: q, mode: "insensitive" } } },
+            { user: { email: { contains: q, mode: "insensitive" } } },
+          ],
+        }
+      : {}),
+  };
 
-  return rows.map((row) => ({
-    id: row.id,
-    userId: row.userId,
-    motivation: row.motivation,
-    socialMediaUrl: row.socialMediaUrl,
-    status: row.status,
-    rejectionReason: row.rejectionReason,
-    createdAt: row.createdAt,
-    reviewedAt: row.reviewedAt,
-    userName: row.user.name,
-    userEmail: row.user.email,
-    userRole: row.user.role,
-  }));
+  const [total, rows] = await Promise.all([
+    prisma.fundraiserApplication.count({ where }),
+    prisma.fundraiserApplication.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+      select: {
+        id: true,
+        userId: true,
+        motivation: true,
+        socialMediaUrl: true,
+        status: true,
+        rejectionReason: true,
+        createdAt: true,
+        reviewedAt: true,
+        user: { select: { name: true, email: true, role: true } },
+      },
+    }),
+  ]);
+
+  return {
+    items: rows.map((row) => ({
+      id: row.id,
+      userId: row.userId,
+      motivation: row.motivation,
+      socialMediaUrl: row.socialMediaUrl,
+      status: row.status,
+      rejectionReason: row.rejectionReason,
+      createdAt: row.createdAt,
+      reviewedAt: row.reviewedAt,
+      userName: row.user.name,
+      userEmail: row.user.email,
+      userRole: row.user.role,
+    })),
+    total,
+    page,
+    pageSize,
+    totalPages: Math.max(1, Math.ceil(total / pageSize)),
+  };
 }
 
 export type ReviewFundraiserResult =

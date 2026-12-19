@@ -3,6 +3,7 @@ import {
   AuditActorType,
   DonationStatus,
   NotificationCategory,
+  Prisma,
   ProgramStatus,
 } from "@prisma/client";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
@@ -424,26 +425,58 @@ export async function getPublicPersonalCampaign(
   };
 }
 
-export async function listAdminPersonalCampaigns() {
-  const rows = await prisma.fundraiserReferral.findMany({
-    orderBy: { updatedAt: "desc" },
-    take: 50,
-    select: {
-      id: true,
-      code: true,
-      customTitle: true,
-      personalStory: true,
-      personalTarget: true,
-      isPublished: true,
-      moderatedNote: true,
-      clickCount: true,
-      fundraiser: { select: { displayName: true, user: { select: { email: true } } } },
-      program: { select: { title: true, slug: true } },
-    },
-  });
+export async function listAdminPersonalCampaigns(options: {
+  q?: string;
+  page?: number;
+  pageSize?: number;
+} = {}) {
+  const page = Math.max(1, options.page ?? 1);
+  const pageSize = Math.min(50, Math.max(1, options.pageSize ?? 20));
+  const q = options.q?.trim();
+  const where: Prisma.FundraiserReferralWhereInput = q
+    ? {
+        OR: [
+          { code: { contains: q, mode: "insensitive" } },
+          { customTitle: { contains: q, mode: "insensitive" } },
+          { personalStory: { contains: q, mode: "insensitive" } },
+          { fundraiser: { displayName: { contains: q, mode: "insensitive" } } },
+          { fundraiser: { user: { email: { contains: q, mode: "insensitive" } } } },
+          { program: { title: { contains: q, mode: "insensitive" } } },
+          { program: { slug: { contains: q, mode: "insensitive" } } },
+        ],
+      }
+    : {};
 
-  return rows.map((row) => ({
-    ...row,
-    personalTarget: row.personalTarget?.toString() ?? null,
-  }));
+  const [total, rows] = await Promise.all([
+    prisma.fundraiserReferral.count({ where }),
+    prisma.fundraiserReferral.findMany({
+      where,
+      orderBy: { updatedAt: "desc" },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+      select: {
+        id: true,
+        code: true,
+        customTitle: true,
+        personalStory: true,
+        personalTarget: true,
+        isPublished: true,
+        moderatedNote: true,
+        clickCount: true,
+        fundraiser: { select: { displayName: true, user: { select: { email: true } } } },
+        program: { select: { title: true, slug: true } },
+      },
+    }),
+  ]);
+
+  return {
+    items: rows.map((row) => ({
+      ...row,
+      personalTarget: row.personalTarget?.toString() ?? null,
+    })),
+    total,
+    page,
+    pageSize,
+    totalPages: Math.max(1, Math.ceil(total / pageSize)),
+  };
 }
