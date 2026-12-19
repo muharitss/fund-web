@@ -107,7 +107,7 @@ export function ProgramFilters({ query, tags = [] }: ProgramFiltersProps) {
           type="search"
           value={searchText}
           onChange={(e) => setSearchText(e.target.value)}
-          placeholder="Cari program kebaikan (min. 2 huruf)..."
+          placeholder="Cari program atau lembaga (min. 2 huruf)..."
           aria-label="Cari program"
           className="min-h-11 w-full rounded-lg border border-border-subtle bg-white py-2.5 pr-10 pl-10 text-sm text-ink-900 placeholder:text-ink-500 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
         />

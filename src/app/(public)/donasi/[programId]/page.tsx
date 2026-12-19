@@ -35,6 +35,8 @@ const getDonateProgram = cache((programId: string) =>
       organizerId: true,
       organizer: {
         select: {
+          id: true,
+          name: true,
           verificationStatus: true,
           user: { select: { isActive: true, role: true } },
         },
@@ -185,6 +187,10 @@ export default async function DonateProgramPage({
           slug: program.slug,
           title: program.title,
           categoryType: program.category.type,
+          organizerName: program.organizer?.name ?? "Pengelola Platform",
+          organizerVerified:
+            program.organizerId !== null &&
+            isActiveVerifiedOrganizer(program.organizer),
           packages: program.packages.map((pkg) => ({
             id: pkg.id,
             title: pkg.title,

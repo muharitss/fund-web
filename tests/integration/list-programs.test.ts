@@ -1,4 +1,9 @@
-import { ProgramCategoryType, ProgramStatus } from "@prisma/client";
+import {
+  ProgramCategoryType,
+  ProgramStatus,
+  Role,
+  VerificationStatus,
+} from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
 import { ACTIVE_VERIFIED_ORGANIZER_WHERE } from "@/features/organizers/services/organizer-profile";
 import {
@@ -7,7 +12,10 @@ import {
   listPrograms,
   type ListProgramsRepository,
 } from "@/features/programs/services/list-programs";
-import type { ProgramRecordLike } from "@/features/programs/services/types";
+import {
+  mapProgramCard,
+  type ProgramRecordLike,
+} from "@/features/programs/services/types";
 
 vi.mock("@/lib/db/prisma", () => ({
   prisma: {},
@@ -84,7 +92,10 @@ describe("listPrograms service integration", () => {
     expect(where.status).toBe(ProgramStatus.COMPLETED);
     expect(where.category).toEqual({ type: ProgramCategoryType.WAKAF });
     expect(where.endDate).toEqual({ not: null });
-    expect(where.OR).toHaveLength(2);
+    expect(where.OR).toHaveLength(3);
+    expect(where.OR).toContainEqual({
+      organizer: { name: { contains: "air bersih", mode: "insensitive" } },
+    });
 
     const activeWhere = buildProgramListWhere(
       {
@@ -142,5 +153,52 @@ describe("listPrograms service integration", () => {
     });
 
     expect(where.OR).toBeUndefined();
+  });
+
+  it("maps organizer verification state onto program cards", () => {
+    const verifiedCard = mapProgramCard(
+      makeProgram({
+        id: "p-verified",
+        slug: "p-verified",
+        organizer: {
+          id: "org-1",
+          name: "Yayasan Amanah",
+          verificationStatus: VerificationStatus.APPROVED,
+          user: { isActive: true, role: Role.ORGANIZER },
+        },
+      }),
+    );
+    expect(verifiedCard.organizer).toEqual({
+      id: "org-1",
+      name: "Yayasan Amanah",
+      isVerified: true,
+    });
+
+    const inactiveCard = mapProgramCard(
+      makeProgram({
+        id: "p-inactive",
+        slug: "p-inactive",
+        organizer: {
+          id: "org-2",
+          name: "Yayasan Nonaktif",
+          verificationStatus: VerificationStatus.APPROVED,
+          user: { isActive: false, role: Role.ORGANIZER },
+        },
+      }),
+    );
+    expect(inactiveCard.organizer).toEqual({
+      id: "org-2",
+      name: "Yayasan Nonaktif",
+      isVerified: false,
+    });
+
+    const platformCard = mapProgramCard(
+      makeProgram({
+        id: "p-platform",
+        slug: "p-platform",
+        organizer: null,
+      }),
+    );
+    expect(platformCard.organizer).toBeNull();
   });
 });

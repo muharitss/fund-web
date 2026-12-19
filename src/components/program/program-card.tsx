@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ProgramStatus } from "@prisma/client";
+import { BadgeCheck } from "lucide-react";
 import { SafeImage } from "@/components/shared/safe-image";
 import { Badge } from "@/components/ui/badge";
 import { ProgressBar } from "@/components/ui/progress-bar";
@@ -57,6 +58,17 @@ export function ProgramCard({ program }: ProgramCardProps) {
             <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-ink-900">
               {program.title}
             </h3>
+            <p className="flex items-center gap-1 text-[11px] text-ink-500">
+              <span className="truncate">
+                {program.organizer?.name ?? "Pengelola Platform"}
+              </span>
+              {program.organizer?.isVerified && (
+                <BadgeCheck
+                  className="h-3.5 w-3.5 shrink-0 text-primary"
+                  aria-label="Penyelenggara terverifikasi"
+                />
+              )}
+            </p>
           </div>
 
           <div className="space-y-1.5">

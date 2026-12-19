@@ -76,6 +76,7 @@ export function buildProgramListWhere(
     where.OR = [
       { title: { contains: query.q, mode: "insensitive" } },
       { summary: { contains: query.q, mode: "insensitive" } },
+      { organizer: { name: { contains: query.q, mode: "insensitive" } } },
     ];
   }
 
