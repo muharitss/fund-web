@@ -325,7 +325,7 @@ model Program {
   createdAt          DateTime        @default(now()) @map("created_at")
   updatedAt          DateTime        @updatedAt @map("updated_at")
   category           ProgramCategory @relation(fields: [categoryId], references: [id])
-  organizer          OrganizerProfile? @relation(fields: [organizerId], references: [id], onDelete: SetNull)
+  organizer          OrganizerProfile? @relation(fields: [organizerId], references: [id], onDelete: Restrict)
   updates            ProgramUpdate[]
   prayers            DonationPrayer[]
   donations          Donation[]
