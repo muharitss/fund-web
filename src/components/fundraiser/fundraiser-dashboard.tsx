@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Copy, ExternalLink, Link2, MousePointerClick, Pencil, Share2, Sparkles, Users, Wallet } from "lucide-react";
@@ -32,9 +32,16 @@ export function FundraiserDashboard({
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [editingReferralId, setEditingReferralId] = useState<string | null>(null);
   const [shareKitReferralId, setShareKitReferralId] = useState<string | null>(null);
+  const handleCloseEditor = useCallback(() => setEditingReferralId(null), []);
+  const handleCloseShareKit = useCallback(() => setShareKitReferralId(null), []);
   const [state, action, pending] = useActionState(
     createProgramReferralAction,
     INITIAL_STATE,
+  );
+
+  const existingProgramIds = new Set(data.referrals.map((r) => r.programId));
+  const unlinkedPrograms = data.availablePrograms.filter(
+    (p) => !existingProgramIds.has(p.id),
   );
 
   useEffect(() => {
@@ -134,13 +141,18 @@ export function FundraiserDashboard({
           <p className="text-xs text-ink-500">
             Belum ada program aktif yang tersedia untuk dipromosikan.
           </p>
+        ) : unlinkedPrograms.length === 0 ? (
+          <p className="text-xs text-ink-500">
+            Semua program aktif sudah memiliki tautan referral Anda.
+          </p>
         ) : (
           <form action={action} className="space-y-3">
             <Select
+              key={unlinkedPrograms.map((p) => p.id).join(",")}
               label="Pilih Program Aktif"
               name="programId"
-              defaultValue={data.availablePrograms[0]?.id ?? ""}
-              options={data.availablePrograms.map((p) => ({
+              defaultValue={unlinkedPrograms[0]?.id ?? ""}
+              options={unlinkedPrograms.map((p) => ({
                 value: p.id,
                 label: p.title,
               }))}
@@ -268,7 +280,7 @@ export function FundraiserDashboard({
                     paidAmount={ref.paidAmount}
                     personalTarget={ref.personalTarget}
                     campaignUrl={buildLink(ref.programSlug, ref.code, isPublished)}
-                    onClose={() => setShareKitReferralId(null)}
+                    onClose={handleCloseShareKit}
                   />
                 )}
                 {editingReferralId === ref.referralId && (
@@ -279,7 +291,7 @@ export function FundraiserDashboard({
                     personalTarget={ref.personalTarget ?? null}
                     isPublished={ref.isPublished ?? true}
                     moderatedNote={ref.moderatedNote ?? null}
-                    onClose={() => setEditingReferralId(null)}
+                    onClose={handleCloseEditor}
                   />
                 )}
               </Card>

@@ -89,8 +89,13 @@ export default async function AkunLandingPage() {
     getSiteSettings(),
   ]);
 
-  const roleShortcuts = data.roleShortcuts.filter((shortcut) =>
-    shortcut.role === Role.ORGANIZER ? Boolean(organizerAccess) : true,
+  const roleShortcuts = data.roleShortcuts.filter((shortcut) => {
+    if (shortcut.role === Role.ORGANIZER) return Boolean(organizerAccess);
+    if (shortcut.role === Role.FUNDRAISER) return Boolean(fundraiserProfile?.isActive);
+    return true;
+  });
+  const hasHeaderFundraiserShortcut = roleShortcuts.some(
+    (shortcut) => shortcut.href === "/akun/fundraiser",
   );
   const organizerCardLink =
     organizerAccess && !organizerAccess.isOwner
@@ -137,23 +142,27 @@ export default async function AkunLandingPage() {
             <span className="text-xs font-medium text-primary">Tinjau →</span>
           </Link>
         )}
-        <Card className="grid grid-cols-2 gap-2 p-3">
+        <Card
+          className={`grid gap-2 p-3 ${hasHeaderFundraiserShortcut ? "grid-cols-1" : "grid-cols-2"}`}
+        >
           <Link
             href={organizerCardLink.href}
             className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border-subtle bg-white px-3 text-center text-xs font-semibold text-ink-900 hover:bg-slate-50"
           >
             {organizerCardLink.label}
           </Link>
-          <Link
-            href="/akun/fundraiser"
-            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border-subtle bg-white px-3 text-center text-xs font-semibold text-ink-900 hover:bg-slate-50"
-          >
-            {fundraiserProfile?.isActive
-              ? "Dashboard Fundraiser"
-              : fundraiserProfile
-                ? "Status Fundraiser"
-                : "Daftar Fundraiser"}
-          </Link>
+          {!hasHeaderFundraiserShortcut && (
+            <Link
+              href="/akun/fundraiser"
+              className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border-subtle bg-white px-3 text-center text-xs font-semibold text-ink-900 hover:bg-slate-50"
+            >
+              {fundraiserProfile?.isActive
+                ? "Dashboard Fundraiser"
+                : fundraiserProfile
+                  ? "Status Fundraiser"
+                  : "Daftar Fundraiser"}
+            </Link>
+          )}
         </Card>
         <AccountStats
           donationPaidCount={data.summary.donationPaidCount}

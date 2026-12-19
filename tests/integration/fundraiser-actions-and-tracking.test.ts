@@ -449,6 +449,9 @@ describe("fundraiser tracking route, services (prismaRepo), and server actions",
       formDataOf({ applicationId: "app-1" }),
     );
     expect(approveOk.status).toBe("success");
+    expect(prismaMock.tx.notification.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ actionUrl: "/akun/fundraiser" }),
+    });
     expect(revalidatePathMock).toHaveBeenCalledWith("/admin/fundraiser");
     expect(revalidatePathMock).toHaveBeenCalledWith("/akun/fundraiser");
     expect(revalidatePathMock).toHaveBeenCalledWith("/akun");
@@ -478,6 +481,9 @@ describe("fundraiser tracking route, services (prismaRepo), and server actions",
       formDataOf({ applicationId: "app-1", rejectionReason: "Motivasi masih belum cukup jelas." }),
     );
     expect(rejectOk.status).toBe("success");
+    expect(prismaMock.tx.notification.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ actionUrl: "/akun/fundraiser" }),
+    });
     expect(revalidatePathMock).toHaveBeenCalledWith("/admin/fundraiser");
 
     // 5. updatePersonalCampaignAction — moderation bypass & success

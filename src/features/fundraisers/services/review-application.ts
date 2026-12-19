@@ -168,6 +168,7 @@ const prismaRepo: ReviewFundraiserRepository = {
         type: "FUNDRAISER_APPROVED",
         title: "Pengajuan Fundraiser Disetujui",
         body: "Selamat, Anda kini aktif sebagai relawan fundraiser. Buat dan bagikan tautan referral program di halaman Fundraiser.",
+        actionUrl: "/akun/fundraiser",
       });
 
       return true;
@@ -207,6 +208,7 @@ const prismaRepo: ReviewFundraiserRepository = {
         type: "FUNDRAISER_REJECTED",
         title: "Pengajuan Fundraiser Ditolak",
         body: `Catatan admin: ${input.reason}`,
+        actionUrl: "/akun/fundraiser",
       });
 
       return true;
