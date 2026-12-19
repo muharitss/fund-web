@@ -75,9 +75,25 @@ export default async function AdminUserDetailPage({
           <p className="text-ink-500">Status Peran Mitra</p>
           <p className="font-medium text-ink-900">
             Organizer:{" "}
-            {user.organizerProfile
-              ? `${user.organizerProfile.name} (${user.organizerProfile.verificationStatus})`
-              : "Belum ada"}
+            {user.organizerProfile ? (
+              <>
+                <Link
+                  href={`/admin/organizer/${user.organizerProfile.id}`}
+                  className="text-primary hover:underline"
+                >
+                  {user.organizerProfile.name}
+                </Link>{" "}
+                ({user.organizerProfile.verificationStatus}) ·{" "}
+                <Link
+                  href={`/admin/program?organizerId=${encodeURIComponent(user.organizerProfile.id)}`}
+                  className="text-primary hover:underline"
+                >
+                  Lihat Program
+                </Link>
+              </>
+            ) : (
+              "Belum ada"
+            )}
           </p>
           <p className="font-medium text-ink-900">
             Fundraiser:{" "}

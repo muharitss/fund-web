@@ -20,9 +20,11 @@ export async function listAdminPrograms(params: {
   if (params.categoryId) where.categoryId = params.categoryId;
   if (params.organizerId) where.organizerId = params.organizerId;
   if (params.q?.trim()) {
+    const q = params.q.trim();
     where.OR = [
-      { title: { contains: params.q.trim(), mode: "insensitive" } },
-      { slug: { contains: params.q.trim(), mode: "insensitive" } },
+      { title: { contains: q, mode: "insensitive" } },
+      { slug: { contains: q, mode: "insensitive" } },
+      { organizer: { name: { contains: q, mode: "insensitive" } } },
     ];
   }
 

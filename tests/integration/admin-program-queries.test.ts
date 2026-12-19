@@ -63,4 +63,20 @@ describe("listAdminPrograms query bounds", () => {
     expect(prismaMock.organizerProfile.findUnique).not.toHaveBeenCalled();
     expect(result.organizers).toEqual([{ id: "org-1", name: "Yayasan Alpha" }]);
   });
+
+  it("matches organizer name when searching programs by q", async () => {
+    await listAdminPrograms({ q: "  Amanah  " });
+
+    expect(prismaMock.program.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          OR: [
+            { title: { contains: "Amanah", mode: "insensitive" } },
+            { slug: { contains: "Amanah", mode: "insensitive" } },
+            { organizer: { name: { contains: "Amanah", mode: "insensitive" } } },
+          ],
+        },
+      }),
+    );
+  });
 });

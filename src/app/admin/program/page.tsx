@@ -82,7 +82,17 @@ export default async function AdminProgramListPage({
             )}
           </div>
           <p className="text-xs text-ink-500">
-            {row.category.name} · {row.organizer?.name ?? "Platform"}
+            {row.category.name} ·{" "}
+            {row.organizer ? (
+              <Link
+                href={`/admin/organizer/${row.organizer.id}`}
+                className="font-medium text-primary hover:underline"
+              >
+                {row.organizer.name}
+              </Link>
+            ) : (
+              "Platform"
+            )}
           </p>
         </div>
       ),
@@ -136,7 +146,7 @@ export default async function AdminProgramListPage({
       <FilterBar
         actionPath="/admin/program"
         searchValue={q}
-        searchPlaceholder="Cari judul atau slug program..."
+        searchPlaceholder="Cari judul, slug, atau nama organizer..."
         resetHref="/admin/program"
         selects={[
           {
