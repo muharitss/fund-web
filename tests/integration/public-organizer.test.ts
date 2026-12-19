@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 
 const prismaMock = vi.hoisted(() => ({
   organizerProfile: { findFirst: vi.fn() },
-  program: { findMany: vi.fn() },
+  program: { findMany: vi.fn(), aggregate: vi.fn() },
   distributionReport: { count: vi.fn() },
 }));
 
@@ -38,7 +38,8 @@ describe("public organizer profile integration", () => {
           verifiedAt: new Date("2026-12-01T00:00:00.000Z"),
         };
       },
-      async findPublicPrograms() {
+      async findPublicPrograms(_organizerId, pagination) {
+        expect(pagination).toEqual({ skip: 10, take: 10 });
         return [
           {
             id: "prog-1",
@@ -61,25 +62,36 @@ describe("public organizer profile integration", () => {
           },
         ];
       },
+      async aggregatePublicProgramStats() {
+        return {
+          programCount: 25,
+          totalDonorCount: 140,
+        };
+      },
       async countPublishedReports() {
         return 2;
       },
     };
 
-    expect(await getPublicOrganizerById("org-pending", repo)).toBeNull();
+    expect(await getPublicOrganizerById("org-pending", { repo })).toBeNull();
 
-    const ok = await getPublicOrganizerById("org-approved", repo);
+    const ok = await getPublicOrganizerById("org-approved", { repo, page: 2 });
     expect(ok).not.toBeNull();
     expect(ok?.name).toBe("Yayasan Amanah");
     expect(ok?.websiteUrl).toBeNull(); // unsafe javascript: URL sanitized away
     expect(ok?.stats).toEqual({
-      programCount: 1,
-      totalDonorCount: 15,
+      programCount: 25,
+      totalDonorCount: 140,
       publishedReportCount: 2,
+    });
+    expect(ok?.pagination).toEqual({
+      page: 2,
+      pageSize: 10,
+      totalPages: 3,
     });
   });
 
-  it("counts only published distribution reports belonging to public programs", async () => {
+  it("counts only published distribution reports and aggregates stats for public programs", async () => {
     prismaMock.organizerProfile.findFirst.mockResolvedValueOnce({
       id: "org-approved",
       type: OrganizerType.INSTITUTION,
@@ -91,10 +103,41 @@ describe("public organizer profile integration", () => {
       verifiedAt: new Date("2026-12-01T00:00:00.000Z"),
     });
     prismaMock.program.findMany.mockResolvedValueOnce([]);
+    prismaMock.program.aggregate.mockResolvedValueOnce({
+      _count: { _all: 12 },
+      _sum: { donorCount: 85 },
+    });
     prismaMock.distributionReport.count.mockResolvedValueOnce(0);
 
-    const dto = await getPublicOrganizerById("org-approved");
-    expect(dto?.stats.publishedReportCount).toBe(0);
+    const dto = await getPublicOrganizerById("org-approved", { page: 2 });
+    expect(dto?.stats).toEqual({
+      programCount: 12,
+      totalDonorCount: 85,
+      publishedReportCount: 0,
+    });
+    expect(dto?.pagination).toEqual({
+      page: 2,
+      pageSize: 10,
+      totalPages: 2,
+    });
+    expect(prismaMock.program.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          organizerId: "org-approved",
+          status: { in: PUBLIC_PROGRAM_STATUSES },
+        },
+        skip: 10,
+        take: 10,
+      }),
+    );
+    expect(prismaMock.program.aggregate).toHaveBeenCalledWith({
+      where: {
+        organizerId: "org-approved",
+        status: { in: PUBLIC_PROGRAM_STATUSES },
+      },
+      _count: { _all: true },
+      _sum: { donorCount: true },
+    });
     expect(prismaMock.distributionReport.count).toHaveBeenCalledWith({
       where: {
         status: DistributionReportStatus.PUBLISHED,

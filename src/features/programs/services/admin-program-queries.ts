@@ -2,6 +2,8 @@ import "server-only";
 import { DonationStatus, Prisma, ProgramStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 
+export const ADMIN_ORGANIZER_FILTER_LIMIT = 100;
+
 export async function listAdminPrograms(params: {
   q?: string;
   status?: ProgramStatus;
@@ -53,9 +55,24 @@ export async function listAdminPrograms(params: {
     }),
     prisma.organizerProfile.findMany({
       orderBy: { name: "asc" },
+      take: ADMIN_ORGANIZER_FILTER_LIMIT,
       select: { id: true, name: true },
     }),
   ]);
+
+  let mergedOrganizers = organizers;
+  if (
+    params.organizerId &&
+    !organizers.some((o) => o.id === params.organizerId)
+  ) {
+    const selectedOrganizer = await prisma.organizerProfile.findUnique({
+      where: { id: params.organizerId },
+      select: { id: true, name: true },
+    });
+    if (selectedOrganizer) {
+      mergedOrganizers = [selectedOrganizer, ...organizers];
+    }
+  }
 
   return {
     items: items.map((item) => ({
@@ -67,7 +84,7 @@ export async function listAdminPrograms(params: {
     page,
     totalPages: Math.max(1, Math.ceil(total / pageSize)),
     categories,
-    organizers,
+    organizers: mergedOrganizers,
   };
 }
 
