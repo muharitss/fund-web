@@ -6,7 +6,10 @@ import {
   sanitizeOgText,
   type OgProgramCardRepository,
 } from "@/features/fundraisers/services/og-program-card";
-import { buildShareCaptions } from "@/lib/utils/share-kit";
+import {
+  buildFundraiserReferralPath,
+  buildShareCaptions,
+} from "@/lib/utils/share-kit";
 
 function makeRepo(status: ProgramStatus): OgProgramCardRepository {
   return {
@@ -90,5 +93,17 @@ describe("Dynamic OG Program Card & Share Kit", () => {
     ]);
     expect(captions[0]?.text).toContain("Gerakan Seribu Pangan");
     expect(captions[1]?.text).toContain("Jumat Berkah");
+  });
+
+  it("builds personal campaign path when published and standard referral path when unpublished", () => {
+    expect(buildFundraiserReferralPath("bantuan-pangan", "BUDI 123")).toBe(
+      "/program/bantuan-pangan/f/BUDI%20123",
+    );
+    expect(buildFundraiserReferralPath("bantuan-pangan", "BUDI 123", true)).toBe(
+      "/program/bantuan-pangan/f/BUDI%20123",
+    );
+    expect(buildFundraiserReferralPath("bantuan-pangan", "BUDI 123", false)).toBe(
+      "/program/bantuan-pangan?ref=BUDI%20123",
+    );
   });
 });

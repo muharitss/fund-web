@@ -8,6 +8,17 @@ export interface ShareCaptionOption {
   text: string;
 }
 
+export function buildFundraiserReferralPath(
+  slug: string,
+  code: string,
+  isPublished = true,
+): string {
+  const encodedCode = encodeURIComponent(code);
+  return isPublished
+    ? `/program/${slug}/f/${encodedCode}`
+    : `/program/${slug}?ref=${encodedCode}`;
+}
+
 export function buildShareCaptions(input: {
   programTitle: string;
   customTitle?: string | null;
