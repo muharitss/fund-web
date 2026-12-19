@@ -10,7 +10,10 @@ import { ProgressBar } from "@/components/ui/progress-bar";
 import { PROGRAM_STATUS_META } from "@/config/program";
 import { hasOrganizerPermission } from "@/features/organizers/services/organizer-members";
 import { requireVerifiedOrganizerPage } from "@/features/organizers/services/require-organizer-page";
-import { listOrganizerPrograms } from "@/features/programs/services/list-organizer-programs";
+import {
+  listOrganizerPrograms,
+  parseOrganizerProgramStatusFilter,
+} from "@/features/programs/services/list-organizer-programs";
 import { calculateProgramProgress } from "@/features/programs/utils/program-metrics";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
 
@@ -41,10 +44,7 @@ export default async function OrganizerProgramsPage({
   const raw = await searchParams;
   const rawStatus = Array.isArray(raw.status) ? raw.status[0] : raw.status;
   const rawPage = Array.isArray(raw.halaman) ? raw.halaman[0] : raw.halaman;
-  const statusFilter =
-    rawStatus && rawStatus in ProgramStatus
-      ? (rawStatus as ProgramStatus)
-      : undefined;
+  const statusFilter = parseOrganizerProgramStatusFilter(rawStatus);
   const page = Math.max(1, Number.parseInt(rawPage ?? "1", 10) || 1);
 
   const list = await listOrganizerPrograms(organizer.id, {

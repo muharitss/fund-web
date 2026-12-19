@@ -7,6 +7,7 @@ import {
 } from "@/features/programs/services/get-program-stats";
 import {
   getOrganizerDashboardSummary,
+  parseOrganizerProgramStatusFilter,
   type OrganizerProgramsRepository,
 } from "@/features/programs/services/list-organizer-programs";
 
@@ -124,5 +125,12 @@ describe("organizer program dashboard & stats (IDOR + PAID + anonymity)", () => 
     expect(stats!.recentDonors[1]?.donorName).toBe("Ahmad");
     expect(stats!.dailyDonations).toHaveLength(30);
     expect(listRecentPaidDonations).toHaveBeenCalledWith("org_owner", "prog_1", 20);
+  });
+
+  it("ignores prototype property names in organizer status filter", () => {
+    expect(parseOrganizerProgramStatusFilter("toString")).toBeUndefined();
+    expect(parseOrganizerProgramStatusFilter("constructor")).toBeUndefined();
+    expect(parseOrganizerProgramStatusFilter("__proto__")).toBeUndefined();
+    expect(parseOrganizerProgramStatusFilter("ACTIVE")).toBe(ProgramStatus.ACTIVE);
   });
 });

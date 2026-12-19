@@ -2,6 +2,17 @@ import "server-only";
 import { DonationStatus, ProgramStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 
+const VALID_PROGRAM_STATUSES: ReadonlySet<string> = new Set(
+  Object.values(ProgramStatus),
+);
+
+export function parseOrganizerProgramStatusFilter(
+  raw?: string,
+): ProgramStatus | undefined {
+  if (!raw || !VALID_PROGRAM_STATUSES.has(raw)) return undefined;
+  return raw as ProgramStatus;
+}
+
 export interface OrganizerDashboardSummary {
   totalPrograms: number;
   countsByStatus: Record<ProgramStatus, number>;
