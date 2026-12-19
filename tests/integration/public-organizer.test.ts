@@ -1,5 +1,22 @@
-import { OrganizerType, ProgramCategoryType, ProgramStatus } from "@prisma/client";
-import { describe, expect, it } from "vitest";
+import {
+  DistributionReportStatus,
+  OrganizerType,
+  ProgramCategoryType,
+  ProgramStatus,
+} from "@prisma/client";
+import { describe, expect, it, vi } from "vitest";
+
+const prismaMock = vi.hoisted(() => ({
+  organizerProfile: { findFirst: vi.fn() },
+  program: { findMany: vi.fn() },
+  distributionReport: { count: vi.fn() },
+}));
+
+vi.mock("@/lib/db/prisma", () => ({
+  prisma: prismaMock,
+}));
+
+import { PUBLIC_PROGRAM_STATUSES } from "@/features/programs/services/types";
 import {
   getPublicOrganizerById,
   type PublicOrganizerRepository,
@@ -59,6 +76,33 @@ describe("public organizer profile integration", () => {
       programCount: 1,
       totalDonorCount: 15,
       publishedReportCount: 2,
+    });
+  });
+
+  it("counts only published distribution reports belonging to public programs", async () => {
+    prismaMock.organizerProfile.findFirst.mockResolvedValueOnce({
+      id: "org-approved",
+      type: OrganizerType.INSTITUTION,
+      name: "Yayasan Amanah",
+      description: "Lembaga sosial pendidikan dan kesehatan.",
+      address: "Jakarta Selatan",
+      websiteUrl: null,
+      logoUrl: null,
+      verifiedAt: new Date("2026-12-01T00:00:00.000Z"),
+    });
+    prismaMock.program.findMany.mockResolvedValueOnce([]);
+    prismaMock.distributionReport.count.mockResolvedValueOnce(0);
+
+    const dto = await getPublicOrganizerById("org-approved");
+    expect(dto?.stats.publishedReportCount).toBe(0);
+    expect(prismaMock.distributionReport.count).toHaveBeenCalledWith({
+      where: {
+        status: DistributionReportStatus.PUBLISHED,
+        program: {
+          organizerId: "org-approved",
+          status: { in: PUBLIC_PROGRAM_STATUSES },
+        },
+      },
     });
   });
 });

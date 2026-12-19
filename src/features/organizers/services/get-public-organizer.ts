@@ -78,7 +78,10 @@ const prismaRepo: PublicOrganizerRepository = {
     prisma.distributionReport.count({
       where: {
         status: DistributionReportStatus.PUBLISHED,
-        program: { organizerId },
+        program: {
+          organizerId,
+          status: { in: PUBLIC_PROGRAM_STATUSES },
+        },
       },
     }),
 };
