@@ -28,6 +28,7 @@ export interface PersonalCampaignRepository {
     programSlug: string;
     fundraiserActive: boolean;
     isPublished: boolean;
+    moderatedNote: string | null;
   } | null>;
   updatePersonalCampaignInTx(input: {
     referralId: string;
@@ -91,6 +92,7 @@ const prismaRepo: PersonalCampaignRepository = {
         id: true,
         code: true,
         isPublished: true,
+        moderatedNote: true,
         program: { select: { slug: true } },
         fundraiser: { select: { userId: true, isActive: true } },
       },
@@ -102,6 +104,7 @@ const prismaRepo: PersonalCampaignRepository = {
       programSlug: row.program.slug,
       fundraiserActive: row.fundraiser.isActive,
       isPublished: row.isPublished,
+      moderatedNote: row.moderatedNote,
     };
   },
   updatePersonalCampaignInTx: (input) =>
@@ -272,6 +275,14 @@ export async function updatePersonalCampaign(
       ok: false,
       statusCode: 403,
       message: "Anda tidak memiliki akses untuk mengubah kampanye personal ini.",
+    };
+  }
+
+  if (parsed.data.isPublished && !referral.isPublished && referral.moderatedNote !== null) {
+    return {
+      ok: false,
+      statusCode: 403,
+      message: "Kampanye personal sedang dinonaktifkan admin dan tidak dapat ditayangkan kembali.",
     };
   }
 

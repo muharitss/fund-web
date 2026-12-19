@@ -33,6 +33,7 @@ export function PersonalCampaignEditor({
 }) {
   const router = useRouter();
   const { showToast } = useToast();
+  const isBlockedByAdmin = !isPublished && moderatedNote !== null;
   const [state, action, pending] = useActionState(
     updatePersonalCampaignAction,
     INITIAL_STATE,
@@ -97,14 +98,20 @@ export function PersonalCampaignEditor({
         defaultValue={personalTarget ?? ""}
         placeholder="Contoh: 2500000"
       />
-      <label className="flex min-h-10 items-center gap-2 text-xs text-ink-700">
+      <label
+        className={`flex min-h-10 items-center gap-2 text-xs text-ink-700${isBlockedByAdmin ? " cursor-not-allowed opacity-60" : ""}`}
+      >
         <input
           type="checkbox"
           name="isPublished"
           defaultChecked={isPublished}
+          disabled={isBlockedByAdmin}
           className="h-4 w-4 rounded border-border-subtle text-primary"
         />
-        <span>Tampilkan halaman kampanye personal ke publik</span>
+        <span>
+          Tampilkan halaman kampanye personal ke publik
+          {isBlockedByAdmin ? " (dinonaktifkan admin)" : ""}
+        </span>
       </label>
 
       <Button type="submit" size="sm" fullWidth loading={pending}>

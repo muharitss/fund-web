@@ -32,6 +32,7 @@ function makeRepo(
             programSlug: "bantuan-pangan",
             fundraiserActive: true,
             isPublished: true,
+            moderatedNote: null,
           }
         : null,
     updatePersonalCampaignInTx: async () => undefined,
@@ -155,5 +156,91 @@ describe("Fundraiser Personal Campaign (Peer-to-Peer)", () => {
       code: "BUDI-1234",
     });
     expect(moderateInTx).toHaveBeenCalledTimes(1);
+  });
+
+  it("blocks fundraiser from re-publishing an admin-moderated campaign", async () => {
+    const updatePersonalCampaignInTx = vi.fn().mockResolvedValue(undefined);
+    const blockedRepo = makeRepo({
+      findOwnedReferral: async (_id, userId) =>
+        userId === FUNDRAISER_USER.id
+          ? {
+              id: "ref-1",
+              code: "BUDI-1234",
+              programSlug: "bantuan-pangan",
+              fundraiserActive: true,
+              isPublished: false,
+              moderatedNote: "Narasi menyesatkan",
+            }
+          : null,
+      updatePersonalCampaignInTx,
+    });
+
+    const rejected = await updatePersonalCampaign(
+      FUNDRAISER_USER.id,
+      {
+        referralId: "ref-1",
+        customTitle: "Judul Baru",
+        personalStory: "Cerita revisi",
+        personalTarget: "500000",
+        isPublished: true,
+      },
+      {},
+      { repo: blockedRepo },
+    );
+    expect(rejected).toMatchObject({ ok: false, statusCode: 403 });
+    expect(updatePersonalCampaignInTx).not.toHaveBeenCalled();
+
+    const revised = await updatePersonalCampaign(
+      FUNDRAISER_USER.id,
+      {
+        referralId: "ref-1",
+        customTitle: "Judul Baru",
+        personalStory: "Cerita revisi",
+        personalTarget: "500000",
+        isPublished: false,
+      },
+      {},
+      { repo: blockedRepo },
+    );
+    expect(revised).toEqual({
+      ok: true,
+      programSlug: "bantuan-pangan",
+      code: "BUDI-1234",
+    });
+    expect(updatePersonalCampaignInTx).toHaveBeenCalledWith(
+      expect.objectContaining({ isPublished: false }),
+    );
+
+    const selfUnpublishedRepo = makeRepo({
+      findOwnedReferral: async (_id, userId) =>
+        userId === FUNDRAISER_USER.id
+          ? {
+              id: "ref-1",
+              code: "BUDI-1234",
+              programSlug: "bantuan-pangan",
+              fundraiserActive: true,
+              isPublished: false,
+              moderatedNote: null,
+            }
+          : null,
+    });
+
+    const republished = await updatePersonalCampaign(
+      FUNDRAISER_USER.id,
+      {
+        referralId: "ref-1",
+        customTitle: "Judul",
+        personalStory: "Cerita",
+        personalTarget: "500000",
+        isPublished: true,
+      },
+      {},
+      { repo: selfUnpublishedRepo },
+    );
+    expect(republished).toEqual({
+      ok: true,
+      programSlug: "bantuan-pangan",
+      code: "BUDI-1234",
+    });
   });
 });
