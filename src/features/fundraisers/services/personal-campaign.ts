@@ -80,7 +80,8 @@ export interface PersonalCampaignRepository {
       categoryName: string;
       organizerName: string | null;
     };
-    paidAmounts: string[];
+    paidAmount: string;
+    paidCount: number;
   } | null>;
 }
 
@@ -225,13 +226,24 @@ const prismaRepo: PersonalCampaignRepository = {
             organizer: { select: { name: true, verificationStatus: true } },
           },
         },
-        attributions: {
-          where: { donation: { status: DonationStatus.PAID } },
-          select: { donation: { select: { amount: true } } },
-        },
       },
     });
     if (!row || row.program.slug !== programSlug) return null;
+    const fundraiserActive = row.fundraiser.isActive && row.fundraiser.user.isActive;
+    const isPubliclyVisible =
+      row.isPublished &&
+      fundraiserActive &&
+      PUBLIC_PROGRAM_STATUSES.includes(row.program.status);
+    const agg = isPubliclyVisible
+      ? await prisma.donation.aggregate({
+          where: {
+            status: DonationStatus.PAID,
+            fundraiserAttribution: { is: { referralId: row.id } },
+          },
+          _sum: { amount: true },
+          _count: { _all: true },
+        })
+      : null;
     return {
       referralId: row.id,
       code: row.code,
@@ -240,7 +252,7 @@ const prismaRepo: PersonalCampaignRepository = {
       personalTarget: row.personalTarget?.toString() ?? null,
       isPublished: row.isPublished,
       fundraiserDisplayName: row.fundraiser.displayName,
-      fundraiserActive: row.fundraiser.isActive && row.fundraiser.user.isActive,
+      fundraiserActive,
       program: {
         id: row.program.id,
         slug: row.program.slug,
@@ -257,7 +269,8 @@ const prismaRepo: PersonalCampaignRepository = {
             ? row.program.organizer.name
             : null,
       },
-      paidAmounts: row.attributions.map((a) => a.donation.amount.toString()),
+      paidAmount: agg?._sum.amount?.toString() ?? "0",
+      paidCount: agg?._count._all ?? 0,
     };
   },
 };
@@ -398,11 +411,6 @@ export async function getPublicPersonalCampaign(
     return null;
   }
 
-  let totalCents = 0n;
-  for (const amount of found.paidAmounts) {
-    totalCents += toMoneyCents(amount);
-  }
-
   return {
     referralId: found.referralId,
     code: found.code,
@@ -410,8 +418,8 @@ export async function getPublicPersonalCampaign(
     personalStory: found.personalStory,
     personalTarget: found.personalTarget,
     fundraiserDisplayName: found.fundraiserDisplayName,
-    attributedPaidAmount: formatMoneyCents(totalCents),
-    attributedDonorCount: found.paidAmounts.length,
+    attributedPaidAmount: formatMoneyCents(toMoneyCents(found.paidAmount)),
+    attributedDonorCount: found.paidCount,
     program: found.program,
   };
 }

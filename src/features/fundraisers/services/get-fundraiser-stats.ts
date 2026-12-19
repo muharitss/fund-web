@@ -1,6 +1,7 @@
 import "server-only";
 import { DonationStatus, ProgramStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { formatMoneyCents, toMoneyCents } from "@/lib/utils/money";
 
 export interface FundraiserReferralProgramStats {
   referralId: string;
@@ -58,7 +59,8 @@ export interface FundraiserStatsRepository {
       personalTarget?: string | null;
       isPublished?: boolean;
       moderatedNote?: string | null;
-      paidDonations: Array<{ amount: { toString(): string } }>;
+      paidAmount: string;
+      paidCount: number;
     }>
   >;
   listActivePrograms(): Promise<Array<{ id: string; title: string; slug: string }>>;
@@ -101,32 +103,50 @@ const prismaRepo: FundraiserStatsRepository = {
         program: {
           select: { slug: true, title: true, status: true },
         },
-        attributions: {
-          where: {
-            donation: { status: DonationStatus.PAID },
-          },
-          select: {
-            donation: { select: { amount: true } },
-          },
-        },
       },
     });
 
-    return rows.map((row) => ({
-      id: row.id,
-      code: row.code,
-      clickCount: row.clickCount,
-      programId: row.programId,
-      programSlug: row.program.slug,
-      programTitle: row.program.title,
-      programStatus: row.program.status,
-      customTitle: row.customTitle,
-      personalStory: row.personalStory,
-      personalTarget: row.personalTarget?.toString() ?? null,
-      isPublished: row.isPublished,
-      moderatedNote: row.moderatedNote,
-      paidDonations: row.attributions.map((a) => ({ amount: a.donation.amount })),
-    }));
+    const referralIds = rows.map((row) => row.id);
+    const statsByReferralId = new Map<string, { paidAmount: string; paidCount: number }>();
+    if (referralIds.length > 0) {
+      const grouped = await prisma.donation.groupBy({
+        by: ["fundraiserReferralId"],
+        where: {
+          status: DonationStatus.PAID,
+          fundraiserReferralId: { in: referralIds },
+          fundraiserAttribution: { isNot: null },
+        },
+        _sum: { amount: true },
+        _count: { _all: true },
+      });
+      for (const item of grouped) {
+        if (!item.fundraiserReferralId) continue;
+        statsByReferralId.set(item.fundraiserReferralId, {
+          paidAmount: item._sum.amount?.toString() ?? "0",
+          paidCount: item._count._all,
+        });
+      }
+    }
+
+    return rows.map((row) => {
+      const stats = statsByReferralId.get(row.id);
+      return {
+        id: row.id,
+        code: row.code,
+        clickCount: row.clickCount,
+        programId: row.programId,
+        programSlug: row.program.slug,
+        programTitle: row.program.title,
+        programStatus: row.program.status,
+        customTitle: row.customTitle,
+        personalStory: row.personalStory,
+        personalTarget: row.personalTarget?.toString() ?? null,
+        isPublished: row.isPublished,
+        moderatedNote: row.moderatedNote,
+        paidAmount: stats?.paidAmount ?? "0",
+        paidCount: stats?.paidCount ?? 0,
+      };
+    });
   },
   listActivePrograms: () =>
     prisma.program.findMany({
@@ -136,15 +156,6 @@ const prismaRepo: FundraiserStatsRepository = {
       select: { id: true, title: true, slug: true },
     }),
 };
-
-function sumAmounts(items: Array<{ amount: { toString(): string } }>): string {
-  let total = 0n;
-  for (const item of items) {
-    const [intPart = "0"] = item.amount.toString().split(".");
-    total += BigInt(intPart || "0");
-  }
-  return total.toString();
-}
 
 export async function getFundraiserDashboard(
   userId: string,
@@ -158,14 +169,14 @@ export async function getFundraiserDashboard(
     repo.listActivePrograms(),
   ]);
 
-  let grandTotal = 0n;
+  let grandTotalCents = 0n;
   let totalPaidDonors = 0;
   let totalClicks = 0;
 
   const referrals: FundraiserReferralProgramStats[] = rawReferrals.map((row) => {
-    const paidAmount = sumAmounts(row.paidDonations);
-    grandTotal += BigInt(paidAmount);
-    totalPaidDonors += row.paidDonations.length;
+    const paidCents = toMoneyCents(row.paidAmount);
+    grandTotalCents += paidCents;
+    totalPaidDonors += row.paidCount;
     totalClicks += row.clickCount;
 
     return {
@@ -176,8 +187,8 @@ export async function getFundraiserDashboard(
       programTitle: row.programTitle,
       programStatus: row.programStatus,
       clickCount: row.clickCount,
-      paidAmount,
-      paidCount: row.paidDonations.length,
+      paidAmount: formatMoneyCents(paidCents),
+      paidCount: row.paidCount,
       customTitle: row.customTitle ?? null,
       personalStory: row.personalStory ?? null,
       personalTarget: row.personalTarget ?? null,
@@ -188,7 +199,7 @@ export async function getFundraiserDashboard(
 
   return {
     profile,
-    totalPaidAmount: grandTotal.toString(),
+    totalPaidAmount: formatMoneyCents(grandTotalCents),
     totalPaidDonors,
     totalClicks,
     referrals,

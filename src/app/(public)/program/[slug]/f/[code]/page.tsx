@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -22,11 +23,15 @@ interface PersonalCampaignPageProps {
   params: Promise<{ slug: string; code: string }>;
 }
 
+const getCachedPersonalCampaign = cache((slug: string, code: string) =>
+  getPublicPersonalCampaign(slug, code),
+);
+
 export async function generateMetadata({
   params,
 }: PersonalCampaignPageProps): Promise<Metadata> {
   const { slug, code } = await params;
-  const campaign = await getPublicPersonalCampaign(slug, code);
+  const campaign = await getCachedPersonalCampaign(slug, code);
   if (!campaign) {
     return { title: "Kampanye Fundraiser Tidak Ditemukan" };
   }
@@ -65,7 +70,7 @@ export default async function PersonalCampaignPage({
   params,
 }: PersonalCampaignPageProps) {
   const { slug, code } = await params;
-  const campaign = await getPublicPersonalCampaign(slug, code);
+  const campaign = await getCachedPersonalCampaign(slug, code);
   if (!campaign) {
     notFound();
   }

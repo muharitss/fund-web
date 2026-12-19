@@ -66,7 +66,8 @@ function makeRepo(
         categoryName: "Sedekah",
         organizerName: "Yayasan Amanah",
       },
-      paidAmounts: ["150000", "250000"],
+      paidAmount: "400000.00",
+      paidCount: 2,
     }),
     ...overrides,
   };

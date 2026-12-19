@@ -1,4 +1,4 @@
-import { ProgramStatus, Role } from "@prisma/client";
+import { DonationStatus, ProgramStatus, Role } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const prismaMock = vi.hoisted(() => {
@@ -12,6 +12,8 @@ const prismaMock = vi.hoisted(() => {
     },
     donation: {
       create: vi.fn(),
+      groupBy: vi.fn(),
+      aggregate: vi.fn(),
     },
     auditLog: {
       create: vi.fn(),
@@ -37,6 +39,8 @@ const prismaMock = vi.hoisted(() => {
     },
     donation: {
       create: vi.fn(),
+      groupBy: vi.fn(),
+      aggregate: vi.fn(),
     },
     $transaction: vi.fn(async (cb: (client: typeof tx) => Promise<unknown>) => cb(tx)),
   };
@@ -178,7 +182,6 @@ describe("fundraiser deactivation & user.isActive enforcement (prismaRepo)", () 
         category: { name: "Sedekah" },
         organizer: { name: "Yayasan Resmi", verificationStatus: "APPROVED" },
       },
-      attributions: [],
     };
 
     prismaMock.fundraiserReferral.findUnique.mockResolvedValue(baseReferralRow);
@@ -202,6 +205,7 @@ describe("fundraiser deactivation & user.isActive enforcement (prismaRepo)", () 
     });
 
     expect(await getPublicPersonalCampaign("bantuan-pangan", "BUDI-1234")).toBeNull();
+    expect(prismaMock.donation.aggregate).not.toHaveBeenCalled();
 
     expect(
       await updatePersonalCampaign("user-fr", {
@@ -278,5 +282,137 @@ describe("fundraiser deactivation & user.isActive enforcement (prismaRepo)", () 
     expect(txClient.fundraiserAttribution.create).not.toHaveBeenCalled();
 
     expect(await getFundraiserDashboard("user-fr")).toBeNull();
+  });
+
+  it("aggregates PAID donation stats in SQL without loading attribution rows", async () => {
+    prismaMock.fundraiserProfile.findUnique.mockResolvedValueOnce({
+      id: "fr-1",
+      displayName: "Budi Relawan",
+      referralCode: "BUDI",
+      isActive: true,
+      user: { isActive: true },
+    });
+    prismaMock.fundraiserReferral.findMany.mockResolvedValueOnce([
+      {
+        id: "ref-1",
+        code: "BUDI-1",
+        clickCount: 5,
+        customTitle: null,
+        personalStory: null,
+        personalTarget: null,
+        isPublished: true,
+        moderatedNote: null,
+        programId: "prog-1",
+        program: {
+          slug: "bantuan-pangan",
+          title: "Bantuan Pangan",
+          status: ProgramStatus.ACTIVE,
+        },
+      },
+      {
+        id: "ref-2",
+        code: "BUDI-2",
+        clickCount: 3,
+        customTitle: null,
+        personalStory: null,
+        personalTarget: null,
+        isPublished: true,
+        moderatedNote: null,
+        programId: "prog-2",
+        program: {
+          slug: "wakaf-sumur",
+          title: "Wakaf Sumur",
+          status: ProgramStatus.ACTIVE,
+        },
+      },
+    ]);
+    prismaMock.program.findMany.mockResolvedValueOnce([]);
+    prismaMock.donation.groupBy.mockResolvedValueOnce([
+      {
+        fundraiserReferralId: "ref-1",
+        _sum: { amount: { toString: () => "150000.00" } },
+        _count: { _all: 2 },
+      },
+    ]);
+
+    const dash = await getFundraiserDashboard("user-fr");
+    expect(dash?.totalPaidAmount).toBe("150000");
+    expect(dash?.totalPaidDonors).toBe(2);
+    expect(dash?.referrals[0]).toMatchObject({ paidAmount: "150000", paidCount: 2 });
+    expect(dash?.referrals[1]).toMatchObject({ paidAmount: "0", paidCount: 0 });
+    expect(prismaMock.fundraiserReferral.findMany.mock.calls[0]?.[0]?.select).not.toHaveProperty(
+      "attributions",
+    );
+    expect(prismaMock.donation.groupBy).toHaveBeenCalledWith({
+      by: ["fundraiserReferralId"],
+      where: {
+        status: DonationStatus.PAID,
+        fundraiserReferralId: { in: ["ref-1", "ref-2"] },
+        fundraiserAttribution: { isNot: null },
+      },
+      _sum: { amount: true },
+      _count: { _all: true },
+    });
+
+    vi.clearAllMocks();
+    prismaMock.fundraiserProfile.findUnique.mockResolvedValueOnce({
+      id: "fr-1",
+      displayName: "Budi Relawan",
+      referralCode: "BUDI",
+      isActive: true,
+      user: { isActive: true },
+    });
+    prismaMock.fundraiserReferral.findMany.mockResolvedValueOnce([]);
+    prismaMock.program.findMany.mockResolvedValueOnce([]);
+    const emptyDash = await getFundraiserDashboard("user-fr");
+    expect(emptyDash?.totalPaidAmount).toBe("0");
+    expect(prismaMock.donation.groupBy).not.toHaveBeenCalled();
+
+    vi.clearAllMocks();
+    prismaMock.fundraiserReferral.findUnique.mockResolvedValueOnce({
+      id: "ref-1",
+      code: "BUDI-1234",
+      customTitle: "Judul Pribadi",
+      personalStory: "Cerita",
+      personalTarget: { toString: () => "1000000" },
+      isPublished: true,
+      fundraiser: {
+        displayName: "Budi Relawan",
+        isActive: true,
+        user: { isActive: true },
+      },
+      program: {
+        id: "prog-1",
+        slug: "bantuan-pangan",
+        title: "Program Resmi Pangan",
+        summary: "Ringkasan",
+        coverImageUrl: "https://example.com/cover.jpg",
+        targetAmount: { toString: () => "10000000" },
+        collectedAmount: { toString: () => "2000000" },
+        status: ProgramStatus.ACTIVE,
+        endDate: null,
+        category: { name: "Sedekah" },
+        organizer: { name: "Yayasan Resmi", verificationStatus: "APPROVED" },
+      },
+    });
+    prismaMock.donation.aggregate.mockResolvedValueOnce({
+      _sum: { amount: { toString: () => "275000.00" } },
+      _count: { _all: 3 },
+    });
+
+    const campaign = await getPublicPersonalCampaign("bantuan-pangan", "BUDI-1234");
+    expect(campaign?.attributedPaidAmount).toBe("275000");
+    expect(campaign?.attributedDonorCount).toBe(3);
+    expect(prismaMock.fundraiserReferral.findUnique.mock.calls[0]?.[0]?.select).not.toHaveProperty(
+      "attributions",
+    );
+    expect(prismaMock.donation.aggregate).toHaveBeenCalledWith({
+      where: {
+        status: DonationStatus.PAID,
+        fundraiserAttribution: { is: { referralId: "ref-1" } },
+      },
+      _sum: { amount: true },
+      _count: { _all: true },
+    });
   });
 });
