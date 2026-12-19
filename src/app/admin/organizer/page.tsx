@@ -119,6 +119,7 @@ export default async function AdminOrganizerListPage({
               <tr>
                 <th className="px-4 py-3 font-semibold">Organizer</th>
                 <th className="px-4 py-3 font-semibold">Jenis</th>
+                <th className="px-4 py-3 font-semibold">Program</th>
                 <th className="px-4 py-3 font-semibold">Dokumen</th>
                 <th className="px-4 py-3 font-semibold">Status</th>
                 <th className="px-4 py-3 font-semibold">Diperbarui</th>
@@ -136,6 +137,14 @@ export default async function AdminOrganizerListPage({
                     </td>
                     <td className="px-4 py-3 text-xs text-ink-700">
                       {item.type === "INSTITUTION" ? "Lembaga" : "Perorangan"}
+                    </td>
+                    <td className="px-4 py-3 text-xs">
+                      <Link
+                        href={`/admin/program?organizerId=${item.id}`}
+                        className="font-semibold text-primary hover:underline"
+                      >
+                        {item.programCount} program
+                      </Link>
                     </td>
                     <td className="px-4 py-3 text-xs text-ink-700">
                       <div className="flex flex-wrap items-center gap-1.5">
