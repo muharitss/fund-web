@@ -251,7 +251,7 @@ export function FundraiserDashboard({
                   {isPublished && (
                     <Link
                       href={sharePath}
-                      className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border-subtle bg-white px-3 text-xs font-semibold text-ink-900 hover:bg-slate-50"
+                      className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border-subtle bg-white px-3 text-xs font-semibold text-ink-900 hover:bg-slate-50"
                     >
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Lihat Halaman</span>

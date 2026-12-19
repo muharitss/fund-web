@@ -66,7 +66,7 @@ export function PersonalCampaignEditor({
         <button
           type="button"
           onClick={onClose}
-          className="text-[11px] font-semibold text-ink-500 hover:text-ink-900"
+          className="inline-flex min-h-11 items-center px-2 text-[11px] font-semibold text-ink-500 hover:text-ink-900"
         >
           Tutup
         </button>
@@ -106,7 +106,7 @@ export function PersonalCampaignEditor({
         placeholder="Contoh: 2500000"
       />
       <label
-        className={`flex min-h-10 items-center gap-2 text-xs text-ink-700${isBlockedByAdmin ? " cursor-not-allowed opacity-60" : ""}`}
+        className={`flex min-h-11 items-center gap-2 text-xs text-ink-700${isBlockedByAdmin ? " cursor-not-allowed opacity-60" : ""}`}
       >
         <input
           type="checkbox"
