@@ -102,4 +102,73 @@ describe("Admin program review & status management", () => {
     expect(okSuspend).toEqual({ ok: true, status: ProgramStatus.SUSPENDED });
     expect(applyStatusChangeInTx).toHaveBeenCalledTimes(1);
   });
+
+  it("blocks approving or activating program when organizer is unverified or inactive", async () => {
+    const applyReviewInTx = vi.fn().mockResolvedValue(undefined);
+    const unverifiedReviewRepo: ReviewProgramRepository = {
+      findProgramById: async () => ({
+        id: "prog-unverified",
+        title: "Program Organizer Belum Verifikasi",
+        status: ProgramStatus.PENDING,
+        publishedAt: null,
+        organizerId: "org-submitted",
+        organizerUserId: "org-user-3",
+        organizerVerifiedActive: false,
+      }),
+      applyReviewInTx,
+    };
+
+    const approveBlocked = await approveProgram(
+      ADMIN,
+      "prog-unverified",
+      { activateImmediately: true },
+      { repo: unverifiedReviewRepo },
+    );
+    expect(approveBlocked).toMatchObject({ ok: false, statusCode: 409 });
+    expect(applyReviewInTx).not.toHaveBeenCalled();
+
+    const applyStatusChangeInTx = vi.fn().mockResolvedValue(undefined);
+    const approvedStatusRepo: ChangeProgramStatusRepository = {
+      findById: async () => ({
+        id: "prog-approved",
+        title: "Program Siap Aktif",
+        status: ProgramStatus.APPROVED,
+        publishedAt: null,
+        organizerId: "org-revoked",
+        organizerUserId: "org-user-4",
+        organizerVerifiedActive: false,
+      }),
+      applyStatusChangeInTx,
+    };
+
+    const activateBlocked = await changeProgramStatus(
+      ADMIN,
+      { programId: "prog-approved", nextStatus: ProgramStatus.ACTIVE },
+      {},
+      { repo: approvedStatusRepo },
+    );
+    expect(activateBlocked).toMatchObject({ ok: false, statusCode: 409 });
+
+    const suspendedStatusRepo: ChangeProgramStatusRepository = {
+      findById: async () => ({
+        id: "prog-suspended",
+        title: "Program Ditangguhkan",
+        status: ProgramStatus.SUSPENDED,
+        publishedAt: new Date("2026-12-01T00:00:00Z"),
+        organizerId: "org-inactive",
+        organizerUserId: "org-user-5",
+        organizerVerifiedActive: false,
+      }),
+      applyStatusChangeInTx,
+    };
+
+    const restoreBlocked = await changeProgramStatus(
+      ADMIN,
+      { programId: "prog-suspended", nextStatus: ProgramStatus.ACTIVE },
+      {},
+      { repo: suspendedStatusRepo },
+    );
+    expect(restoreBlocked).toMatchObject({ ok: false, statusCode: 409 });
+    expect(applyStatusChangeInTx).not.toHaveBeenCalled();
+  });
 });

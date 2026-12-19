@@ -83,7 +83,7 @@ export async function getAdminProgramDetail(programId: string) {
           type: true,
           phone: true,
           verificationStatus: true,
-          user: { select: { id: true, name: true, email: true } },
+          user: { select: { id: true, name: true, email: true, isActive: true, role: true } },
           documents: {
             select: {
               id: true,

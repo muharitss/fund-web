@@ -4,6 +4,7 @@ import { z } from "zod";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { createNotification } from "@/features/notifications/services/notifications";
+import { isActiveVerifiedOrganizer } from "@/features/organizers/services/organizer-profile";
 import { canTransitionProgramStatus } from "@/features/programs/program-status";
 import { ProgramStatusConflictError } from "@/features/programs/services/program-helpers";
 import type { CurrentUser } from "@/lib/auth/guards";
@@ -21,7 +22,9 @@ export interface ReviewProgramRecord {
   title: string;
   status: ProgramStatus;
   publishedAt: Date | null;
+  organizerId?: string | null;
   organizerUserId: string | null;
+  organizerVerifiedActive?: boolean;
 }
 
 export interface ReviewProgramRepository {
@@ -49,7 +52,14 @@ const prismaRepo: ReviewProgramRepository = {
         title: true,
         status: true,
         publishedAt: true,
-        organizer: { select: { userId: true } },
+        organizerId: true,
+        organizer: {
+          select: {
+            userId: true,
+            verificationStatus: true,
+            user: { select: { isActive: true, role: true } },
+          },
+        },
       },
     });
     if (!row) return null;
@@ -58,7 +68,9 @@ const prismaRepo: ReviewProgramRepository = {
       title: row.title,
       status: row.status,
       publishedAt: row.publishedAt,
+      organizerId: row.organizerId,
       organizerUserId: row.organizer?.userId ?? null,
+      organizerVerifiedActive: isActiveVerifiedOrganizer(row.organizer),
     };
   },
   applyReviewInTx: (input) =>
@@ -125,6 +137,15 @@ export async function approveProgram(
       ok: false,
       statusCode: 409,
       message: "Hanya program berstatus Menunggu Review yang dapat disetujui.",
+    };
+  }
+
+  if (program.organizerId !== null && program.organizerVerifiedActive === false) {
+    return {
+      ok: false,
+      statusCode: 409,
+      message:
+        "Organizer program belum terverifikasi atau akunnya tidak aktif. Verifikasi organizer terlebih dahulu.",
     };
   }
 
