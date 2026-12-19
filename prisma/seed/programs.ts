@@ -14,7 +14,7 @@ export interface DemoProgramSpec {
   description: string;
   coverImageUrl: string;
   categoryType: ProgramCategoryType;
-  organizerKey: "organizer1" | "organizer2" | "organizer3";
+  organizerKey: "organizer1" | "organizer2";
   targetAmount: string;
   status: ProgramStatus;
   isFeatured: boolean;
@@ -94,7 +94,7 @@ export const DEMO_PROGRAMS: DemoProgramSpec[] = [
     coverImageUrl:
       "https://res.cloudinary.com/muharits-cloud/image/upload/v1797255130/fund-zakat/programs/seed/ruang-kelas.jpg",
     categoryType: ProgramCategoryType.AL_QURAN,
-    organizerKey: "organizer3",
+    organizerKey: "organizer2",
     targetAmount: "25000000.00",
     status: ProgramStatus.PENDING,
     isFeatured: false,
@@ -252,7 +252,7 @@ export const DEMO_PROGRAMS: DemoProgramSpec[] = [
     coverImageUrl:
       "https://res.cloudinary.com/muharits-cloud/image/upload/v1797255150/fund-zakat/programs/seed/usaha-mikro.jpg",
     categoryType: ProgramCategoryType.WAKAF,
-    organizerKey: "organizer3",
+    organizerKey: "organizer1",
     targetAmount: "30000000.00",
     status: ProgramStatus.DRAFT,
     isFeatured: false,

@@ -75,9 +75,10 @@ describe("seed users integration", () => {
 
     const allUsers = Array.from(users.values());
     expect(allUsers.filter((u) => u.role === Role.ADMIN)).toHaveLength(1);
-    expect(allUsers.filter((u) => u.role === Role.USER)).toHaveLength(5);
-    expect(allUsers.filter((u) => u.role === Role.ORGANIZER)).toHaveLength(3);
+    expect(allUsers.filter((u) => u.role === Role.USER)).toHaveLength(6);
+    expect(allUsers.filter((u) => u.role === Role.ORGANIZER)).toHaveLength(2);
     expect(allUsers.filter((u) => u.role === Role.FUNDRAISER)).toHaveLength(3);
+    expect(users.get("organizer3@demo.fundzakat.test")?.role).toBe(Role.USER);
 
     for (const u of allUsers) {
       expect(u.email.endsWith("@demo.fundzakat.test")).toBe(true);

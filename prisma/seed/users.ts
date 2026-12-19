@@ -119,7 +119,7 @@ export const DEMO_USERS: DemoUserSpec[] = [
     key: "organizer3",
     email: "organizer3@demo.fundzakat.test",
     name: "Pengelola Rintisan Contoh (Demo)",
-    role: Role.ORGANIZER,
+    role: Role.USER,
     organizer: {
       type: OrganizerType.INDIVIDUAL,
       name: "Relawan Demo Rintisan (Menunggu Verifikasi)",
