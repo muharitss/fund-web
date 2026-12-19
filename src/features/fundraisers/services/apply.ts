@@ -169,6 +169,16 @@ export type ApplyFundraiserResult =
       fieldErrors?: Record<string, string>;
     };
 
+export async function hasFundraiserProfile(userId: string): Promise<boolean> {
+  return prismaRepo.hasFundraiserProfile(userId);
+}
+
+export async function getLatestFundraiserApplication(
+  userId: string,
+): Promise<FundraiserApplicationRecord | null> {
+  return prismaRepo.findLatestApplication(userId);
+}
+
 export async function applyAsFundraiser(
   userId: string,
   rawInput: unknown,

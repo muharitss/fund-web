@@ -5,7 +5,6 @@ const cookieGetMock = vi.hoisted(() => vi.fn<(name: string) => { value: string }
 const headersMock = vi.hoisted(() => vi.fn(async () => new Headers({ "x-forwarded-for": "198.51.100.50" })));
 const revalidatePathMock = vi.hoisted(() => vi.fn());
 const getCurrentUserMock = vi.hoisted(() => vi.fn());
-const requireUserMock = vi.hoisted(() => vi.fn());
 
 const prismaMock = vi.hoisted(() => {
   const tx = {
@@ -62,7 +61,6 @@ vi.mock("next/cache", () => ({
 }));
 vi.mock("@/lib/auth/guards", () => ({
   getCurrentUser: getCurrentUserMock,
-  requireUser: requireUserMock,
 }));
 vi.mock("@/lib/db/prisma", () => ({ prisma: prismaMock }));
 
@@ -97,8 +95,7 @@ describe("fundraiser tracking route, services (prismaRepo), and server actions",
     vi.clearAllMocks();
     cookieGetMock.mockReturnValue(undefined);
     headersMock.mockResolvedValue(new Headers({ "x-forwarded-for": "198.51.100.50" }));
-    getCurrentUserMock.mockResolvedValue(ADMIN);
-    requireUserMock.mockResolvedValue(USER);
+    getCurrentUserMock.mockResolvedValue(USER);
   });
 
   it("POST /api/referrals/track sets httpOnly cookie on valid click, deduplicates cookie hit, and ignores invalid codes", async () => {
@@ -320,6 +317,38 @@ describe("fundraiser tracking route, services (prismaRepo), and server actions",
       code: "BUDI-1234",
     });
     expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns expired session error instead of throwing when unauthenticated", async () => {
+    getCurrentUserMock.mockResolvedValueOnce(null);
+    expect(
+      await applyFundraiserAction(
+        INITIAL,
+        formDataOf({ motivation: "Saya ingin membantu menyebarkan program kebaikan ini." }),
+      ),
+    ).toEqual({
+      status: "error",
+      message: "Sesi Anda telah berakhir. Silakan masuk kembali.",
+    });
+
+    getCurrentUserMock.mockResolvedValueOnce(null);
+    expect(
+      await createProgramReferralAction(INITIAL, formDataOf({ programId: "prog-1" })),
+    ).toEqual({
+      status: "error",
+      message: "Sesi Anda telah berakhir. Silakan masuk kembali.",
+    });
+
+    getCurrentUserMock.mockResolvedValueOnce(null);
+    expect(
+      await updatePersonalCampaignAction(
+        INITIAL,
+        formDataOf({ referralId: "ref-1", customTitle: "Judul" }),
+      ),
+    ).toEqual({
+      status: "error",
+      message: "Sesi Anda telah berakhir. Silakan masuk kembali.",
+    });
   });
 
   it("covers all 6 fundraiser Server Actions", async () => {
