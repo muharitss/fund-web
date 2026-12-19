@@ -84,7 +84,7 @@ const prismaRepo: ChangeRoleRepository = {
         adminSubRole: true,
         isActive: true,
         organizerProfile: { select: { verificationStatus: true } },
-        fundraiserProfile: { select: { id: true } },
+        fundraiserProfile: { select: { id: true, isActive: true } },
       },
     });
     if (!row) return null;
@@ -95,7 +95,7 @@ const prismaRepo: ChangeRoleRepository = {
       isActive: row.isActive,
       hasApprovedOrganizer:
         row.organizerProfile?.verificationStatus === VerificationStatus.APPROVED,
-      hasFundraiserProfile: Boolean(row.fundraiserProfile),
+      hasFundraiserProfile: Boolean(row.fundraiserProfile?.isActive),
     };
   },
   async findActorPasswordHash(actorId) {
@@ -147,6 +147,14 @@ const prismaRepo: ChangeRoleRepository = {
           tokenVersion: { increment: 1 },
         },
       });
+
+      // Turun ke USER mencabut status aktif fundraiser (ORGANIZER/ADMIN tetap boleh memiliki profil fundraiser).
+      if (input.newRole === Role.USER) {
+        await tx.fundraiserProfile.updateMany({
+          where: { userId: input.targetId, isActive: true },
+          data: { isActive: false },
+        });
+      }
 
       await writeAuditLog(tx, {
         actorId: input.actorId,

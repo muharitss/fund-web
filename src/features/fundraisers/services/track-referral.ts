@@ -40,11 +40,23 @@ export interface ReferralTrackingRepository {
 }
 
 const prismaRepo: ReferralTrackingRepository = {
-  findFundraiserProfileByUserId: (userId) =>
-    prisma.fundraiserProfile.findUnique({
+  findFundraiserProfileByUserId: async (userId) => {
+    const row = await prisma.fundraiserProfile.findUnique({
       where: { userId },
-      select: { id: true, referralCode: true, isActive: true },
-    }),
+      select: {
+        id: true,
+        referralCode: true,
+        isActive: true,
+        user: { select: { isActive: true } },
+      },
+    });
+    if (!row) return null;
+    return {
+      id: row.id,
+      referralCode: row.referralCode,
+      isActive: row.isActive && row.user.isActive,
+    };
+  },
   findProgramForReferral: (programId) =>
     prisma.program.findUnique({
       where: { id: programId },
@@ -82,7 +94,13 @@ const prismaRepo: ReferralTrackingRepository = {
         programId: true,
         fundraiserId: true,
         program: { select: { slug: true, status: true } },
-        fundraiser: { select: { userId: true, isActive: true } },
+        fundraiser: {
+          select: {
+            userId: true,
+            isActive: true,
+            user: { select: { isActive: true } },
+          },
+        },
       },
     });
     if (!row) return null;
@@ -94,7 +112,7 @@ const prismaRepo: ReferralTrackingRepository = {
       programStatus: row.program.status,
       fundraiserId: row.fundraiserId,
       fundraiserUserId: row.fundraiser.userId,
-      fundraiserActive: row.fundraiser.isActive,
+      fundraiserActive: row.fundraiser.isActive && row.fundraiser.user.isActive,
     };
   },
   incrementClickCount: (referralId) =>
@@ -214,11 +232,22 @@ export async function findVerifiedProgramReferral(
     select: {
       code: true,
       programId: true,
-      fundraiser: { select: { displayName: true, isActive: true } },
+      fundraiser: {
+        select: {
+          displayName: true,
+          isActive: true,
+          user: { select: { isActive: true } },
+        },
+      },
     },
   });
 
-  if (!row || row.programId !== programId || !row.fundraiser.isActive) {
+  if (
+    !row ||
+    row.programId !== programId ||
+    !row.fundraiser.isActive ||
+    !row.fundraiser.user.isActive
+  ) {
     return null;
   }
 

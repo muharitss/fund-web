@@ -84,7 +84,7 @@ export default async function AkunLandingPage() {
     }),
     prisma.fundraiserProfile.findUnique({
       where: { userId: data.user.id },
-      select: { id: true },
+      select: { id: true, isActive: true },
     }),
     getSiteSettings(),
   ]);
@@ -148,7 +148,11 @@ export default async function AkunLandingPage() {
             href="/akun/fundraiser"
             className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border-subtle bg-white px-3 text-center text-xs font-semibold text-ink-900 hover:bg-slate-50"
           >
-            {fundraiserProfile ? "Dashboard Fundraiser" : "Daftar Fundraiser"}
+            {fundraiserProfile?.isActive
+              ? "Dashboard Fundraiser"
+              : fundraiserProfile
+                ? "Status Fundraiser"
+                : "Daftar Fundraiser"}
           </Link>
         </Card>
         <AccountStats

@@ -145,7 +145,11 @@ describe("referral tracking & webhook attribution", () => {
         findUnique: async () => ({
           id: "ref_a",
           programId: "prog_a",
-          fundraiser: { userId: "user_fr", isActive: true },
+          fundraiser: {
+            userId: "user_fr",
+            isActive: true,
+            user: { isActive: true },
+          },
         }),
       },
       fundraiserAttribution: {
@@ -176,6 +180,31 @@ describe("referral tracking & webhook attribution", () => {
     expect(first.attributed).toBe(true);
     expect(duplicate.attributed).toBe(false);
     expect(attributedDonations.size).toBe(1);
+
+    const suspendedUserTx: AttributionTxClient = {
+      fundraiserReferral: {
+        findUnique: async () => ({
+          id: "ref_a",
+          programId: "prog_a",
+          fundraiser: {
+            userId: "user_fr",
+            isActive: true,
+            user: { isActive: false },
+          },
+        }),
+      },
+      fundraiserAttribution: {
+        create: vi.fn(),
+      },
+    };
+    const suspendedResult = await confirmDonationAttribution(suspendedUserTx, {
+      donationId: "don_4",
+      programId: "prog_a",
+      donorUserId: "user_donor",
+      fundraiserReferralId: "ref_a",
+    });
+    expect(suspendedResult.attributed).toBe(false);
+    expect(suspendedUserTx.fundraiserAttribution.create).not.toHaveBeenCalled();
   });
 
   it("aggregates fundraiser dashboard totals exclusively from PAID donations", async () => {
@@ -208,5 +237,16 @@ describe("referral tracking & webhook attribution", () => {
     expect(dash?.totalPaidAmount).toBe("150000");
     expect(dash?.totalPaidDonors).toBe(2);
     expect(dash?.totalClicks).toBe(12);
+
+    const inactiveDash = await getFundraiserDashboard("user_fr", {
+      ...statsRepo,
+      findProfileByUserId: async () => ({
+        id: "fr_1",
+        displayName: "Relawan A",
+        referralCode: "ABCD2345",
+        isActive: false,
+      }),
+    });
+    expect(inactiveDash).toBeNull();
   });
 });

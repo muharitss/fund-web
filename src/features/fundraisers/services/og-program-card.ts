@@ -95,14 +95,20 @@ const prismaRepo: OgProgramCardRepository = {
         programId: true,
         customTitle: true,
         isPublished: true,
-        fundraiser: { select: { displayName: true, isActive: true } },
+        fundraiser: {
+          select: {
+            displayName: true,
+            isActive: true,
+            user: { select: { isActive: true } },
+          },
+        },
       },
     });
     if (!row || row.programId !== programId) return null;
     return {
       displayName: row.fundraiser.displayName,
       customTitle: row.customTitle,
-      isActive: row.fundraiser.isActive,
+      isActive: row.fundraiser.isActive && row.fundraiser.user.isActive,
       isPublished: row.isPublished,
     };
   },

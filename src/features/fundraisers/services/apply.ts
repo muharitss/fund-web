@@ -108,7 +108,7 @@ export async function applyAsFundraiser(
     return {
       ok: false,
       statusCode: 409,
-      message: "Anda sudah terdaftar sebagai fundraiser aktif.",
+      message: "Profil fundraiser akun ini sudah terdaftar. Hubungi admin jika akses Anda sedang nonaktif.",
     };
   }
 

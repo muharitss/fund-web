@@ -65,11 +65,25 @@ export interface FundraiserStatsRepository {
 }
 
 const prismaRepo: FundraiserStatsRepository = {
-  findProfileByUserId: (userId) =>
-    prisma.fundraiserProfile.findUnique({
+  findProfileByUserId: async (userId) => {
+    const row = await prisma.fundraiserProfile.findUnique({
       where: { userId },
-      select: { id: true, displayName: true, referralCode: true, isActive: true },
-    }),
+      select: {
+        id: true,
+        displayName: true,
+        referralCode: true,
+        isActive: true,
+        user: { select: { isActive: true } },
+      },
+    });
+    if (!row) return null;
+    return {
+      id: row.id,
+      displayName: row.displayName,
+      referralCode: row.referralCode,
+      isActive: row.isActive && row.user.isActive,
+    };
+  },
   listReferralsWithPaidDonations: async (fundraiserId) => {
     const rows = await prisma.fundraiserReferral.findMany({
       where: { fundraiserId },
@@ -137,7 +151,7 @@ export async function getFundraiserDashboard(
   repo: FundraiserStatsRepository = prismaRepo,
 ): Promise<FundraiserDashboardData | null> {
   const profile = await repo.findProfileByUserId(userId);
-  if (!profile) return null;
+  if (!profile || !profile.isActive) return null;
 
   const [rawReferrals, availablePrograms] = await Promise.all([
     repo.listReferralsWithPaidDonations(profile.id),

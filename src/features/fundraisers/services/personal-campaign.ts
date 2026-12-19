@@ -94,7 +94,13 @@ const prismaRepo: PersonalCampaignRepository = {
         isPublished: true,
         moderatedNote: true,
         program: { select: { slug: true } },
-        fundraiser: { select: { userId: true, isActive: true } },
+        fundraiser: {
+          select: {
+            userId: true,
+            isActive: true,
+            user: { select: { isActive: true } },
+          },
+        },
       },
     });
     if (!row || row.fundraiser.userId !== userId) return null;
@@ -102,7 +108,7 @@ const prismaRepo: PersonalCampaignRepository = {
       id: row.id,
       code: row.code,
       programSlug: row.program.slug,
-      fundraiserActive: row.fundraiser.isActive,
+      fundraiserActive: row.fundraiser.isActive && row.fundraiser.user.isActive,
       isPublished: row.isPublished,
       moderatedNote: row.moderatedNote,
     };
@@ -197,7 +203,13 @@ const prismaRepo: PersonalCampaignRepository = {
         personalStory: true,
         personalTarget: true,
         isPublished: true,
-        fundraiser: { select: { displayName: true, isActive: true } },
+        fundraiser: {
+          select: {
+            displayName: true,
+            isActive: true,
+            user: { select: { isActive: true } },
+          },
+        },
         program: {
           select: {
             id: true,
@@ -228,7 +240,7 @@ const prismaRepo: PersonalCampaignRepository = {
       personalTarget: row.personalTarget?.toString() ?? null,
       isPublished: row.isPublished,
       fundraiserDisplayName: row.fundraiser.displayName,
-      fundraiserActive: row.fundraiser.isActive,
+      fundraiserActive: row.fundraiser.isActive && row.fundraiser.user.isActive,
       program: {
         id: row.program.id,
         slug: row.program.slug,
