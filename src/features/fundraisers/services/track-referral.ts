@@ -1,6 +1,10 @@
 import "server-only";
 import { ProgramStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import {
+  checkReferralClickDedup,
+  type AnyRateLimitStore,
+} from "@/lib/utils/rate-limit";
 import { generateReferralCode } from "./generate-referral-code";
 
 export interface ReferralLookupRecord {
@@ -40,11 +44,23 @@ export interface ReferralTrackingRepository {
 }
 
 const prismaRepo: ReferralTrackingRepository = {
-  findFundraiserProfileByUserId: (userId) =>
-    prisma.fundraiserProfile.findUnique({
+  findFundraiserProfileByUserId: async (userId) => {
+    const row = await prisma.fundraiserProfile.findUnique({
       where: { userId },
-      select: { id: true, referralCode: true, isActive: true },
-    }),
+      select: {
+        id: true,
+        referralCode: true,
+        isActive: true,
+        user: { select: { isActive: true } },
+      },
+    });
+    if (!row) return null;
+    return {
+      id: row.id,
+      referralCode: row.referralCode,
+      isActive: row.isActive && row.user.isActive,
+    };
+  },
   findProgramForReferral: (programId) =>
     prisma.program.findUnique({
       where: { id: programId },
@@ -82,7 +98,13 @@ const prismaRepo: ReferralTrackingRepository = {
         programId: true,
         fundraiserId: true,
         program: { select: { slug: true, status: true } },
-        fundraiser: { select: { userId: true, isActive: true } },
+        fundraiser: {
+          select: {
+            userId: true,
+            isActive: true,
+            user: { select: { isActive: true } },
+          },
+        },
       },
     });
     if (!row) return null;
@@ -94,7 +116,7 @@ const prismaRepo: ReferralTrackingRepository = {
       programStatus: row.program.status,
       fundraiserId: row.fundraiserId,
       fundraiserUserId: row.fundraiser.userId,
-      fundraiserActive: row.fundraiser.isActive,
+      fundraiserActive: row.fundraiser.isActive && row.fundraiser.user.isActive,
     };
   },
   incrementClickCount: (referralId) =>
@@ -109,6 +131,15 @@ const prismaRepo: ReferralTrackingRepository = {
 export type CreateProgramReferralResult =
   | { ok: true; referralId: string; code: string; programSlug: string }
   | { ok: false; statusCode: 400 | 403 | 404; message: string };
+
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: unknown }).code === "P2002"
+  );
+}
 
 export async function getOrCreateProgramReferral(
   userId: string,
@@ -147,31 +178,53 @@ export async function getOrCreateProgramReferral(
     };
   }
 
-  let code = `${profile.referralCode}-${generateReferralCode(4)}`;
-  for (let attempt = 0; attempt < 10; attempt += 1) {
-    if (!(await repo.referralCodeExists(code))) break;
-    code = `${profile.referralCode}-${generateReferralCode(4)}`;
+  for (let createAttempt = 0; createAttempt < 3; createAttempt += 1) {
+    let code = `${profile.referralCode}-${generateReferralCode(4)}`;
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      if (!(await repo.referralCodeExists(code))) break;
+      code = `${profile.referralCode}-${generateReferralCode(4)}`;
+    }
+
+    try {
+      const created = await repo.createProgramReferral({
+        fundraiserId: profile.id,
+        programId: program.id,
+        code,
+      });
+
+      return {
+        ok: true,
+        referralId: created.id,
+        code: created.code,
+        programSlug: program.slug,
+      };
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+      const raced = await repo.findProgramReferral(profile.id, program.id);
+      if (raced) {
+        return {
+          ok: true,
+          referralId: raced.id,
+          code: raced.code,
+          programSlug: program.slug,
+        };
+      }
+      if (createAttempt === 2) throw error;
+    }
   }
 
-  const created = await repo.createProgramReferral({
-    fundraiserId: profile.id,
-    programId: program.id,
-    code,
-  });
-
-  return {
-    ok: true,
-    referralId: created.id,
-    code: created.code,
-    programSlug: program.slug,
-  };
+  throw new Error("Gagal membuat tautan referral program.");
 }
 
 export async function trackReferralClick(
   rawCode: string,
   programSlug: string,
   existingCookieRef?: string | null,
-  deps: { repo?: ReferralTrackingRepository } = {},
+  deps: {
+    repo?: ReferralTrackingRepository;
+    clientIp?: string | null;
+    rateLimitStore?: AnyRateLimitStore;
+  } = {},
 ): Promise<{ valid: boolean; code?: string; counted: boolean }> {
   const normalizedCode = rawCode.trim().toUpperCase();
   if (!normalizedCode || !programSlug.trim()) {
@@ -189,8 +242,16 @@ export async function trackReferralClick(
     return { valid: false, counted: false };
   }
 
-  const alreadyTracked =
+  let alreadyTracked =
     existingCookieRef?.trim().toUpperCase() === referral.code;
+  if (!alreadyTracked && deps.clientIp?.trim()) {
+    const dedup = await checkReferralClickDedup(
+      deps.clientIp,
+      referral.code,
+      deps.rateLimitStore,
+    );
+    alreadyTracked = !dedup.allowed;
+  }
   if (!alreadyTracked) {
     await repo.incrementClickCount(referral.id);
   }
@@ -214,11 +275,22 @@ export async function findVerifiedProgramReferral(
     select: {
       code: true,
       programId: true,
-      fundraiser: { select: { displayName: true, isActive: true } },
+      fundraiser: {
+        select: {
+          displayName: true,
+          isActive: true,
+          user: { select: { isActive: true } },
+        },
+      },
     },
   });
 
-  if (!row || row.programId !== programId || !row.fundraiser.isActive) {
+  if (
+    !row ||
+    row.programId !== programId ||
+    !row.fundraiser.isActive ||
+    !row.fundraiser.user.isActive
+  ) {
     return null;
   }
 

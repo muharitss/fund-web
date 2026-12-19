@@ -24,6 +24,13 @@ describe("fundraiser application & admin review", () => {
       hasFundraiserProfile: async () => hasProfile,
       findLatestApplication: async () => latestApp,
       createApplicationInTx: async (input) => {
+        if (latestApp?.status === FundraiserApplicationStatus.PENDING) {
+          return {
+            ok: false,
+            statusCode: 409,
+            message: "Pengajuan fundraiser Anda sedang menunggu tinjauan admin.",
+          };
+        }
         latestApp = {
           id: `app_${Date.now()}`,
           userId: input.userId,
@@ -34,7 +41,7 @@ describe("fundraiser application & admin review", () => {
           reviewedAt: null,
           createdAt: new Date("2026-12-01T00:00:00Z"),
         };
-        return latestApp;
+        return { ok: true, application: latestApp };
       },
     };
 
@@ -70,18 +77,24 @@ describe("fundraiser application & admin review", () => {
           : null,
       referralCodeExists: async () => false,
       approveInTx: async (input) => {
-        if (latestApp) latestApp.status = FundraiserApplicationStatus.APPROVED;
+        if (!latestApp || latestApp.status !== FundraiserApplicationStatus.PENDING) {
+          return false;
+        }
+        latestApp.status = FundraiserApplicationStatus.APPROVED;
         applicantRole = input.nextRole;
         hasProfile = true;
         notifications.push("APPROVED");
+        return true;
       },
       rejectInTx: async (input) => {
-        if (latestApp) {
-          latestApp.status = FundraiserApplicationStatus.REJECTED;
-          latestApp.rejectionReason = input.reason;
-          latestApp.reviewedAt = input.reviewedAt;
+        if (!latestApp || latestApp.status !== FundraiserApplicationStatus.PENDING) {
+          return false;
         }
+        latestApp.status = FundraiserApplicationStatus.REJECTED;
+        latestApp.rejectionReason = input.reason;
+        latestApp.reviewedAt = input.reviewedAt;
         notifications.push("REJECTED");
+        return true;
       },
     };
 
@@ -135,5 +148,80 @@ describe("fundraiser application & admin review", () => {
     expect(applicantRole).toBe(Role.ORGANIZER);
     expect(hasProfile).toBe(true);
     expect(notifications).toContain("APPROVED");
+  });
+
+  it("handles concurrent submission and concurrent approve/reject with 409 conflict", async () => {
+    const racedApplyRepo: FundraiserApplyRepository = {
+      hasFundraiserProfile: async () => false,
+      findLatestApplication: async () => null,
+      createApplicationInTx: async () => ({
+        ok: false,
+        statusCode: 409,
+        message: "Pengajuan fundraiser Anda sedang menunggu tinjauan admin.",
+      }),
+    };
+
+    const racedApply = await applyAsFundraiser(
+      "user_race",
+      { motivation: "Mengirim dua kali dalam waktu bersamaan." },
+      {},
+      { repo: racedApplyRepo },
+    );
+    expect(racedApply.ok).toBe(false);
+    if (!racedApply.ok) expect(racedApply.statusCode).toBe(409);
+
+    let status: FundraiserApplicationStatus = FundraiserApplicationStatus.PENDING;
+    let profileCreated = false;
+    const reviewRepo: ReviewFundraiserRepository = {
+      findApplicationById: async () => ({
+        id: "app_race",
+        userId: "user_race",
+        status,
+        userName: "Rani",
+        userEmail: "rani@example.com",
+        userRole: Role.USER,
+        hasProfile: profileCreated,
+      }),
+      referralCodeExists: async () => false,
+      approveInTx: async () => {
+        if (status !== FundraiserApplicationStatus.PENDING) return false;
+        status = FundraiserApplicationStatus.APPROVED;
+        profileCreated = true;
+        return true;
+      },
+      rejectInTx: async () => {
+        if (status !== FundraiserApplicationStatus.PENDING) return false;
+        status = FundraiserApplicationStatus.REJECTED;
+        return true;
+      },
+    };
+
+    const [approveRes, rejectRes] = await Promise.all([
+      approveFundraiserApplication(
+        { id: "admin_1", role: Role.ADMIN },
+        "app_race",
+        {},
+        { repo: reviewRepo },
+      ),
+      rejectFundraiserApplication(
+        { id: "admin_2", role: Role.ADMIN },
+        "app_race",
+        "Ditolak bersamaan dengan persetujuan.",
+        {},
+        { repo: reviewRepo },
+      ),
+    ]);
+
+    const results = [approveRes, rejectRes];
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    const failed = results.find((r) => !r.ok);
+    expect(failed && !failed.ok ? failed.statusCode : null).toBe(409);
+    if (approveRes.ok) {
+      expect(status).toBe(FundraiserApplicationStatus.APPROVED);
+      expect(profileCreated).toBe(true);
+    } else {
+      expect(status).toBe(FundraiserApplicationStatus.REJECTED);
+      expect(profileCreated).toBe(false);
+    }
   });
 });

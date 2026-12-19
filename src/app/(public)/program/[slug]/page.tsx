@@ -264,6 +264,7 @@ export default async function ProgramDetailPage({
       <FloatingDonateCta
         programId={program.id}
         canDonate={canDonate}
+        referralCode={verifiedReferral?.code}
         disabledLabel={
           isCompleted ? "Program Telah Selesai" : "Periode Donasi Berakhir"
         }

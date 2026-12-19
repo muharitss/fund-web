@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Copy, ExternalLink, Link2, MousePointerClick, Pencil, Share2, Sparkles, Users, Wallet } from "lucide-react";
@@ -18,6 +18,7 @@ import {
 } from "@/features/fundraisers/actions/fundraiser-actions";
 import type { FundraiserDashboardData } from "@/features/fundraisers/services/get-fundraiser-stats";
 import { formatRupiah } from "@/lib/utils/format";
+import { buildFundraiserReferralPath } from "@/lib/utils/share-kit";
 
 const INITIAL_STATE: FundraiserActionState = { status: "idle" };
 
@@ -31,9 +32,16 @@ export function FundraiserDashboard({
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [editingReferralId, setEditingReferralId] = useState<string | null>(null);
   const [shareKitReferralId, setShareKitReferralId] = useState<string | null>(null);
+  const handleCloseEditor = useCallback(() => setEditingReferralId(null), []);
+  const handleCloseShareKit = useCallback(() => setShareKitReferralId(null), []);
   const [state, action, pending] = useActionState(
     createProgramReferralAction,
     INITIAL_STATE,
+  );
+
+  const existingProgramIds = new Set(data.referrals.map((r) => r.programId));
+  const unlinkedPrograms = data.availablePrograms.filter(
+    (p) => !existingProgramIds.has(p.id),
   );
 
   useEffect(() => {
@@ -45,16 +53,16 @@ export function FundraiserDashboard({
     }
   }, [state, router, showToast]);
 
-  function buildLink(slug: string, code: string): string {
-    const path = `/program/${slug}/f/${encodeURIComponent(code)}`;
+  function buildLink(slug: string, code: string, isPublished = true): string {
+    const path = buildFundraiserReferralPath(slug, code, isPublished);
     if (typeof window !== "undefined") {
       return `${window.location.origin}${path}`;
     }
     return path;
   }
 
-  async function handleCopy(slug: string, code: string) {
-    const url = buildLink(slug, code);
+  async function handleCopy(slug: string, code: string, isPublished = true) {
+    const url = buildLink(slug, code, isPublished);
     try {
       await navigator.clipboard.writeText(url);
       setCopiedCode(code);
@@ -65,8 +73,13 @@ export function FundraiserDashboard({
     }
   }
 
-  async function handleShare(title: string, slug: string, code: string) {
-    const url = buildLink(slug, code);
+  async function handleShare(
+    title: string,
+    slug: string,
+    code: string,
+    isPublished = true,
+  ) {
+    const url = buildLink(slug, code, isPublished);
     if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
       try {
         await navigator.share({ title, url });
@@ -75,7 +88,7 @@ export function FundraiserDashboard({
         if ((error as Error)?.name === "AbortError") return;
       }
     }
-    await handleCopy(slug, code);
+    await handleCopy(slug, code, isPublished);
   }
 
   return (
@@ -128,13 +141,18 @@ export function FundraiserDashboard({
           <p className="text-xs text-ink-500">
             Belum ada program aktif yang tersedia untuk dipromosikan.
           </p>
+        ) : unlinkedPrograms.length === 0 ? (
+          <p className="text-xs text-ink-500">
+            Semua program aktif sudah memiliki tautan referral Anda.
+          </p>
         ) : (
           <form action={action} className="space-y-3">
             <Select
+              key={unlinkedPrograms.map((p) => p.id).join(",")}
               label="Pilih Program Aktif"
               name="programId"
-              defaultValue={data.availablePrograms[0]?.id ?? ""}
-              options={data.availablePrograms.map((p) => ({
+              defaultValue={unlinkedPrograms[0]?.id ?? ""}
+              options={unlinkedPrograms.map((p) => ({
                 value: p.id,
                 label: p.title,
               }))}
@@ -157,113 +175,128 @@ export function FundraiserDashboard({
             description="Pilih program aktif di atas untuk mendapatkan tautan referral unik."
           />
         ) : (
-          data.referrals.map((ref) => (
-            <Card key={ref.referralId} className="space-y-2.5 p-3.5">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 space-y-0.5">
-                  <p className="text-sm font-bold text-ink-900">
-                    {ref.customTitle ?? ref.programTitle}
-                  </p>
-                  <p className="truncate font-mono text-[11px] text-ink-500">
-                    /program/{ref.programSlug}/f/{ref.code}
-                  </p>
+          data.referrals.map((ref) => {
+            const isPublished = ref.isPublished !== false;
+            const sharePath = buildFundraiserReferralPath(
+              ref.programSlug,
+              ref.code,
+              isPublished,
+            );
+            return (
+              <Card key={ref.referralId} className="space-y-2.5 p-3.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="text-sm font-bold text-ink-900">
+                      {ref.customTitle ?? ref.programTitle}
+                    </p>
+                    <p className="truncate font-mono text-[11px] text-ink-500">
+                      {sharePath}
+                    </p>
+                  </div>
+                  <Badge variant={isPublished ? "success" : "danger"}>
+                    {isPublished ? "Tayang" : "Nonaktif"}
+                  </Badge>
                 </div>
-                <Badge variant={ref.isPublished !== false ? "success" : "danger"}>
-                  {ref.isPublished !== false ? "Tayang" : "Nonaktif"}
-                </Badge>
-              </div>
-              <div className="flex items-center justify-between text-xs text-ink-600">
-                <span>
-                  <strong className="text-primary">{formatRupiah(ref.paidAmount)}</strong> ({ref.paidCount} donatur)
-                </span>
-                <span>{ref.clickCount} klik</span>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="flex-1"
-                  onClick={() => handleCopy(ref.programSlug, ref.code)}
-                >
-                  {copiedCode === ref.code ? (
-                    <Check className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                <div className="flex items-center justify-between text-xs text-ink-600">
+                  <span>
+                    <strong className="text-primary">{formatRupiah(ref.paidAmount)}</strong> ({ref.paidCount} donatur)
+                  </span>
+                  <span>{ref.clickCount} klik</span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="flex-1"
+                    onClick={() => handleCopy(ref.programSlug, ref.code, isPublished)}
+                  >
+                    {copiedCode === ref.code ? (
+                      <Check className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>{copiedCode === ref.code ? "Tersalin" : "Salin Tautan"}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="flex-1"
+                    onClick={() =>
+                      handleShare(
+                        ref.customTitle ?? ref.programTitle,
+                        ref.programSlug,
+                        ref.code,
+                        isPublished,
+                      )
+                    }
+                  >
+                    <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Bagikan</span>
+                  </Button>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="flex-1"
+                    onClick={() =>
+                      setEditingReferralId((cur) =>
+                        cur === ref.referralId ? null : ref.referralId,
+                      )
+                    }
+                  >
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Atur Kampanye</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="flex-1"
+                    onClick={() => setShareKitReferralId(ref.referralId)}
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                    <span>Share Kit</span>
+                  </Button>
+                  {isPublished && (
+                    <Link
+                      href={sharePath}
+                      className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border-subtle bg-white px-3 text-xs font-semibold text-ink-900 hover:bg-slate-50"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Lihat Halaman</span>
+                    </Link>
                   )}
-                  <span>{copiedCode === ref.code ? "Tersalin" : "Salin Tautan"}</span>
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  className="flex-1"
-                  onClick={() =>
-                    handleShare(ref.customTitle ?? ref.programTitle, ref.programSlug, ref.code)
-                  }
-                >
-                  <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Bagikan</span>
-                </Button>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="flex-1"
-                  onClick={() =>
-                    setEditingReferralId((cur) =>
-                      cur === ref.referralId ? null : ref.referralId,
-                    )
-                  }
-                >
-                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Atur Kampanye</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="flex-1"
-                  onClick={() => setShareKitReferralId(ref.referralId)}
-                >
-                  <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                  <span>Share Kit</span>
-                </Button>
-                <Link
-                  href={`/program/${ref.programSlug}/f/${encodeURIComponent(ref.code)}`}
-                  className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border-subtle bg-white px-3 text-xs font-semibold text-ink-900 hover:bg-slate-50"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Lihat Halaman</span>
-                </Link>
-              </div>
-              {shareKitReferralId === ref.referralId && (
-                <ShareKitSheet
-                  programTitle={ref.programTitle}
-                  programSlug={ref.programSlug}
-                  code={ref.code}
-                  customTitle={ref.customTitle}
-                  personalStory={ref.personalStory}
-                  paidAmount={ref.paidAmount}
-                  personalTarget={ref.personalTarget}
-                  campaignUrl={buildLink(ref.programSlug, ref.code)}
-                  onClose={() => setShareKitReferralId(null)}
-                />
-              )}
-              {editingReferralId === ref.referralId && (
-                <PersonalCampaignEditor
-                  referralId={ref.referralId}
-                  customTitle={ref.customTitle ?? null}
-                  personalStory={ref.personalStory ?? null}
-                  personalTarget={ref.personalTarget ?? null}
-                  isPublished={ref.isPublished ?? true}
-                  moderatedNote={ref.moderatedNote ?? null}
-                  onClose={() => setEditingReferralId(null)}
-                />
-              )}
-            </Card>
-          ))
+                </div>
+                {shareKitReferralId === ref.referralId && (
+                  <ShareKitSheet
+                    programTitle={ref.programTitle}
+                    programSlug={ref.programSlug}
+                    code={ref.code}
+                    customTitle={ref.customTitle}
+                    personalStory={ref.personalStory}
+                    paidAmount={ref.paidAmount}
+                    personalTarget={ref.personalTarget}
+                    campaignUrl={buildLink(ref.programSlug, ref.code, isPublished)}
+                    onClose={handleCloseShareKit}
+                  />
+                )}
+                {editingReferralId === ref.referralId && (
+                  <PersonalCampaignEditor
+                    referralId={ref.referralId}
+                    customTitle={ref.customTitle ?? null}
+                    personalStory={ref.personalStory ?? null}
+                    personalTarget={ref.personalTarget ?? null}
+                    isPublished={ref.isPublished ?? true}
+                    moderatedNote={ref.moderatedNote ?? null}
+                    onClose={handleCloseEditor}
+                  />
+                )}
+              </Card>
+            );
+          })
         )}
       </div>
     </div>

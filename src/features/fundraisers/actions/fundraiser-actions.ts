@@ -12,8 +12,11 @@ import {
   rejectFundraiserApplication,
 } from "@/features/fundraisers/services/review-application";
 import { getOrCreateProgramReferral } from "@/features/fundraisers/services/track-referral";
-import { getCurrentUser, requireUser } from "@/lib/auth/guards";
+import { getCurrentUser } from "@/lib/auth/guards";
 import { extractClientIp } from "@/lib/utils/rate-limit";
+
+const SESSION_EXPIRED_MESSAGE =
+  "Sesi Anda telah berakhir. Silakan masuk kembali.";
 
 export interface FundraiserActionState {
   status: "idle" | "success" | "error";
@@ -25,7 +28,10 @@ export async function applyFundraiserAction(
   _prev: FundraiserActionState,
   formData: FormData,
 ): Promise<FundraiserActionState> {
-  const [user, hdrs] = await Promise.all([requireUser(), headers()]);
+  const [user, hdrs] = await Promise.all([getCurrentUser(), headers()]);
+  if (!user) {
+    return { status: "error", message: SESSION_EXPIRED_MESSAGE };
+  }
   const result = await applyAsFundraiser(
     user.id,
     {
@@ -55,7 +61,10 @@ export async function createProgramReferralAction(
   _prev: FundraiserActionState,
   formData: FormData,
 ): Promise<FundraiserActionState> {
-  const user = await requireUser();
+  const user = await getCurrentUser();
+  if (!user) {
+    return { status: "error", message: SESSION_EXPIRED_MESSAGE };
+  }
   const programId = String(formData.get("programId") ?? "").trim();
   const result = await getOrCreateProgramReferral(user.id, programId);
 
@@ -126,7 +135,10 @@ export async function updatePersonalCampaignAction(
   _prev: FundraiserActionState,
   formData: FormData,
 ): Promise<FundraiserActionState> {
-  const [user, hdrs] = await Promise.all([requireUser(), headers()]);
+  const [user, hdrs] = await Promise.all([getCurrentUser(), headers()]);
+  if (!user) {
+    return { status: "error", message: SESSION_EXPIRED_MESSAGE };
+  }
   const result = await updatePersonalCampaign(
     user.id,
     {

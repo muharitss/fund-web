@@ -3,6 +3,7 @@ import {
   AuditActorType,
   DonationStatus,
   NotificationCategory,
+  Prisma,
   ProgramStatus,
 } from "@prisma/client";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
@@ -28,6 +29,7 @@ export interface PersonalCampaignRepository {
     programSlug: string;
     fundraiserActive: boolean;
     isPublished: boolean;
+    moderatedNote: string | null;
   } | null>;
   updatePersonalCampaignInTx(input: {
     referralId: string;
@@ -79,7 +81,8 @@ export interface PersonalCampaignRepository {
       categoryName: string;
       organizerName: string | null;
     };
-    paidAmounts: string[];
+    paidAmount: string;
+    paidCount: number;
   } | null>;
 }
 
@@ -91,8 +94,15 @@ const prismaRepo: PersonalCampaignRepository = {
         id: true,
         code: true,
         isPublished: true,
+        moderatedNote: true,
         program: { select: { slug: true } },
-        fundraiser: { select: { userId: true, isActive: true } },
+        fundraiser: {
+          select: {
+            userId: true,
+            isActive: true,
+            user: { select: { isActive: true } },
+          },
+        },
       },
     });
     if (!row || row.fundraiser.userId !== userId) return null;
@@ -100,8 +110,9 @@ const prismaRepo: PersonalCampaignRepository = {
       id: row.id,
       code: row.code,
       programSlug: row.program.slug,
-      fundraiserActive: row.fundraiser.isActive,
+      fundraiserActive: row.fundraiser.isActive && row.fundraiser.user.isActive,
       isPublished: row.isPublished,
+      moderatedNote: row.moderatedNote,
     };
   },
   updatePersonalCampaignInTx: (input) =>
@@ -194,7 +205,13 @@ const prismaRepo: PersonalCampaignRepository = {
         personalStory: true,
         personalTarget: true,
         isPublished: true,
-        fundraiser: { select: { displayName: true, isActive: true } },
+        fundraiser: {
+          select: {
+            displayName: true,
+            isActive: true,
+            user: { select: { isActive: true } },
+          },
+        },
         program: {
           select: {
             id: true,
@@ -210,13 +227,24 @@ const prismaRepo: PersonalCampaignRepository = {
             organizer: { select: { name: true, verificationStatus: true } },
           },
         },
-        attributions: {
-          where: { donation: { status: DonationStatus.PAID } },
-          select: { donation: { select: { amount: true } } },
-        },
       },
     });
     if (!row || row.program.slug !== programSlug) return null;
+    const fundraiserActive = row.fundraiser.isActive && row.fundraiser.user.isActive;
+    const isPubliclyVisible =
+      row.isPublished &&
+      fundraiserActive &&
+      PUBLIC_PROGRAM_STATUSES.includes(row.program.status);
+    const agg = isPubliclyVisible
+      ? await prisma.donation.aggregate({
+          where: {
+            status: DonationStatus.PAID,
+            fundraiserAttribution: { is: { referralId: row.id } },
+          },
+          _sum: { amount: true },
+          _count: { _all: true },
+        })
+      : null;
     return {
       referralId: row.id,
       code: row.code,
@@ -225,7 +253,7 @@ const prismaRepo: PersonalCampaignRepository = {
       personalTarget: row.personalTarget?.toString() ?? null,
       isPublished: row.isPublished,
       fundraiserDisplayName: row.fundraiser.displayName,
-      fundraiserActive: row.fundraiser.isActive,
+      fundraiserActive,
       program: {
         id: row.program.id,
         slug: row.program.slug,
@@ -242,7 +270,8 @@ const prismaRepo: PersonalCampaignRepository = {
             ? row.program.organizer.name
             : null,
       },
-      paidAmounts: row.attributions.map((a) => a.donation.amount.toString()),
+      paidAmount: agg?._sum.amount?.toString() ?? "0",
+      paidCount: agg?._count._all ?? 0,
     };
   },
 };
@@ -272,6 +301,14 @@ export async function updatePersonalCampaign(
       ok: false,
       statusCode: 403,
       message: "Anda tidak memiliki akses untuk mengubah kampanye personal ini.",
+    };
+  }
+
+  if (parsed.data.isPublished && !referral.isPublished && referral.moderatedNote !== null) {
+    return {
+      ok: false,
+      statusCode: 403,
+      message: "Kampanye personal sedang dinonaktifkan admin dan tidak dapat ditayangkan kembali.",
     };
   }
 
@@ -375,11 +412,6 @@ export async function getPublicPersonalCampaign(
     return null;
   }
 
-  let totalCents = 0n;
-  for (const amount of found.paidAmounts) {
-    totalCents += toMoneyCents(amount);
-  }
-
   return {
     referralId: found.referralId,
     code: found.code,
@@ -387,32 +419,64 @@ export async function getPublicPersonalCampaign(
     personalStory: found.personalStory,
     personalTarget: found.personalTarget,
     fundraiserDisplayName: found.fundraiserDisplayName,
-    attributedPaidAmount: formatMoneyCents(totalCents),
-    attributedDonorCount: found.paidAmounts.length,
+    attributedPaidAmount: formatMoneyCents(toMoneyCents(found.paidAmount)),
+    attributedDonorCount: found.paidCount,
     program: found.program,
   };
 }
 
-export async function listAdminPersonalCampaigns() {
-  const rows = await prisma.fundraiserReferral.findMany({
-    orderBy: { updatedAt: "desc" },
-    take: 50,
-    select: {
-      id: true,
-      code: true,
-      customTitle: true,
-      personalStory: true,
-      personalTarget: true,
-      isPublished: true,
-      moderatedNote: true,
-      clickCount: true,
-      fundraiser: { select: { displayName: true, user: { select: { email: true } } } },
-      program: { select: { title: true, slug: true } },
-    },
-  });
+export async function listAdminPersonalCampaigns(options: {
+  q?: string;
+  page?: number;
+  pageSize?: number;
+} = {}) {
+  const page = Math.max(1, options.page ?? 1);
+  const pageSize = Math.min(50, Math.max(1, options.pageSize ?? 20));
+  const q = options.q?.trim();
+  const where: Prisma.FundraiserReferralWhereInput = q
+    ? {
+        OR: [
+          { code: { contains: q, mode: "insensitive" } },
+          { customTitle: { contains: q, mode: "insensitive" } },
+          { personalStory: { contains: q, mode: "insensitive" } },
+          { fundraiser: { displayName: { contains: q, mode: "insensitive" } } },
+          { fundraiser: { user: { email: { contains: q, mode: "insensitive" } } } },
+          { program: { title: { contains: q, mode: "insensitive" } } },
+          { program: { slug: { contains: q, mode: "insensitive" } } },
+        ],
+      }
+    : {};
 
-  return rows.map((row) => ({
-    ...row,
-    personalTarget: row.personalTarget?.toString() ?? null,
-  }));
+  const [total, rows] = await Promise.all([
+    prisma.fundraiserReferral.count({ where }),
+    prisma.fundraiserReferral.findMany({
+      where,
+      orderBy: { updatedAt: "desc" },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+      select: {
+        id: true,
+        code: true,
+        customTitle: true,
+        personalStory: true,
+        personalTarget: true,
+        isPublished: true,
+        moderatedNote: true,
+        clickCount: true,
+        fundraiser: { select: { displayName: true, user: { select: { email: true } } } },
+        program: { select: { title: true, slug: true } },
+      },
+    }),
+  ]);
+
+  return {
+    items: rows.map((row) => ({
+      ...row,
+      personalTarget: row.personalTarget?.toString() ?? null,
+    })),
+    total,
+    page,
+    pageSize,
+    totalPages: Math.max(1, Math.ceil(total / pageSize)),
+  };
 }

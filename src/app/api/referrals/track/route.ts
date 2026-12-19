@@ -5,9 +5,34 @@ import {
   REFERRAL_COOKIE_NAME,
 } from "@/config/fundraiser";
 import { trackReferralClick } from "@/features/fundraisers/services/track-referral";
+import { isAllowedRequestOrigin } from "@/lib/security/origin";
+import {
+  buildRateLimitExceededHeaders,
+  checkReferralTrackRateLimit,
+  extractClientIp,
+} from "@/lib/utils/rate-limit";
 import { trackReferralSchema } from "@/lib/validations/fundraiser";
 
 export async function POST(request: Request) {
+  if (!isAllowedRequestOrigin(request)) {
+    return NextResponse.json(
+      { tracked: false, error: "Origin permintaan tidak diizinkan." },
+      { status: 403 },
+    );
+  }
+
+  const clientIp = extractClientIp(request.headers);
+  const rateLimit = await checkReferralTrackRateLimit(clientIp);
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      { tracked: false, error: "Terlalu banyak permintaan." },
+      {
+        status: 429,
+        headers: buildRateLimitExceededHeaders(rateLimit.retryAfterSeconds),
+      },
+    );
+  }
+
   let body: unknown;
   try {
     body = await request.json();
@@ -27,6 +52,7 @@ export async function POST(request: Request) {
       parsed.data.ref,
       parsed.data.programSlug,
       existingCookie,
+      { clientIp },
     );
 
     if (!result.valid || !result.code) {

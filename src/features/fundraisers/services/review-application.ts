@@ -2,6 +2,7 @@ import "server-only";
 import {
   AuditActorType,
   FundraiserApplicationStatus,
+  Prisma,
   Role,
 } from "@prisma/client";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
@@ -27,6 +28,14 @@ export interface FundraiserApplicationListItem {
   userRole: Role;
 }
 
+export interface FundraiserApplicationListResult {
+  items: FundraiserApplicationListItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
 export interface ReviewFundraiserRepository {
   findApplicationById(id: string): Promise<{
     id: string;
@@ -49,7 +58,7 @@ export interface ReviewFundraiserRepository {
     actorId: string;
     reviewedAt: Date;
     ip?: string | null;
-  }): Promise<void>;
+  }): Promise<boolean>;
   rejectInTx(input: {
     applicationId: string;
     userId: string;
@@ -57,7 +66,7 @@ export interface ReviewFundraiserRepository {
     actorId: string;
     reviewedAt: Date;
     ip?: string | null;
-  }): Promise<void>;
+  }): Promise<boolean>;
 }
 
 const prismaRepo: ReviewFundraiserRepository = {
@@ -98,8 +107,11 @@ const prismaRepo: ReviewFundraiserRepository = {
   },
   approveInTx: (input) =>
     prisma.$transaction(async (tx) => {
-      await tx.fundraiserApplication.update({
-        where: { id: input.applicationId },
+      const updated = await tx.fundraiserApplication.updateMany({
+        where: {
+          id: input.applicationId,
+          status: FundraiserApplicationStatus.PENDING,
+        },
         data: {
           status: FundraiserApplicationStatus.APPROVED,
           reviewedById: input.actorId,
@@ -107,16 +119,23 @@ const prismaRepo: ReviewFundraiserRepository = {
           rejectionReason: null,
         },
       });
+      if (updated.count !== 1) return false;
 
       if (input.createProfile) {
-        await tx.fundraiserProfile.create({
-          data: {
-            userId: input.userId,
-            displayName: input.displayName,
-            referralCode: input.referralCode,
-            isActive: true,
-          },
+        const existingProfile = await tx.fundraiserProfile.findUnique({
+          where: { userId: input.userId },
+          select: { id: true },
         });
+        if (!existingProfile) {
+          await tx.fundraiserProfile.create({
+            data: {
+              userId: input.userId,
+              displayName: input.displayName,
+              referralCode: input.referralCode,
+              isActive: true,
+            },
+          });
+        }
       }
 
       if (input.prevRole !== input.nextRole) {
@@ -149,12 +168,18 @@ const prismaRepo: ReviewFundraiserRepository = {
         type: "FUNDRAISER_APPROVED",
         title: "Pengajuan Fundraiser Disetujui",
         body: "Selamat, Anda kini aktif sebagai relawan fundraiser. Buat dan bagikan tautan referral program di halaman Fundraiser.",
+        actionUrl: "/akun/fundraiser",
       });
+
+      return true;
     }),
   rejectInTx: (input) =>
     prisma.$transaction(async (tx) => {
-      await tx.fundraiserApplication.update({
-        where: { id: input.applicationId },
+      const updated = await tx.fundraiserApplication.updateMany({
+        where: {
+          id: input.applicationId,
+          status: FundraiserApplicationStatus.PENDING,
+        },
         data: {
           status: FundraiserApplicationStatus.REJECTED,
           rejectionReason: input.reason,
@@ -162,6 +187,7 @@ const prismaRepo: ReviewFundraiserRepository = {
           reviewedAt: input.reviewedAt,
         },
       });
+      if (updated.count !== 1) return false;
 
       await writeAuditLog(tx, {
         actorId: input.actorId,
@@ -182,42 +208,75 @@ const prismaRepo: ReviewFundraiserRepository = {
         type: "FUNDRAISER_REJECTED",
         title: "Pengajuan Fundraiser Ditolak",
         body: `Catatan admin: ${input.reason}`,
+        actionUrl: "/akun/fundraiser",
       });
+
+      return true;
     }),
 };
 
-export async function listFundraiserApplications(
-  status?: FundraiserApplicationStatus,
-): Promise<FundraiserApplicationListItem[]> {
-  const rows = await prisma.fundraiserApplication.findMany({
-    where: status ? { status } : undefined,
-    orderBy: { createdAt: "desc" },
-    select: {
-      id: true,
-      userId: true,
-      motivation: true,
-      socialMediaUrl: true,
-      status: true,
-      rejectionReason: true,
-      createdAt: true,
-      reviewedAt: true,
-      user: { select: { name: true, email: true, role: true } },
-    },
-  });
+export async function listFundraiserApplications(options: {
+  status?: FundraiserApplicationStatus;
+  q?: string;
+  page?: number;
+  pageSize?: number;
+} = {}): Promise<FundraiserApplicationListResult> {
+  const page = Math.max(1, options.page ?? 1);
+  const pageSize = Math.min(50, Math.max(1, options.pageSize ?? 20));
+  const q = options.q?.trim();
+  const where: Prisma.FundraiserApplicationWhereInput = {
+    ...(options.status ? { status: options.status } : {}),
+    ...(q
+      ? {
+          OR: [
+            { motivation: { contains: q, mode: "insensitive" } },
+            { user: { name: { contains: q, mode: "insensitive" } } },
+            { user: { email: { contains: q, mode: "insensitive" } } },
+          ],
+        }
+      : {}),
+  };
 
-  return rows.map((row) => ({
-    id: row.id,
-    userId: row.userId,
-    motivation: row.motivation,
-    socialMediaUrl: row.socialMediaUrl,
-    status: row.status,
-    rejectionReason: row.rejectionReason,
-    createdAt: row.createdAt,
-    reviewedAt: row.reviewedAt,
-    userName: row.user.name,
-    userEmail: row.user.email,
-    userRole: row.user.role,
-  }));
+  const [total, rows] = await Promise.all([
+    prisma.fundraiserApplication.count({ where }),
+    prisma.fundraiserApplication.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+      select: {
+        id: true,
+        userId: true,
+        motivation: true,
+        socialMediaUrl: true,
+        status: true,
+        rejectionReason: true,
+        createdAt: true,
+        reviewedAt: true,
+        user: { select: { name: true, email: true, role: true } },
+      },
+    }),
+  ]);
+
+  return {
+    items: rows.map((row) => ({
+      id: row.id,
+      userId: row.userId,
+      motivation: row.motivation,
+      socialMediaUrl: row.socialMediaUrl,
+      status: row.status,
+      rejectionReason: row.rejectionReason,
+      createdAt: row.createdAt,
+      reviewedAt: row.reviewedAt,
+      userName: row.user.name,
+      userEmail: row.user.email,
+      userRole: row.user.role,
+    })),
+    total,
+    page,
+    pageSize,
+    totalPages: Math.max(1, Math.ceil(total / pageSize)),
+  };
 }
 
 export type ReviewFundraiserResult =
@@ -261,7 +320,7 @@ export async function approveFundraiserApplication(
   const displayName =
     app.userName?.trim() || app.userEmail.split("@")[0] || "Relawan Kebaikan";
 
-  await repo.approveInTx({
+  const approved = await repo.approveInTx({
     applicationId: app.id,
     userId: app.userId,
     displayName,
@@ -273,6 +332,13 @@ export async function approveFundraiserApplication(
     reviewedAt: (deps.now ?? (() => new Date()))(),
     ip: context.ip,
   });
+  if (!approved) {
+    return {
+      ok: false,
+      statusCode: 409,
+      message: "Hanya pengajuan berstatus Menunggu Review yang dapat disetujui.",
+    };
+  }
 
   return { ok: true };
 }
@@ -316,7 +382,7 @@ export async function rejectFundraiserApplication(
     };
   }
 
-  await repo.rejectInTx({
+  const rejected = await repo.rejectInTx({
     applicationId: app.id,
     userId: app.userId,
     reason: parsed.data.rejectionReason,
@@ -324,6 +390,13 @@ export async function rejectFundraiserApplication(
     reviewedAt: (deps.now ?? (() => new Date()))(),
     ip: context.ip,
   });
+  if (!rejected) {
+    return {
+      ok: false,
+      statusCode: 409,
+      message: "Pengajuan sudah pernah ditinjau sebelumnya.",
+    };
+  }
 
   return { ok: true };
 }

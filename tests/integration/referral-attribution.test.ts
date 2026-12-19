@@ -1,5 +1,6 @@
 import { ProgramStatus } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
+import { POST as trackReferralPost } from "@/app/api/referrals/track/route";
 import {
   createDonation,
   type CreateDonationRepository,
@@ -13,6 +14,7 @@ import {
   type FundraiserStatsRepository,
 } from "@/features/fundraisers/services/get-fundraiser-stats";
 import {
+  getOrCreateProgramReferral,
   trackReferralClick,
   type ReferralTrackingRepository,
 } from "@/features/fundraisers/services/track-referral";
@@ -67,6 +69,75 @@ describe("referral tracking & webhook attribution", () => {
     );
     expect(refreshHit).toEqual({ valid: true, code: "ABCD2345-WXYZ", counted: false });
     expect(clicks).toBe(1);
+
+    // Deduplikasi IP+kode tanpa cookie
+    const dedupStore = new MemoryRateLimitStore();
+    const firstIpHit = await trackReferralClick(
+      "ABCD2345-WXYZ",
+      "wakaf-sumur",
+      null,
+      { repo, clientIp: "198.51.100.1", rateLimitStore: dedupStore },
+    );
+    expect(firstIpHit).toEqual({ valid: true, code: "ABCD2345-WXYZ", counted: true });
+    expect(clicks).toBe(2);
+
+    const dupIpHit = await trackReferralClick(
+      "ABCD2345-WXYZ",
+      "wakaf-sumur",
+      null,
+      { repo, clientIp: "198.51.100.1", rateLimitStore: dedupStore },
+    );
+    expect(dupIpHit).toEqual({ valid: true, code: "ABCD2345-WXYZ", counted: false });
+    expect(clicks).toBe(2);
+
+    const otherIpHit = await trackReferralClick(
+      "ABCD2345-WXYZ",
+      "wakaf-sumur",
+      null,
+      { repo, clientIp: "198.51.100.2", rateLimitStore: dedupStore },
+    );
+    expect(otherIpHit).toEqual({ valid: true, code: "ABCD2345-WXYZ", counted: true });
+    expect(clicks).toBe(3);
+  });
+
+  it("enforces origin check and per-IP rate limit on POST /api/referrals/track", async () => {
+    const crossOriginReq = new Request("http://localhost:3000/api/referrals/track", {
+      method: "POST",
+      headers: {
+        Origin: "https://evil.example",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ ref: "ABCD2345", programSlug: "wakaf-sumur" }),
+    });
+    const crossOriginRes = await trackReferralPost(crossOriginReq);
+    expect(crossOriginRes.status).toBe(403);
+
+    for (let i = 0; i < 30; i += 1) {
+      const req = new Request("http://localhost:3000/api/referrals/track", {
+        method: "POST",
+        headers: {
+          "x-forwarded-for": "198.51.100.10",
+          "Content-Type": "application/json",
+        },
+        body: "{invalid",
+      });
+      const res = await trackReferralPost(req);
+      expect(res.status).toBe(400);
+    }
+
+    const limitedRes = await trackReferralPost(
+      new Request("http://localhost:3000/api/referrals/track", {
+        method: "POST",
+        headers: {
+          "x-forwarded-for": "198.51.100.10",
+          "Content-Type": "application/json",
+        },
+        body: "{invalid",
+      }),
+    );
+    expect(limitedRes.status).toBe(429);
+    expect(Number(limitedRes.headers.get("Retry-After"))).toBeGreaterThan(0);
+    expect(limitedRes.headers.get("X-RateLimit-Remaining")).toBe("0");
   });
 
   it("blocks self-referral and mismatched program on donation creation, and attributes PAID idempotently", async () => {
@@ -145,7 +216,11 @@ describe("referral tracking & webhook attribution", () => {
         findUnique: async () => ({
           id: "ref_a",
           programId: "prog_a",
-          fundraiser: { userId: "user_fr", isActive: true },
+          fundraiser: {
+            userId: "user_fr",
+            isActive: true,
+            user: { isActive: true },
+          },
         }),
       },
       fundraiserAttribution: {
@@ -176,6 +251,31 @@ describe("referral tracking & webhook attribution", () => {
     expect(first.attributed).toBe(true);
     expect(duplicate.attributed).toBe(false);
     expect(attributedDonations.size).toBe(1);
+
+    const suspendedUserTx: AttributionTxClient = {
+      fundraiserReferral: {
+        findUnique: async () => ({
+          id: "ref_a",
+          programId: "prog_a",
+          fundraiser: {
+            userId: "user_fr",
+            isActive: true,
+            user: { isActive: false },
+          },
+        }),
+      },
+      fundraiserAttribution: {
+        create: vi.fn(),
+      },
+    };
+    const suspendedResult = await confirmDonationAttribution(suspendedUserTx, {
+      donationId: "don_4",
+      programId: "prog_a",
+      donorUserId: "user_donor",
+      fundraiserReferralId: "ref_a",
+    });
+    expect(suspendedResult.attributed).toBe(false);
+    expect(suspendedUserTx.fundraiserAttribution.create).not.toHaveBeenCalled();
   });
 
   it("aggregates fundraiser dashboard totals exclusively from PAID donations", async () => {
@@ -190,23 +290,91 @@ describe("referral tracking & webhook attribution", () => {
         {
           id: "ref_1",
           code: "ABCD2345-1234",
-          clickCount: 12,
+          clickCount: 8,
           programId: "prog_a",
           programSlug: "wakaf-sumur",
           programTitle: "Wakaf Sumur",
           programStatus: ProgramStatus.ACTIVE,
-          paidDonations: [
-            { amount: { toString: () => "100000.00" } },
-            { amount: { toString: () => "50000.00" } },
-          ],
+          paidAmount: "100000.50",
+          paidCount: 1,
+        },
+        {
+          id: "ref_2",
+          code: "ABCD2345-5678",
+          clickCount: 4,
+          programId: "prog_b",
+          programSlug: "bantuan-pangan",
+          programTitle: "Bantuan Pangan",
+          programStatus: ProgramStatus.ACTIVE,
+          paidAmount: "50000.50",
+          paidCount: 1,
         },
       ],
       listActivePrograms: async () => [],
     };
 
     const dash = await getFundraiserDashboard("user_fr", statsRepo);
-    expect(dash?.totalPaidAmount).toBe("150000");
+    expect(dash?.totalPaidAmount).toBe("150001");
+    expect(dash?.referrals[0]?.paidAmount).toBe("100000.50");
     expect(dash?.totalPaidDonors).toBe(2);
     expect(dash?.totalClicks).toBe(12);
+
+    const inactiveDash = await getFundraiserDashboard("user_fr", {
+      ...statsRepo,
+      findProfileByUserId: async () => ({
+        id: "fr_1",
+        displayName: "Relawan A",
+        referralCode: "ABCD2345",
+        isActive: false,
+      }),
+    });
+    expect(inactiveDash).toBeNull();
+  });
+
+  it("returns existing referral on P2002 race and rethrows non-P2002 errors", async () => {
+    let findCalls = 0;
+    const raceRepo: ReferralTrackingRepository = {
+      findFundraiserProfileByUserId: async () => ({
+        id: "fr_1",
+        referralCode: "ABCD2345",
+        isActive: true,
+      }),
+      findProgramForReferral: async () => ({
+        id: "prog_a",
+        slug: "wakaf-sumur",
+        status: ProgramStatus.ACTIVE,
+      }),
+      findProgramReferral: async () => {
+        findCalls += 1;
+        return findCalls === 1 ? null : { id: "ref_existing", code: "ABCD2345-WXYZ" };
+      },
+      referralCodeExists: async () => false,
+      createProgramReferral: async () => {
+        const err = new Error("Unique violation") as Error & { code: string };
+        err.code = "P2002";
+        throw err;
+      },
+      findByCode: async () => null,
+      incrementClickCount: async () => undefined,
+    };
+
+    const res = await getOrCreateProgramReferral("user_fr", "prog_a", { repo: raceRepo });
+    expect(res).toEqual({
+      ok: true,
+      referralId: "ref_existing",
+      code: "ABCD2345-WXYZ",
+      programSlug: "wakaf-sumur",
+    });
+
+    const failingRepo: ReferralTrackingRepository = {
+      ...raceRepo,
+      findProgramReferral: async () => null,
+      createProgramReferral: async () => {
+        throw new Error("DB down");
+      },
+    };
+    await expect(
+      getOrCreateProgramReferral("user_fr", "prog_a", { repo: failingRepo }),
+    ).rejects.toThrow("DB down");
   });
 });

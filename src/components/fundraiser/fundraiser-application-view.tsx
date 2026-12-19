@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FundraiserApplicationStatus } from "@prisma/client";
 import { AlertCircle, Clock, HeartHandshake } from "lucide-react";
@@ -30,6 +30,9 @@ export function FundraiserApplicationView({
 }) {
   const router = useRouter();
   const { showToast } = useToast();
+  const [motivation, setMotivation] = useState("");
+  const [socialMediaUrl, setSocialMediaUrl] = useState("");
+  const [nowMs] = useState(() => Date.now());
   const [state, action, pending] = useActionState(
     applyFundraiserAction,
     INITIAL_STATE,
@@ -48,6 +51,15 @@ export function FundraiserApplicationView({
     latestApplication?.status === FundraiserApplicationStatus.PENDING;
   const isRejected =
     latestApplication?.status === FundraiserApplicationStatus.REJECTED;
+  const cooldownUntil =
+    isRejected && latestApplication?.reviewedAt
+      ? new Date(
+          new Date(latestApplication.reviewedAt).getTime() +
+            FUNDRAISER_REAPPLY_COOLDOWN_DAYS * 24 * 60 * 60 * 1000,
+        )
+      : null;
+  const isInCooldown =
+    cooldownUntil !== null && cooldownUntil.getTime() > nowMs;
 
   return (
     <div className="space-y-4">
@@ -95,7 +107,9 @@ export function FundraiserApplicationView({
                 <p className="font-semibold">Alasan Penolakan</p>
                 <p>{latestApplication.rejectionReason ?? "-"}</p>
                 <p className="mt-1 text-[11px]">
-                  Pengajuan ulang tersedia {FUNDRAISER_REAPPLY_COOLDOWN_DAYS} hari setelah tanggal peninjauan.
+                  {isInCooldown && cooldownUntil
+                    ? `Pengajuan ulang tersedia mulai ${formatDate(cooldownUntil, "long")}.`
+                    : "Masa jeda telah berakhir. Anda dapat mengajukan ulang pendaftaran fundraiser."}
                 </p>
               </div>
             </div>
@@ -103,7 +117,7 @@ export function FundraiserApplicationView({
         </Card>
       )}
 
-      {!isPending && (
+      {!isPending && !isInCooldown && (
         <Card className="space-y-4 p-4">
           <h2 className="text-sm font-bold text-ink-900">
             Formulir Pendaftaran Relawan Fundraiser
@@ -117,6 +131,8 @@ export function FundraiserApplicationView({
               required
               minLength={20}
               maxLength={500}
+              value={motivation}
+              onChange={(e) => setMotivation(e.target.value)}
               error={state.fieldErrors?.motivation}
               placeholder="Ceritakan alasan dan rencana Anda membantu menyebarkan program kebaikan (min. 20 karakter)"
             />
@@ -125,6 +141,8 @@ export function FundraiserApplicationView({
               label="Tautan Media Sosial / Komunitas (Opsional)"
               name="socialMediaUrl"
               type="url"
+              value={socialMediaUrl}
+              onChange={(e) => setSocialMediaUrl(e.target.value)}
               error={state.fieldErrors?.socialMediaUrl}
               placeholder="https://instagram.com/akunanda"
             />

@@ -7,12 +7,22 @@ export interface AttributionTxClient {
       select: {
         id: true;
         programId: true;
-        fundraiser: { select: { userId: true; isActive: true } };
+        fundraiser: {
+          select: {
+            userId: true;
+            isActive: true;
+            user: { select: { isActive: true } };
+          };
+        };
       };
     }) => Promise<{
       id: string;
       programId: string;
-      fundraiser: { userId: string; isActive: boolean };
+      fundraiser: {
+        userId: string;
+        isActive: boolean;
+        user: { isActive: boolean };
+      };
     } | null>;
   };
   fundraiserAttribution: {
@@ -56,13 +66,20 @@ export async function confirmDonationAttribution(
     select: {
       id: true,
       programId: true,
-      fundraiser: { select: { userId: true, isActive: true } },
+      fundraiser: {
+        select: {
+          userId: true,
+          isActive: true,
+          user: { select: { isActive: true } },
+        },
+      },
     },
   });
 
   if (
     !referral ||
     !referral.fundraiser.isActive ||
+    !referral.fundraiser.user.isActive ||
     referral.programId !== input.programId
   ) {
     return { attributed: false };

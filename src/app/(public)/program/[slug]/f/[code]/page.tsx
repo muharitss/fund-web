@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -22,11 +23,15 @@ interface PersonalCampaignPageProps {
   params: Promise<{ slug: string; code: string }>;
 }
 
+const getCachedPersonalCampaign = cache((slug: string, code: string) =>
+  getPublicPersonalCampaign(slug, code),
+);
+
 export async function generateMetadata({
   params,
 }: PersonalCampaignPageProps): Promise<Metadata> {
   const { slug, code } = await params;
-  const campaign = await getPublicPersonalCampaign(slug, code);
+  const campaign = await getCachedPersonalCampaign(slug, code);
   if (!campaign) {
     return { title: "Kampanye Fundraiser Tidak Ditemukan" };
   }
@@ -65,7 +70,7 @@ export default async function PersonalCampaignPage({
   params,
 }: PersonalCampaignPageProps) {
   const { slug, code } = await params;
-  const campaign = await getPublicPersonalCampaign(slug, code);
+  const campaign = await getCachedPersonalCampaign(slug, code);
   if (!campaign) {
     notFound();
   }
@@ -212,14 +217,14 @@ export default async function PersonalCampaignPage({
           </div>
           <Link
             href={`/program/${campaign.program.slug}?ref=${encodeURIComponent(campaign.code)}`}
-            className="inline-flex min-h-9 items-center font-semibold text-primary hover:underline"
+            className="inline-flex min-h-11 items-center font-semibold text-primary hover:underline"
           >
             Lihat detail lengkap program induk →
           </Link>
         </Card>
       </div>
 
-      <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 mx-auto w-full max-w-[430px] border-t border-border-subtle bg-white/95 px-4 py-3 backdrop-blur-xs">
+      <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 mx-auto w-full max-w-[480px] border-t border-border-subtle bg-white/95 px-4 py-3 backdrop-blur-xs">
         {canDonate ? (
           <Link
             href={`/donasi/${campaign.program.id}?ref=${encodeURIComponent(campaign.code)}`}

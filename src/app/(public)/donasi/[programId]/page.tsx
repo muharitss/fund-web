@@ -1,5 +1,6 @@
 import { cache } from "react";
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CalendarOff, Users } from "lucide-react";
@@ -7,6 +8,7 @@ import { DonationForm } from "@/components/donation/donation-form";
 import { ReferralTracker } from "@/components/program/referral-tracker";
 import { Card } from "@/components/ui/card";
 import { DONATION_MAX_AMOUNT, DONATION_MIN_AMOUNT } from "@/config/donation";
+import { REFERRAL_COOKIE_NAME } from "@/config/fundraiser";
 import { findVerifiedProgramReferral } from "@/features/fundraisers/services/track-referral";
 import { canDonateToProgram } from "@/features/programs/utils/program-metrics";
 import { getCurrentUser } from "@/lib/auth/guards";
@@ -69,9 +71,10 @@ export default async function DonateProgramPage({
       ? amountRaw
       : undefined;
 
-  const [program, currentUser] = await Promise.all([
+  const [program, currentUser, cookieStore] = await Promise.all([
     getDonateProgram(programId),
     getCurrentUser(),
+    cookies(),
   ]);
 
   if (!program) {
@@ -115,10 +118,17 @@ export default async function DonateProgramPage({
     );
   }
 
-  const refParam =
-    typeof rawSearch.ref === "string" ? rawSearch.ref : undefined;
-  const [verifiedReferral, profile] = await Promise.all([
-    refParam ? findVerifiedProgramReferral(refParam, program.id) : Promise.resolve(null),
+  const queryRef = (
+    Array.isArray(rawSearch.ref) ? rawSearch.ref[0] : rawSearch.ref
+  )?.trim();
+  const cookieRef = cookieStore.get(REFERRAL_COOKIE_NAME)?.value?.trim();
+  const [verifiedFromQuery, verifiedFromCookie, profile] = await Promise.all([
+    queryRef
+      ? findVerifiedProgramReferral(queryRef, program.id)
+      : Promise.resolve(null),
+    cookieRef && cookieRef.toUpperCase() !== queryRef?.toUpperCase()
+      ? findVerifiedProgramReferral(cookieRef, program.id)
+      : Promise.resolve(null),
     currentUser
       ? prisma.userProfile.findUnique({
           where: { userId: currentUser.id },
@@ -126,6 +136,7 @@ export default async function DonateProgramPage({
         })
       : Promise.resolve(null),
   ]);
+  const verifiedReferral = verifiedFromQuery ?? verifiedFromCookie;
   const initialPhone = profile?.phone ?? null;
 
   const midtransIsProduction =
@@ -135,7 +146,7 @@ export default async function DonateProgramPage({
   return (
     <div className="space-y-3 px-4 py-4">
       <ReferralTracker
-        referralCode={verifiedReferral?.code}
+        referralCode={verifiedFromQuery?.code}
         programSlug={program.slug}
       />
 

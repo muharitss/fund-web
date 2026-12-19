@@ -173,7 +173,13 @@ const prismaRepo: CreateDonationRepository = {
       select: {
         id: true,
         programId: true,
-        fundraiser: { select: { userId: true, isActive: true } },
+        fundraiser: {
+          select: {
+            userId: true,
+            isActive: true,
+            user: { select: { isActive: true } },
+          },
+        },
       },
     });
     if (!row) return null;
@@ -181,7 +187,7 @@ const prismaRepo: CreateDonationRepository = {
       id: row.id,
       programId: row.programId,
       fundraiserUserId: row.fundraiser.userId,
-      fundraiserActive: row.fundraiser.isActive,
+      fundraiserActive: row.fundraiser.isActive && row.fundraiser.user.isActive,
     };
   },
 };

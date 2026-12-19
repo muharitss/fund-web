@@ -38,14 +38,22 @@ function FundraiserApplicationRow({
   );
 
   useEffect(() => {
-    const active = approveState.status !== "idle" ? approveState : rejectState;
-    if (active.status === "success" && active.message) {
-      showToast({ message: active.message, variant: "success" });
+    if (approveState.status === "success" && approveState.message) {
+      showToast({ message: approveState.message, variant: "success" });
       router.refresh();
-    } else if (active.status === "error" && active.message) {
-      showToast({ message: active.message, variant: "error" });
+    } else if (approveState.status === "error" && approveState.message) {
+      showToast({ message: approveState.message, variant: "error" });
     }
-  }, [approveState, rejectState, router, showToast]);
+  }, [approveState, router, showToast]);
+
+  useEffect(() => {
+    if (rejectState.status === "success" && rejectState.message) {
+      showToast({ message: rejectState.message, variant: "success" });
+      router.refresh();
+    } else if (rejectState.status === "error" && rejectState.message) {
+      showToast({ message: rejectState.message, variant: "error" });
+    }
+  }, [rejectState, router, showToast]);
 
   const meta = FUNDRAISER_APPLICATION_STATUS_META[item.status];
   const isPending = item.status === FundraiserApplicationStatus.PENDING;

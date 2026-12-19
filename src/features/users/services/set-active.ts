@@ -82,6 +82,13 @@ const prismaRepo: SetActiveRepository = {
           : { isActive: false, tokenVersion: { increment: 1 } },
       });
 
+      if (!input.nextActive) {
+        await tx.fundraiserProfile.updateMany({
+          where: { userId: input.targetId, isActive: true },
+          data: { isActive: false },
+        });
+      }
+
       await writeAuditLog(tx, {
         actorId: input.actorId,
         actorType: AuditActorType.ADMIN,
