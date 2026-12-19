@@ -295,7 +295,7 @@ describe("referral tracking & webhook attribution", () => {
           programSlug: "wakaf-sumur",
           programTitle: "Wakaf Sumur",
           programStatus: ProgramStatus.ACTIVE,
-          paidAmount: "100000.00",
+          paidAmount: "100000.50",
           paidCount: 1,
         },
         {
@@ -306,7 +306,7 @@ describe("referral tracking & webhook attribution", () => {
           programSlug: "bantuan-pangan",
           programTitle: "Bantuan Pangan",
           programStatus: ProgramStatus.ACTIVE,
-          paidAmount: "50000.00",
+          paidAmount: "50000.50",
           paidCount: 1,
         },
       ],
@@ -314,7 +314,8 @@ describe("referral tracking & webhook attribution", () => {
     };
 
     const dash = await getFundraiserDashboard("user_fr", statsRepo);
-    expect(dash?.totalPaidAmount).toBe("150000");
+    expect(dash?.totalPaidAmount).toBe("150001");
+    expect(dash?.referrals[0]?.paidAmount).toBe("100000.50");
     expect(dash?.totalPaidDonors).toBe(2);
     expect(dash?.totalClicks).toBe(12);
 
