@@ -1,5 +1,6 @@
 import "server-only";
 import { Prisma, ProgramStatus } from "@prisma/client";
+import { ACTIVE_VERIFIED_ORGANIZER_WHERE } from "@/features/organizers/services/organizer-profile";
 import { prisma } from "@/lib/db/prisma";
 import {
   PROGRAM_PAGE_SIZE,
@@ -79,10 +80,20 @@ export function buildProgramListWhere(
   }
 
   if (query.status === "aktif") {
+    const activeOrganizerClause: Prisma.ProgramWhereInput = {
+      OR: [
+        { organizerId: null },
+        { organizer: ACTIVE_VERIFIED_ORGANIZER_WHERE },
+      ],
+    };
     if (query.urut === "mendesak") {
       where.endDate = { gt: now };
+      where.AND = [activeOrganizerClause];
     } else {
-      where.AND = [{ OR: [{ endDate: null }, { endDate: { gt: now } }] }];
+      where.AND = [
+        { OR: [{ endDate: null }, { endDate: { gt: now } }] },
+        activeOrganizerClause,
+      ];
     }
   } else if (query.urut === "mendesak") {
     where.endDate = { not: null };

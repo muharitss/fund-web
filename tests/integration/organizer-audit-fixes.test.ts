@@ -37,6 +37,7 @@ const prismaMock = vi.hoisted(() => ({
     count: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
+    updateMany: vi.fn(),
   },
   organizerLPJSubmission: {
     findUnique: vi.fn(),
@@ -51,6 +52,7 @@ const prismaMock = vi.hoisted(() => ({
   },
   program: {
     findMany: vi.fn(),
+    updateMany: vi.fn(),
   },
   financialLedger: {
     groupBy: vi.fn(),
@@ -678,6 +680,7 @@ describe("Organizer audit fixes", () => {
       role: Role.ORGANIZER,
       fundraiserProfile: { isActive: true },
     });
+    prismaMock.program.findMany.mockResolvedValueOnce([]);
 
     const res = await rejectOrganizer(
       { id: "admin_1", role: Role.ADMIN },
@@ -690,6 +693,41 @@ describe("Organizer audit fixes", () => {
       data: {
         role: Role.FUNDRAISER,
         tokenVersion: { increment: 1 },
+      },
+    });
+    expect(prismaMock.organizerMember.updateMany).toHaveBeenCalledTimes(1);
+
+    prismaMock.organizerProfile.findUnique.mockResolvedValueOnce({
+      id: "org_2",
+      userId: "user_org_2",
+      name: "Yayasan B",
+      verificationStatus: VerificationStatus.APPROVED,
+      user: { role: Role.ORGANIZER },
+      _count: { programs: 1 },
+    });
+    prismaMock.user.findUnique.mockResolvedValueOnce({
+      role: Role.ORGANIZER,
+      fundraiserProfile: null,
+    });
+    prismaMock.program.findMany.mockResolvedValueOnce([
+      { id: "prog_active_1", status: ProgramStatus.ACTIVE },
+    ]);
+
+    const revokeWithPrograms = await rejectOrganizer(
+      { id: "admin_1", role: Role.ADMIN },
+      "org_2",
+      "Terjadi pelanggaran berat pada program berjalan.",
+    );
+    expect(revokeWithPrograms.ok).toBe(true);
+    if (revokeWithPrograms.ok) {
+      expect(revokeWithPrograms.warning).toContain("otomatis ditangguhkan");
+    }
+    expect(prismaMock.program.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ["prog_active_1"] } },
+      data: {
+        status: ProgramStatus.SUSPENDED,
+        rejectionReason:
+          "Verifikasi organizer dicabut: Terjadi pelanggaran berat pada program berjalan.",
       },
     });
   });

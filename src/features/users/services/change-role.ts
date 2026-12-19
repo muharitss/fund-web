@@ -2,13 +2,13 @@ import "server-only";
 import {
   AdminSubRole,
   AuditActorType,
-  OrganizerMemberStatus,
   Role,
   VerificationStatus,
 } from "@prisma/client";
 import { z } from "zod";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
+import { suspendOrganizerActiveProgramsInTx } from "@/features/organizers/services/review-organizer";
 import type { CurrentUser } from "@/lib/auth/guards";
 import { verifyPassword } from "@/lib/auth/password";
 import { hasAdminPermission } from "@/lib/auth/permissions";
@@ -174,14 +174,11 @@ const prismaRepo: ChangeRoleRepository = {
               rejectionReason: `Role organizer diturunkan admin: ${input.reason}`,
             },
           });
-          await tx.organizerMember.updateMany({
-            where: {
-              organizerId: organizer.id,
-              status: {
-                in: [OrganizerMemberStatus.ACTIVE, OrganizerMemberStatus.INVITED],
-              },
-            },
-            data: { status: OrganizerMemberStatus.REVOKED },
+          await suspendOrganizerActiveProgramsInTx(tx, {
+            organizerId: organizer.id,
+            actorId: input.actorId,
+            reason: `Role organizer diturunkan admin: ${input.reason}`,
+            ip: input.ip,
           });
         }
       }

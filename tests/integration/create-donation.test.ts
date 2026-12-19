@@ -244,4 +244,38 @@ describe("createDonation guest flow integration", () => {
     expect(blocked.ok).toBe(false);
     if (!blocked.ok) expect(blocked.statusCode).toBe(429);
   });
+
+  it("rejects donations to programs whose organizer is unverified or inactive", async () => {
+    const repo: CreateDonationRepository = {
+      async findProgramById() {
+        return {
+          id: "prog_revoked_org",
+          status: ProgramStatus.ACTIVE,
+          endDate: null,
+          organizerId: "org_revoked",
+          organizerVerifiedActive: false,
+        };
+      },
+      async findByIdempotencyKey() {
+        return null;
+      },
+      async createPendingDonation() {
+        throw new Error("Should not create donation");
+      },
+    };
+    const store = new MemoryRateLimitStore();
+
+    const res = await createDonation(
+      {
+        programId: "prog_revoked_org",
+        amount: 50_000,
+        donorName: "Budi",
+        donorPhone: "081234567890",
+        isAnonymous: false,
+      },
+      { clientIp: "127.0.0.1" },
+      { repo, rateLimitStore: store },
+    );
+    expect(res).toMatchObject({ ok: false, statusCode: 422 });
+  });
 });

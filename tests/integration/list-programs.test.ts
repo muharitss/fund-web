@@ -1,5 +1,6 @@
 import { ProgramCategoryType, ProgramStatus } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
+import { ACTIVE_VERIFIED_ORGANIZER_WHERE } from "@/features/organizers/services/organizer-profile";
 import {
   buildProgramListOrderBy,
   buildProgramListWhere,
@@ -95,6 +96,12 @@ describe("listPrograms service integration", () => {
     );
     expect(activeWhere.AND).toEqual([
       { OR: [{ endDate: null }, { endDate: { gt: now } }] },
+      {
+        OR: [
+          { organizerId: null },
+          { organizer: ACTIVE_VERIFIED_ORGANIZER_WHERE },
+        ],
+      },
     ]);
 
     const activeUrgentWhere = buildProgramListWhere(
@@ -106,6 +113,14 @@ describe("listPrograms service integration", () => {
       now,
     );
     expect(activeUrgentWhere.endDate).toEqual({ gt: now });
+    expect(activeUrgentWhere.AND).toEqual([
+      {
+        OR: [
+          { organizerId: null },
+          { organizer: ACTIVE_VERIFIED_ORGANIZER_WHERE },
+        ],
+      },
+    ]);
 
     expect(buildProgramListOrderBy("mendesak")).toEqual([
       { endDate: "asc" },

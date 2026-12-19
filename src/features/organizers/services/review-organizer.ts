@@ -2,7 +2,9 @@ import "server-only";
 import {
   AuditActorType,
   NotificationCategory,
+  OrganizerMemberStatus,
   OrganizerType,
+  type Prisma,
   ProgramStatus,
   Role,
   VerificationDocumentType,
@@ -109,6 +111,58 @@ export interface ReviewOrganizerRepository {
   }): Promise<void>;
 }
 
+export async function suspendOrganizerActiveProgramsInTx(
+  tx: Prisma.TransactionClient,
+  input: {
+    organizerId: string;
+    actorId: string;
+    reason: string;
+    ip?: string | null;
+  },
+): Promise<number> {
+  const activePrograms = await tx.program.findMany({
+    where: {
+      organizerId: input.organizerId,
+      status: { in: [ProgramStatus.ACTIVE, ProgramStatus.APPROVED] },
+    },
+    select: { id: true, status: true },
+  });
+
+  if (activePrograms.length > 0) {
+    await tx.program.updateMany({
+      where: { id: { in: activePrograms.map((p) => p.id) } },
+      data: {
+        status: ProgramStatus.SUSPENDED,
+        rejectionReason: input.reason,
+      },
+    });
+    for (const prog of activePrograms) {
+      await writeAuditLog(tx, {
+        actorId: input.actorId,
+        actorType: AuditActorType.ADMIN,
+        action: AUDIT_ACTIONS.PROGRAM_SUSPENDED,
+        entityType: "Program",
+        entityId: prog.id,
+        before: { status: prog.status },
+        after: { status: ProgramStatus.SUSPENDED, reason: input.reason },
+        ip: input.ip ?? null,
+      });
+    }
+  }
+
+  await tx.organizerMember.updateMany({
+    where: {
+      organizerId: input.organizerId,
+      status: {
+        in: [OrganizerMemberStatus.ACTIVE, OrganizerMemberStatus.INVITED],
+      },
+    },
+    data: { status: OrganizerMemberStatus.REVOKED },
+  });
+
+  return activePrograms.length;
+}
+
 const prismaRepo: ReviewOrganizerRepository = {
   findById: async (organizerId) => {
     const record = await prisma.organizerProfile.findUnique({
@@ -194,6 +248,7 @@ const prismaRepo: ReviewOrganizerRepository = {
 
       let prevUserRole: Role | undefined;
       let nextUserRole: Role | undefined;
+      let suspendedProgramCount = input.activeProgramCount;
       if (input.revoked) {
         const owner = await tx.user.findUnique({
           where: { id: input.userId },
@@ -215,6 +270,12 @@ const prismaRepo: ReviewOrganizerRepository = {
             },
           });
         }
+        suspendedProgramCount = await suspendOrganizerActiveProgramsInTx(tx, {
+          organizerId: input.organizerId,
+          actorId: input.actorId,
+          reason: `Verifikasi organizer dicabut: ${input.reason}`,
+          ip: input.ip,
+        });
       }
 
       await writeAuditLog(tx, {
@@ -233,6 +294,7 @@ const prismaRepo: ReviewOrganizerRepository = {
           verificationStatus: VerificationStatus.REJECTED,
           rejectionReason: input.reason,
           activeProgramCount: input.activeProgramCount,
+          ...(input.revoked ? { suspendedProgramCount } : {}),
           ...(nextUserRole ? { userRole: nextUserRole } : {}),
         },
         ip: input.ip ?? null,
@@ -487,7 +549,7 @@ export async function rejectOrganizer(
     ok: true,
     warning:
       revoked && target.activeProgramCount > 0
-        ? `Verifikasi dicabut. Organizer masih memiliki ${target.activeProgramCount} program aktif yang tidak otomatis dihapus.`
+        ? `Verifikasi dicabut. ${target.activeProgramCount} program aktif/disetujui otomatis ditangguhkan agar tidak menerima donasi baru.`
         : undefined,
   };
 }
