@@ -222,6 +222,17 @@ const prismaRepo: ReviewOrganizerRepository = {
         });
       }
 
+      await tx.organizerMember.updateMany({
+        where: {
+          userId: input.userId,
+          organizerId: { not: input.organizerId },
+          status: {
+            in: [OrganizerMemberStatus.ACTIVE, OrganizerMemberStatus.INVITED],
+          },
+        },
+        data: { status: OrganizerMemberStatus.REVOKED },
+      });
+
       await writeAuditLog(tx, {
         actorId: input.actorId,
         actorType: AuditActorType.ADMIN,

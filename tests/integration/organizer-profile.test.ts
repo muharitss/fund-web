@@ -155,4 +155,20 @@ describe("organizer profile & private document upload", () => {
     expect(okUpload.ok).toBe(true);
     expect(state.docs).toHaveLength(1);
   });
+
+  it("blocks creating own organizer profile while active in another institution team", async () => {
+    const state = makeRepo();
+    const res = await upsertOrganizerProfile(
+      "operator_1",
+      validInput,
+      {},
+      {
+        repo: {
+          ...state.repo,
+          hasActiveTeamMembership: async () => true,
+        },
+      },
+    );
+    expect(res).toMatchObject({ ok: false, statusCode: 409 });
+  });
 });

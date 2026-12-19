@@ -145,4 +145,21 @@ describe("organizer verification workflow", () => {
     expect(status).toBe(VerificationStatus.REJECTED);
     expect(audits).toEqual(["SUBMITTED", "APPROVED", "REVOKED"]);
   });
+
+  it("blocks submitting verification while active in another institution team", async () => {
+    const markSubmitted = vi.fn();
+    const repo: SubmitVerificationRepository = {
+      findByUserId: async () => null,
+      hasActiveTeamMembership: async () => true,
+      markSubmitted,
+    };
+
+    const res = await submitOrganizerVerification(
+      "operator_1",
+      {},
+      { repo, isStorageConfigured: () => true },
+    );
+    expect(res).toMatchObject({ ok: false, statusCode: 409 });
+    expect(markSubmitted).not.toHaveBeenCalled();
+  });
 });
