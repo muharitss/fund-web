@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -34,6 +34,10 @@ export function PersonalCampaignEditor({
   const router = useRouter();
   const { showToast } = useToast();
   const isBlockedByAdmin = !isPublished && moderatedNote !== null;
+  const [title, setTitle] = useState(customTitle ?? "");
+  const [story, setStory] = useState(personalStory ?? "");
+  const [target, setTarget] = useState(personalTarget ?? "");
+  const [published, setPublished] = useState(isPublished);
   const [state, action, pending] = useActionState(
     updatePersonalCampaignAction,
     INITIAL_STATE,
@@ -79,7 +83,8 @@ export function PersonalCampaignEditor({
         label="Judul Ajakan (maks. 100 karakter)"
         name="customTitle"
         maxLength={100}
-        defaultValue={customTitle ?? ""}
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
         placeholder="Contoh: Ayo Bantu Beasiswa Santri Pelosok"
       />
       <Textarea
@@ -87,7 +92,8 @@ export function PersonalCampaignEditor({
         name="personalStory"
         rows={3}
         maxLength={600}
-        defaultValue={personalStory ?? ""}
+        value={story}
+        onChange={(e) => setStory(e.target.value)}
         placeholder="Ceritakan alasan Anda mengajak sahabat ikut berdonasi..."
       />
       <Input
@@ -95,7 +101,8 @@ export function PersonalCampaignEditor({
         name="personalTarget"
         type="number"
         min={10000}
-        defaultValue={personalTarget ?? ""}
+        value={target}
+        onChange={(e) => setTarget(e.target.value)}
         placeholder="Contoh: 2500000"
       />
       <label
@@ -104,7 +111,8 @@ export function PersonalCampaignEditor({
         <input
           type="checkbox"
           name="isPublished"
-          defaultChecked={isPublished}
+          checked={published}
+          onChange={(e) => setPublished(e.target.checked)}
           disabled={isBlockedByAdmin}
           className="h-4 w-4 rounded border-border-subtle text-primary"
         />
@@ -113,6 +121,10 @@ export function PersonalCampaignEditor({
           {isBlockedByAdmin ? " (dinonaktifkan admin)" : ""}
         </span>
       </label>
+
+      {state.status === "error" && state.message && (
+        <p className="text-xs text-danger">{state.message}</p>
+      )}
 
       <Button type="submit" size="sm" fullWidth loading={pending}>
         Simpan Kampanye Personal
