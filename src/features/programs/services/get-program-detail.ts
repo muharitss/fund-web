@@ -5,8 +5,10 @@ import {
   PrayerStatus,
   ProgramCategoryType,
   ProgramStatus,
-  VerificationStatus,
+  Role,
+  type VerificationStatus,
 } from "@prisma/client";
+import { isActiveVerifiedOrganizer } from "@/features/organizers/services/organizer-profile";
 import { prisma } from "@/lib/db/prisma";
 import { sanitizeHtml } from "@/lib/utils/sanitize";
 import { getPrayerAuthorName } from "@/features/programs/utils/program-metrics";
@@ -79,7 +81,11 @@ export interface ProgramDetailRecordLike {
   endDate: Date | null;
   publishedAt: Date | null;
   organizerId: string | null;
-  organizer?: { name: string; verificationStatus?: VerificationStatus } | null;
+  organizer?: {
+    name: string;
+    verificationStatus?: VerificationStatus;
+    user?: { isActive: boolean; role: Role } | null;
+  } | null;
   category: {
     id: string;
     slug: string;
@@ -139,7 +145,11 @@ const defaultRepo: ProgramDetailRepository = {
         publishedAt: true,
         organizerId: true,
         organizer: {
-          select: { name: true, verificationStatus: true },
+          select: {
+            name: true,
+            verificationStatus: true,
+            user: { select: { isActive: true, role: true } },
+          },
         },
         category: {
           select: {
@@ -222,8 +232,7 @@ async function loadProgramDetailBySlug(
     publishedAt: program.publishedAt,
     organizerId: program.organizerId,
     organizerName: program.organizer?.name ?? null,
-    organizerApproved:
-      program.organizer?.verificationStatus === VerificationStatus.APPROVED,
+    organizerApproved: isActiveVerifiedOrganizer(program.organizer),
     category: program.category,
     updates: program.updates.map((update) => {
       const mergedImages =

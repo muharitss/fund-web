@@ -2,6 +2,7 @@ import "server-only";
 import {
   AuditActorType,
   OrganizerType,
+  type Prisma,
   Role,
   VerificationDocumentType,
   VerificationStatus,
@@ -36,6 +37,32 @@ export function isDocumentRenewalEligible(
   return (
     expiresAt != null &&
     expiresAt.getTime() <= now.getTime() + DOCUMENT_RENEWAL_WINDOW_MS
+  );
+}
+
+export const ACTIVE_VERIFIED_ORGANIZER_WHERE: Prisma.OrganizerProfileWhereInput = {
+  verificationStatus: VerificationStatus.APPROVED,
+  user: {
+    isActive: true,
+    role: { in: [Role.ORGANIZER, Role.ADMIN] },
+  },
+};
+
+export function isActiveVerifiedOrganizer(
+  organizer:
+    | {
+        verificationStatus?: VerificationStatus | null;
+        user?: { isActive?: boolean | null; role?: Role | null } | null;
+      }
+    | null
+    | undefined,
+): boolean {
+  if (!organizer) return false;
+  return (
+    organizer.verificationStatus === VerificationStatus.APPROVED &&
+    organizer.user?.isActive === true &&
+    (organizer.user.role === Role.ORGANIZER ||
+      organizer.user.role === Role.ADMIN)
   );
 }
 

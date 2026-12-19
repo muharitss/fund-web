@@ -2,6 +2,7 @@ import {
   ProgramCategoryType,
   ProgramStatus,
   Role,
+  VerificationStatus,
 } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -104,7 +105,11 @@ describe("program detail, admin moderation, Jakarta boundaries, and conflict saf
           endDate: null,
           publishedAt: new Date("2026-12-02T00:00:00Z"),
           organizerId: "org_1",
-          organizer: { name: "Yayasan Amanah" },
+          organizer: {
+            name: "Yayasan Amanah",
+            verificationStatus: VerificationStatus.APPROVED,
+            user: { isActive: false, role: Role.ORGANIZER },
+          },
           category: {
             id: "c1",
             slug: "sedekah",
@@ -163,6 +168,7 @@ describe("program detail, admin moderation, Jakarta boundaries, and conflict saf
     expect(detail!.prayers[0]?.authorName).toBe("Hamba Allah");
     expect(detail!.donors[0]?.donorName).toBe("Hamba Allah");
     expect(detail!.donors[1]?.donorName).toBe("Rahman");
+    expect(detail!.organizerApproved).toBe(false);
   });
 
   it("toggleProgramFeatured and setProgramUpdateHidden enforce ADMIN role, 404 handling, and audit logging", async () => {

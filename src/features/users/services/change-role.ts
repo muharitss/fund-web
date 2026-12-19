@@ -2,6 +2,7 @@ import "server-only";
 import {
   AdminSubRole,
   AuditActorType,
+  OrganizerMemberStatus,
   Role,
   VerificationStatus,
 } from "@prisma/client";
@@ -154,6 +155,35 @@ const prismaRepo: ChangeRoleRepository = {
           where: { userId: input.targetId, isActive: true },
           data: { isActive: false },
         });
+      }
+
+      if (
+        input.prevRole === Role.ORGANIZER &&
+        input.newRole !== Role.ORGANIZER &&
+        input.newRole !== Role.ADMIN
+      ) {
+        const organizer = await tx.organizerProfile.findUnique({
+          where: { userId: input.targetId },
+          select: { id: true, verificationStatus: true },
+        });
+        if (organizer && organizer.verificationStatus === VerificationStatus.APPROVED) {
+          await tx.organizerProfile.update({
+            where: { id: organizer.id },
+            data: {
+              verificationStatus: VerificationStatus.REJECTED,
+              rejectionReason: `Role organizer diturunkan admin: ${input.reason}`,
+            },
+          });
+          await tx.organizerMember.updateMany({
+            where: {
+              organizerId: organizer.id,
+              status: {
+                in: [OrganizerMemberStatus.ACTIVE, OrganizerMemberStatus.INVITED],
+              },
+            },
+            data: { status: OrganizerMemberStatus.REVOKED },
+          });
+        }
       }
 
       await writeAuditLog(tx, {

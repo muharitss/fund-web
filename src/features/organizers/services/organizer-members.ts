@@ -11,7 +11,10 @@ import {
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { createNotification } from "@/features/notifications/services/notifications";
-import { isVerifiedOrganizerUser } from "@/features/organizers/services/organizer-profile";
+import {
+  ACTIVE_VERIFIED_ORGANIZER_WHERE,
+  isVerifiedOrganizerUser,
+} from "@/features/organizers/services/organizer-profile";
 import type { CurrentUser } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db/prisma";
 import {
@@ -88,8 +91,7 @@ export async function resolveOrganizerAccessForUser(
           status: OrganizerMemberStatus.ACTIVE,
           organizer: {
             type: OrganizerType.INSTITUTION,
-            verificationStatus: VerificationStatus.APPROVED,
-            user: { isActive: true },
+            ...ACTIVE_VERIFIED_ORGANIZER_WHERE,
           },
         },
         orderBy: { createdAt: "asc" },
@@ -186,6 +188,7 @@ export interface OrganizerMembersRepository {
     organizerType?: OrganizerType;
     organizerVerificationStatus?: VerificationStatus;
     organizerOwnerActive?: boolean;
+    organizerOwnerRole?: Role;
     userId: string;
     memberRole: OrganizerMemberRole;
     status: OrganizerMemberStatus;
@@ -356,8 +359,7 @@ const prismaRepo: OrganizerMembersRepository = {
             status: OrganizerMemberStatus.ACTIVE,
             organizer: {
               type: OrganizerType.INSTITUTION,
-              verificationStatus: VerificationStatus.APPROVED,
-              user: { isActive: true },
+              ...ACTIVE_VERIFIED_ORGANIZER_WHERE,
             },
           },
           take: 1,
@@ -390,7 +392,7 @@ const prismaRepo: OrganizerMembersRepository = {
             userId: true,
             type: true,
             verificationStatus: true,
-            user: { select: { isActive: true } },
+            user: { select: { isActive: true, role: true } },
           },
         },
       },
@@ -404,6 +406,7 @@ const prismaRepo: OrganizerMembersRepository = {
       organizerType: row.organizer.type,
       organizerVerificationStatus: row.organizer.verificationStatus,
       organizerOwnerActive: row.organizer.user.isActive,
+      organizerOwnerRole: row.organizer.user.role,
       userId: row.userId,
       memberRole: row.memberRole,
       status: row.status,
@@ -645,7 +648,10 @@ export async function respondOrganizerInvitation(
         membership.organizerVerificationStatus !== VerificationStatus.APPROVED) ||
       (membership.organizerType !== undefined &&
         membership.organizerType !== OrganizerType.INSTITUTION) ||
-      membership.organizerOwnerActive === false
+      membership.organizerOwnerActive === false ||
+      (membership.organizerOwnerRole !== undefined &&
+        membership.organizerOwnerRole !== Role.ORGANIZER &&
+        membership.organizerOwnerRole !== Role.ADMIN)
     ) {
       return {
         ok: false,
@@ -771,8 +777,7 @@ export async function getOrganizerTeamPageData(userId: string) {
         status: OrganizerMemberStatus.INVITED,
         organizer: {
           type: OrganizerType.INSTITUTION,
-          verificationStatus: VerificationStatus.APPROVED,
-          user: { isActive: true },
+          ...ACTIVE_VERIFIED_ORGANIZER_WHERE,
         },
       },
       orderBy: { createdAt: "desc" },

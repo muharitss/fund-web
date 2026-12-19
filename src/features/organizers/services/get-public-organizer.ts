@@ -3,8 +3,8 @@ import { cache } from "react";
 import {
   DistributionReportStatus,
   OrganizerType,
-  VerificationStatus,
 } from "@prisma/client";
+import { ACTIVE_VERIFIED_ORGANIZER_WHERE } from "@/features/organizers/services/organizer-profile";
 import {
   mapProgramCard,
   PUBLIC_PROGRAM_CARD_SELECT,
@@ -52,8 +52,7 @@ const prismaRepo: PublicOrganizerRepository = {
     prisma.organizerProfile.findFirst({
       where: {
         id,
-        verificationStatus: VerificationStatus.APPROVED,
-        user: { isActive: true },
+        ...ACTIVE_VERIFIED_ORGANIZER_WHERE,
       },
       select: {
         id: true,
