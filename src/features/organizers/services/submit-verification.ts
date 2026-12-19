@@ -1,6 +1,8 @@
 import "server-only";
 import {
   AuditActorType,
+  OrganizerMemberStatus,
+  OrganizerType,
   VerificationDocumentType,
   VerificationStatus,
 } from "@prisma/client";
@@ -9,12 +11,14 @@ import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { isCloudinaryConfigured } from "@/lib/cloudinary/upload";
 import { prisma } from "@/lib/db/prisma";
 import {
+  ACTIVE_VERIFIED_ORGANIZER_WHERE,
   getOrganizerProfileByUserId,
   type OrganizerProfileRecord,
 } from "./organizer-profile";
 
 export interface SubmitVerificationRepository {
   findByUserId(userId: string): Promise<OrganizerProfileRecord | null>;
+  hasActiveTeamMembership?(userId: string): Promise<boolean>;
   markSubmitted(
     organizerId: string,
     userId: string,
@@ -25,6 +29,20 @@ export interface SubmitVerificationRepository {
 
 const prismaRepo: SubmitVerificationRepository = {
   findByUserId: (userId) => getOrganizerProfileByUserId(userId),
+  hasActiveTeamMembership: async (userId) => {
+    const row = await prisma.organizerMember.findFirst({
+      where: {
+        userId,
+        status: OrganizerMemberStatus.ACTIVE,
+        organizer: {
+          type: OrganizerType.INSTITUTION,
+          ...ACTIVE_VERIFIED_ORGANIZER_WHERE,
+        },
+      },
+      select: { id: true },
+    });
+    return Boolean(row);
+  },
   markSubmitted: (organizerId, userId, prevStatus, ip) =>
     prisma.$transaction(async (tx) => {
       await tx.organizerProfile.update({
@@ -70,6 +88,14 @@ export async function submitOrganizerVerification(
   }
 
   const repo = deps.repo ?? prismaRepo;
+  if (repo.hasActiveTeamMembership && (await repo.hasActiveTeamMembership(userId))) {
+    return {
+      ok: false,
+      statusCode: 409,
+      message:
+        "Anda masih tergabung sebagai operator aktif pada lembaga lain. Keluar dari tim terlebih dahulu sebelum mendaftar organizer sendiri.",
+    };
+  }
   const profile = await repo.findByUserId(userId);
   if (!profile) {
     return {

@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { FundraiserApplicationView } from "@/components/fundraiser/fundraiser-application-view";
 import { FundraiserDashboard } from "@/components/fundraiser/fundraiser-dashboard";
 import { Card } from "@/components/ui/card";
+import { canApplyAsFundraiser } from "@/features/account/services/get-account-role-context";
 import {
   getLatestFundraiserApplication,
   hasFundraiserProfile,
@@ -19,6 +21,9 @@ export const metadata: Metadata = {
 
 export default async function AkunFundraiserPage() {
   const user = await requirePageUser("/akun/fundraiser");
+  if (!canApplyAsFundraiser(user.role)) {
+    redirect("/admin/fundraiser");
+  }
   const dashboard = await getFundraiserDashboard(user.id);
   const inactiveProfile = dashboard
     ? false

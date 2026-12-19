@@ -8,6 +8,7 @@ import {
 import { z } from "zod";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
+import { suspendOrganizerActiveProgramsInTx } from "@/features/organizers/services/review-organizer";
 import type { CurrentUser } from "@/lib/auth/guards";
 import { verifyPassword } from "@/lib/auth/password";
 import { hasAdminPermission } from "@/lib/auth/permissions";
@@ -154,6 +155,32 @@ const prismaRepo: ChangeRoleRepository = {
           where: { userId: input.targetId, isActive: true },
           data: { isActive: false },
         });
+      }
+
+      if (
+        input.prevRole === Role.ORGANIZER &&
+        input.newRole !== Role.ORGANIZER &&
+        input.newRole !== Role.ADMIN
+      ) {
+        const organizer = await tx.organizerProfile.findUnique({
+          where: { userId: input.targetId },
+          select: { id: true, verificationStatus: true },
+        });
+        if (organizer && organizer.verificationStatus === VerificationStatus.APPROVED) {
+          await tx.organizerProfile.update({
+            where: { id: organizer.id },
+            data: {
+              verificationStatus: VerificationStatus.REJECTED,
+              rejectionReason: `Role organizer diturunkan admin: ${input.reason}`,
+            },
+          });
+          await suspendOrganizerActiveProgramsInTx(tx, {
+            organizerId: organizer.id,
+            actorId: input.actorId,
+            reason: `Role organizer diturunkan admin: ${input.reason}`,
+            ip: input.ip,
+          });
+        }
       }
 
       await writeAuditLog(tx, {

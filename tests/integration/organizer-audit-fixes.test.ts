@@ -37,6 +37,7 @@ const prismaMock = vi.hoisted(() => ({
     count: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
+    updateMany: vi.fn(),
   },
   organizerLPJSubmission: {
     findUnique: vi.fn(),
@@ -51,6 +52,7 @@ const prismaMock = vi.hoisted(() => ({
   },
   program: {
     findMany: vi.fn(),
+    updateMany: vi.fn(),
   },
   financialLedger: {
     groupBy: vi.fn(),
@@ -246,6 +248,24 @@ describe("Organizer audit fixes", () => {
 
     expect(res).toMatchObject({ ok: false, statusCode: 409 });
     expect(uploadImage).not.toHaveBeenCalled();
+
+    const demotedRes = await saveOrSubmitOrganizerLpj(
+      { id: "org_user", role: Role.USER },
+      {
+        withdrawalId: "wd_1",
+        title: "Laporan Realisasi Bantuan",
+        realizedAmount: "200000",
+        distributedAt: "2026-12-12",
+        recipientDescription: "15 penerima manfaat di Bekasi",
+        activitySummary: "Penyaluran paket sembako dan santunan pendidikan.",
+        evidenceUrls: ["https://example.com/1.jpg"],
+        submitNow: true,
+      },
+      [],
+      {},
+      { repo, isStorageConfigured: () => true, uploadImage },
+    );
+    expect(demotedRes).toMatchObject({ ok: false, statusCode: 403 });
   });
 
   it("#2 & #3 lock type/name for APPROVED profile while allowing contact edits and document renewal", async () => {
@@ -618,6 +638,33 @@ describe("Organizer audit fixes", () => {
       { repo },
     );
     expect(acceptRevokedOrg).toMatchObject({ ok: false, statusCode: 409 });
+
+    const acceptDemotedOwner = await respondOrganizerInvitation(
+      { id: "target_1", role: Role.USER },
+      "mem_1",
+      true,
+      {},
+      {
+        repo: {
+          ...repo,
+          hasOtherActiveOrganizerAccess: async () => false,
+          findMembershipById: async () => ({
+            id: "mem_1",
+            organizerId: "org_1",
+            organizerName: "Yayasan 1",
+            organizerUserId: "owner_1",
+            organizerType: OrganizerType.INSTITUTION,
+            organizerVerificationStatus: VerificationStatus.APPROVED,
+            organizerOwnerActive: true,
+            organizerOwnerRole: Role.USER,
+            userId: "target_1",
+            memberRole: OrganizerMemberRole.PROGRAM_EDITOR,
+            status: OrganizerMemberStatus.INVITED,
+          }),
+        },
+      },
+    );
+    expect(acceptDemotedOwner).toMatchObject({ ok: false, statusCode: 409 });
   });
 
   it("#15 downgrades ORGANIZER role to USER/FUNDRAISER on revocation without touching ADMIN", async () => {
@@ -633,6 +680,7 @@ describe("Organizer audit fixes", () => {
       role: Role.ORGANIZER,
       fundraiserProfile: { isActive: true },
     });
+    prismaMock.program.findMany.mockResolvedValueOnce([]);
 
     const res = await rejectOrganizer(
       { id: "admin_1", role: Role.ADMIN },
@@ -645,6 +693,41 @@ describe("Organizer audit fixes", () => {
       data: {
         role: Role.FUNDRAISER,
         tokenVersion: { increment: 1 },
+      },
+    });
+    expect(prismaMock.organizerMember.updateMany).toHaveBeenCalledTimes(1);
+
+    prismaMock.organizerProfile.findUnique.mockResolvedValueOnce({
+      id: "org_2",
+      userId: "user_org_2",
+      name: "Yayasan B",
+      verificationStatus: VerificationStatus.APPROVED,
+      user: { role: Role.ORGANIZER },
+      _count: { programs: 1 },
+    });
+    prismaMock.user.findUnique.mockResolvedValueOnce({
+      role: Role.ORGANIZER,
+      fundraiserProfile: null,
+    });
+    prismaMock.program.findMany.mockResolvedValueOnce([
+      { id: "prog_active_1", status: ProgramStatus.ACTIVE },
+    ]);
+
+    const revokeWithPrograms = await rejectOrganizer(
+      { id: "admin_1", role: Role.ADMIN },
+      "org_2",
+      "Terjadi pelanggaran berat pada program berjalan.",
+    );
+    expect(revokeWithPrograms.ok).toBe(true);
+    if (revokeWithPrograms.ok) {
+      expect(revokeWithPrograms.warning).toContain("otomatis ditangguhkan");
+    }
+    expect(prismaMock.program.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ["prog_active_1"] } },
+      data: {
+        status: ProgramStatus.SUSPENDED,
+        rejectionReason:
+          "Verifikasi organizer dicabut: Terjadi pelanggaran berat pada program berjalan.",
       },
     });
   });

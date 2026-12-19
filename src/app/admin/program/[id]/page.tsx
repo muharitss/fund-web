@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ProgramStatus } from "@prisma/client";
 import { ArrowLeft } from "lucide-react";
+import { VERIFICATION_STATUS_META } from "@/config/program";
+import { isActiveVerifiedOrganizer } from "@/features/organizers/services/organizer-profile";
 import { PageHeader } from "@/components/admin/page-header";
 import {
   PrivateDocumentButton,
@@ -37,6 +40,16 @@ export default async function AdminProgramDetailPage({
     listCampaignTags(false),
   ]);
   if (!program) notFound();
+  const organizerMeta = program.organizer
+    ? VERIFICATION_STATUS_META[program.organizer.verificationStatus]
+    : null;
+  const organizerNotReady =
+    program.organizer !== null && !isActiveVerifiedOrganizer(program.organizer);
+  const needsOrganizerWarning =
+    organizerNotReady &&
+    (program.status === ProgramStatus.PENDING ||
+      program.status === ProgramStatus.APPROVED ||
+      program.status === ProgramStatus.SUSPENDED);
 
   return (
     <div className="space-y-6">
@@ -58,6 +71,12 @@ export default async function AdminProgramDetailPage({
 
       <Card className="space-y-4">
         <h3 className="text-sm font-bold text-ink-900">Aksi &amp; Review Admin</h3>
+        {needsOrganizerWarning && (
+          <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
+            Organizer program ini belum terverifikasi aktif atau akunnya sedang nonaktif.
+            Verifikasi dan aktifkan organizer terlebih dahulu sebelum menyetujui atau mengaktifkan program.
+          </p>
+        )}
         <ProgramAdminActions
           programId={program.id}
           status={program.status}
@@ -104,12 +123,20 @@ export default async function AdminProgramDetailPage({
           <p className="text-xs text-ink-500">Organizer</p>
           {program.organizer ? (
             <>
-              <Link
-                href={`/admin/organizer/${program.organizer.id}`}
-                className="font-semibold text-primary hover:underline"
-              >
-                {program.organizer.name}
-              </Link>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Link
+                  href={`/admin/organizer/${program.organizer.id}`}
+                  className="font-semibold text-primary hover:underline"
+                >
+                  {program.organizer.name}
+                </Link>
+                {organizerMeta && (
+                  <Badge variant={organizerMeta.variant}>{organizerMeta.label}</Badge>
+                )}
+                {!program.organizer.user.isActive && (
+                  <Badge variant="danger">Akun Nonaktif</Badge>
+                )}
+              </div>
               <p className="text-xs text-ink-500">
                 {program.organizer.user.email} · {program.organizer.phone}
               </p>

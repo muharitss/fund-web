@@ -2,7 +2,9 @@ import "server-only";
 import {
   AuditActorType,
   NotificationCategory,
+  OrganizerMemberStatus,
   OrganizerType,
+  type Prisma,
   ProgramStatus,
   Role,
   VerificationDocumentType,
@@ -34,6 +36,7 @@ export interface OrganizerApplicationSummary {
   userEmail: string;
   userName: string | null;
   documentCount: number;
+  programCount: number;
   expiringDocCount: number;
   expiredDocCount: number;
 }
@@ -75,6 +78,16 @@ export interface OrganizerApplicationDetail {
     createdAt: Date;
   }>;
   activeProgramCount: number;
+  totalProgramCount: number;
+  programs: Array<{
+    id: string;
+    slug: string;
+    title: string;
+    status: ProgramStatus;
+    targetAmount: string;
+    collectedAmount: string;
+    createdAt: Date;
+  }>;
 }
 
 export interface ReviewOrganizerRepository {
@@ -107,6 +120,58 @@ export interface ReviewOrganizerRepository {
     activeProgramCount: number;
     ip?: string | null;
   }): Promise<void>;
+}
+
+export async function suspendOrganizerActiveProgramsInTx(
+  tx: Prisma.TransactionClient,
+  input: {
+    organizerId: string;
+    actorId: string;
+    reason: string;
+    ip?: string | null;
+  },
+): Promise<number> {
+  const activePrograms = await tx.program.findMany({
+    where: {
+      organizerId: input.organizerId,
+      status: { in: [ProgramStatus.ACTIVE, ProgramStatus.APPROVED] },
+    },
+    select: { id: true, status: true },
+  });
+
+  if (activePrograms.length > 0) {
+    await tx.program.updateMany({
+      where: { id: { in: activePrograms.map((p) => p.id) } },
+      data: {
+        status: ProgramStatus.SUSPENDED,
+        rejectionReason: input.reason,
+      },
+    });
+    for (const prog of activePrograms) {
+      await writeAuditLog(tx, {
+        actorId: input.actorId,
+        actorType: AuditActorType.ADMIN,
+        action: AUDIT_ACTIONS.PROGRAM_SUSPENDED,
+        entityType: "Program",
+        entityId: prog.id,
+        before: { status: prog.status },
+        after: { status: ProgramStatus.SUSPENDED, reason: input.reason },
+        ip: input.ip ?? null,
+      });
+    }
+  }
+
+  await tx.organizerMember.updateMany({
+    where: {
+      organizerId: input.organizerId,
+      status: {
+        in: [OrganizerMemberStatus.ACTIVE, OrganizerMemberStatus.INVITED],
+      },
+    },
+    data: { status: OrganizerMemberStatus.REVOKED },
+  });
+
+  return activePrograms.length;
 }
 
 const prismaRepo: ReviewOrganizerRepository = {
@@ -157,6 +222,17 @@ const prismaRepo: ReviewOrganizerRepository = {
         });
       }
 
+      await tx.organizerMember.updateMany({
+        where: {
+          userId: input.userId,
+          organizerId: { not: input.organizerId },
+          status: {
+            in: [OrganizerMemberStatus.ACTIVE, OrganizerMemberStatus.INVITED],
+          },
+        },
+        data: { status: OrganizerMemberStatus.REVOKED },
+      });
+
       await writeAuditLog(tx, {
         actorId: input.actorId,
         actorType: AuditActorType.ADMIN,
@@ -194,6 +270,7 @@ const prismaRepo: ReviewOrganizerRepository = {
 
       let prevUserRole: Role | undefined;
       let nextUserRole: Role | undefined;
+      let suspendedProgramCount = input.activeProgramCount;
       if (input.revoked) {
         const owner = await tx.user.findUnique({
           where: { id: input.userId },
@@ -215,6 +292,12 @@ const prismaRepo: ReviewOrganizerRepository = {
             },
           });
         }
+        suspendedProgramCount = await suspendOrganizerActiveProgramsInTx(tx, {
+          organizerId: input.organizerId,
+          actorId: input.actorId,
+          reason: `Verifikasi organizer dicabut: ${input.reason}`,
+          ip: input.ip,
+        });
       }
 
       await writeAuditLog(tx, {
@@ -233,6 +316,7 @@ const prismaRepo: ReviewOrganizerRepository = {
           verificationStatus: VerificationStatus.REJECTED,
           rejectionReason: input.reason,
           activeProgramCount: input.activeProgramCount,
+          ...(input.revoked ? { suspendedProgramCount } : {}),
           ...(nextUserRole ? { userRole: nextUserRole } : {}),
         },
         ip: input.ip ?? null,
@@ -286,6 +370,7 @@ export async function listOrganizerApplications(options: {
         updatedAt: true,
         user: { select: { email: true, name: true } },
         documents: { select: { expiresAt: true } },
+        _count: { select: { programs: true } },
       },
     }),
   ]);
@@ -311,6 +396,7 @@ export async function listOrganizerApplications(options: {
         userEmail: row.user.email,
         userName: row.user.name,
         documentCount: row.documents.length,
+        programCount: row._count.programs,
         expiringDocCount,
         expiredDocCount,
       };
@@ -325,45 +411,64 @@ export async function listOrganizerApplications(options: {
 export async function getOrganizerApplicationDetail(
   organizerId: string,
 ): Promise<OrganizerApplicationDetail | null> {
-  const row = await prisma.organizerProfile.findUnique({
-    where: { id: organizerId },
-    select: {
-      id: true,
-      userId: true,
-      type: true,
-      name: true,
-      description: true,
-      phone: true,
-      address: true,
-      websiteUrl: true,
-      verificationStatus: true,
-      rejectionReason: true,
-      verifiedAt: true,
-      createdAt: true,
-      updatedAt: true,
-      user: {
-        select: { id: true, name: true, email: true, role: true },
-      },
-      documents: {
-        orderBy: { createdAt: "asc" },
-        select: {
-          id: true,
-          docType: true,
-          mimeType: true,
-          sizeBytes: true,
-          expiresAt: true,
-          createdAt: true,
+  const [row, activeProgramCount] = await Promise.all([
+    prisma.organizerProfile.findUnique({
+      where: { id: organizerId },
+      select: {
+        id: true,
+        userId: true,
+        type: true,
+        name: true,
+        description: true,
+        phone: true,
+        address: true,
+        websiteUrl: true,
+        verificationStatus: true,
+        rejectionReason: true,
+        verifiedAt: true,
+        createdAt: true,
+        updatedAt: true,
+        user: {
+          select: { id: true, name: true, email: true, role: true },
         },
-      },
-      _count: {
-        select: {
-          programs: {
-            where: { status: { in: [ProgramStatus.ACTIVE, ProgramStatus.APPROVED] } },
+        documents: {
+          orderBy: { createdAt: "asc" },
+          select: {
+            id: true,
+            docType: true,
+            mimeType: true,
+            sizeBytes: true,
+            expiresAt: true,
+            createdAt: true,
+          },
+        },
+        programs: {
+          orderBy: { createdAt: "desc" },
+          take: 10,
+          select: {
+            id: true,
+            slug: true,
+            title: true,
+            status: true,
+            targetAmount: true,
+            collectedAmount: true,
+            createdAt: true,
+          },
+        },
+        _count: {
+          select: {
+            programs: true,
           },
         },
       },
-    },
-  });
+    }),
+    prisma.program.count({
+      where: {
+        organizerId,
+        status: { in: [ProgramStatus.ACTIVE, ProgramStatus.APPROVED] },
+      },
+    }),
+  ]);
 
   if (!row) return null;
 
@@ -383,7 +488,17 @@ export async function getOrganizerApplicationDetail(
     updatedAt: row.updatedAt,
     user: row.user,
     documents: row.documents,
-    activeProgramCount: row._count.programs,
+    activeProgramCount,
+    totalProgramCount: row._count.programs,
+    programs: row.programs.map((program) => ({
+      id: program.id,
+      slug: program.slug,
+      title: program.title,
+      status: program.status,
+      targetAmount: program.targetAmount.toString(),
+      collectedAmount: program.collectedAmount.toString(),
+      createdAt: program.createdAt,
+    })),
   };
 }
 
@@ -487,7 +602,7 @@ export async function rejectOrganizer(
     ok: true,
     warning:
       revoked && target.activeProgramCount > 0
-        ? `Verifikasi dicabut. Organizer masih memiliki ${target.activeProgramCount} program aktif yang tidak otomatis dihapus.`
+        ? `Verifikasi dicabut. ${target.activeProgramCount} program aktif/disetujui otomatis ditangguhkan agar tidak menerima donasi baru.`
         : undefined,
   };
 }

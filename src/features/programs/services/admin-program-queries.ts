@@ -2,6 +2,8 @@ import "server-only";
 import { DonationStatus, Prisma, ProgramStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 
+export const ADMIN_ORGANIZER_FILTER_LIMIT = 100;
+
 export async function listAdminPrograms(params: {
   q?: string;
   status?: ProgramStatus;
@@ -18,9 +20,11 @@ export async function listAdminPrograms(params: {
   if (params.categoryId) where.categoryId = params.categoryId;
   if (params.organizerId) where.organizerId = params.organizerId;
   if (params.q?.trim()) {
+    const q = params.q.trim();
     where.OR = [
-      { title: { contains: params.q.trim(), mode: "insensitive" } },
-      { slug: { contains: params.q.trim(), mode: "insensitive" } },
+      { title: { contains: q, mode: "insensitive" } },
+      { slug: { contains: q, mode: "insensitive" } },
+      { organizer: { name: { contains: q, mode: "insensitive" } } },
     ];
   }
 
@@ -53,9 +57,24 @@ export async function listAdminPrograms(params: {
     }),
     prisma.organizerProfile.findMany({
       orderBy: { name: "asc" },
+      take: ADMIN_ORGANIZER_FILTER_LIMIT,
       select: { id: true, name: true },
     }),
   ]);
+
+  let mergedOrganizers = organizers;
+  if (
+    params.organizerId &&
+    !organizers.some((o) => o.id === params.organizerId)
+  ) {
+    const selectedOrganizer = await prisma.organizerProfile.findUnique({
+      where: { id: params.organizerId },
+      select: { id: true, name: true },
+    });
+    if (selectedOrganizer) {
+      mergedOrganizers = [selectedOrganizer, ...organizers];
+    }
+  }
 
   return {
     items: items.map((item) => ({
@@ -67,7 +86,7 @@ export async function listAdminPrograms(params: {
     page,
     totalPages: Math.max(1, Math.ceil(total / pageSize)),
     categories,
-    organizers,
+    organizers: mergedOrganizers,
   };
 }
 
@@ -83,7 +102,7 @@ export async function getAdminProgramDetail(programId: string) {
           type: true,
           phone: true,
           verificationStatus: true,
-          user: { select: { id: true, name: true, email: true } },
+          user: { select: { id: true, name: true, email: true, isActive: true, role: true } },
           documents: {
             select: {
               id: true,

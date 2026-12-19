@@ -17,6 +17,8 @@ export interface ConfirmDialogProps {
   requireReason?: boolean;
   reasonLabel?: string;
   reasonMinLength?: number;
+  reasonMaxLength?: number;
+  reasonPlaceholder?: string;
   requirePassword?: boolean;
   passwordLabel?: string;
   loading?: boolean;
@@ -34,6 +36,8 @@ export function ConfirmDialog({
   requireReason = false,
   reasonLabel = "Alasan",
   reasonMinLength = 10,
+  reasonMaxLength,
+  reasonPlaceholder,
   requirePassword = false,
   passwordLabel = "Konfirmasi password admin",
   loading = false,
@@ -46,6 +50,14 @@ export function ConfirmDialog({
   function handleSubmit() {
     if (requireReason && reason.trim().length < reasonMinLength) {
       setError(`${reasonLabel} minimal ${reasonMinLength} karakter.`);
+      return;
+    }
+    if (
+      requireReason &&
+      reasonMaxLength !== undefined &&
+      reason.trim().length > reasonMaxLength
+    ) {
+      setError(`${reasonLabel} maksimal ${reasonMaxLength} karakter.`);
       return;
     }
     if (requirePassword && !password.trim()) {
@@ -65,9 +77,16 @@ export function ConfirmDialog({
           <Textarea
             label={reasonLabel}
             value={reason}
-            onChange={(e) => setReason(e.target.value)}
+            onChange={(e) => {
+              setReason(e.target.value);
+              if (error) setError(null);
+            }}
             rows={3}
-            placeholder={`Tulis ${reasonLabel.toLowerCase()} (min. ${reasonMinLength} karakter)`}
+            maxLength={reasonMaxLength}
+            placeholder={
+              reasonPlaceholder ??
+              `Tulis ${reasonLabel.toLowerCase()} (min. ${reasonMinLength} karakter)`
+            }
           />
         )}
 

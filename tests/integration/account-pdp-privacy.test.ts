@@ -29,7 +29,14 @@ import {
 import { hashPassword } from "@/lib/auth/password";
 import { MemoryRateLimitStore } from "@/lib/utils/rate-limit";
 
-vi.mock("@/lib/db/prisma", () => ({ prisma: {} }));
+const prismaMock = vi.hoisted(() => ({
+  user: { findUnique: vi.fn(), update: vi.fn() },
+  program: { count: vi.fn() },
+  withdrawal: { count: vi.fn() },
+  $transaction: vi.fn(),
+}));
+
+vi.mock("@/lib/db/prisma", () => ({ prisma: prismaMock }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => null) }));
 
 describe("UU PDP compliance: personal data export & account anonymization", () => {
@@ -483,5 +490,52 @@ describe("UU PDP compliance: personal data export & account anonymization", () =
     } as unknown as FinanceVerifyClient;
     const financeReport = await verifyFinancialInvariants(verifyClient);
     expect(financeReport.passed).toBe(true);
+  });
+
+  it("blocks anonymizing organizer account when APPROVED programs exist", async () => {
+    const passwordHash = await hashPassword("Secret1234");
+    prismaMock.$transaction.mockImplementationOnce(
+      async (cb: (tx: typeof prismaMock) => Promise<unknown>) => cb(prismaMock),
+    );
+    prismaMock.user.findUnique
+      .mockResolvedValueOnce({
+        id: "usr_org_1",
+        role: Role.ORGANIZER,
+        adminSubRole: null,
+        passwordHash,
+        imagePublicId: null,
+        isActive: true,
+      })
+      .mockResolvedValueOnce({
+        id: "usr_org_1",
+        role: Role.ORGANIZER,
+        adminSubRole: null,
+        imagePublicId: null,
+        isActive: true,
+        organizerProfile: { id: "org_1" },
+      });
+    prismaMock.program.count.mockResolvedValueOnce(1);
+    prismaMock.withdrawal.count.mockResolvedValueOnce(0);
+
+    const res = await anonymizeUserAccount(
+      "usr_org_1",
+      { currentPassword: "Secret1234", confirmationText: "hapus akun saya" },
+      "203.0.113.100",
+      { rateLimitStore: new MemoryRateLimitStore() },
+    );
+    expect(res).toMatchObject({ ok: false, statusCode: 409 });
+    expect(prismaMock.program.count).toHaveBeenCalledWith({
+      where: {
+        organizerId: "org_1",
+        status: {
+          in: [
+            ProgramStatus.ACTIVE,
+            ProgramStatus.APPROVED,
+            ProgramStatus.PENDING,
+          ],
+        },
+      },
+    });
+    expect(prismaMock.user.update).not.toHaveBeenCalled();
   });
 });

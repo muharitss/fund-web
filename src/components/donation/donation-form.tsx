@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { ProgramCategoryType } from "@prisma/client";
-import { ArrowLeft, CheckCircle2, HeartHandshake, Mail, Phone } from "lucide-react";
+import { ArrowLeft, BadgeCheck, CheckCircle2, HeartHandshake, Mail, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -32,6 +32,8 @@ export interface DonationFormProps {
     slug: string;
     title: string;
     categoryType?: ProgramCategoryType;
+    organizerName?: string | null;
+    organizerVerified?: boolean;
     packages?: DonationPackageOption[];
   };
   initialAmount?: number;
@@ -234,6 +236,17 @@ export function DonationForm({
             <h1 className="line-clamp-2 text-sm font-bold text-ink-900">
               {program.title}
             </h1>
+            {program.organizerName && (
+              <p className="mt-0.5 flex items-center gap-1 text-xs text-ink-500">
+                <span className="truncate">Oleh {program.organizerName}</span>
+                {program.organizerVerified && (
+                  <BadgeCheck
+                    className="h-3.5 w-3.5 shrink-0 text-primary"
+                    aria-label="Penyelenggara terverifikasi"
+                  />
+                )}
+              </p>
+            )}
           </div>
         </div>
 

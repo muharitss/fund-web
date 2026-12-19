@@ -83,6 +83,9 @@ describe("seed programs integration", () => {
 
     const anchor = getSeedAnchorDate(new Date("2026-12-13T00:00:00Z"));
     const cats = await seedCategories(fakePrisma);
+    for (const spec of DEMO_PROGRAMS) {
+      expect(fakeUsers.organizersByKey[spec.organizerKey]?.status).toBe("APPROVED");
+    }
     await seedPrograms(fakePrisma, anchor, cats, fakeUsers);
     expect(programStore.size).toBe(DEMO_PROGRAMS.length);
     await seedPrograms(fakePrisma, anchor, cats, fakeUsers);

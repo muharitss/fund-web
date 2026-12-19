@@ -3,6 +3,7 @@ import { AdminSubRole, AuditActorType, Role } from "@prisma/client";
 import { z } from "zod";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
+import { suspendOrganizerActiveProgramsInTx } from "@/features/organizers/services/review-organizer";
 import type { CurrentUser } from "@/lib/auth/guards";
 import { hasAdminPermission } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/prisma";
@@ -87,6 +88,18 @@ const prismaRepo: SetActiveRepository = {
           where: { userId: input.targetId, isActive: true },
           data: { isActive: false },
         });
+        const org = await tx.organizerProfile.findUnique({
+          where: { userId: input.targetId },
+          select: { id: true },
+        });
+        if (org) {
+          await suspendOrganizerActiveProgramsInTx(tx, {
+            organizerId: org.id,
+            actorId: input.actorId,
+            reason: `Akun pemilik organizer dinonaktifkan admin: ${input.reason}`,
+            ip: input.ip,
+          });
+        }
       }
 
       await writeAuditLog(tx, {

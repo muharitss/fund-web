@@ -9,6 +9,7 @@ import {
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { createNotification } from "@/features/notifications/services/notifications";
+import { isActiveVerifiedOrganizer } from "@/features/organizers/services/organizer-profile";
 import { PUBLIC_PROGRAM_STATUSES } from "@/features/programs/services/types";
 import type { CurrentUser } from "@/lib/auth/guards";
 import { hasAdminPermission } from "@/lib/auth/permissions";
@@ -224,7 +225,13 @@ const prismaRepo: PersonalCampaignRepository = {
             status: true,
             endDate: true,
             category: { select: { name: true } },
-            organizer: { select: { name: true, verificationStatus: true } },
+            organizer: {
+              select: {
+                name: true,
+                verificationStatus: true,
+                user: { select: { isActive: true, role: true } },
+              },
+            },
           },
         },
       },
@@ -265,10 +272,9 @@ const prismaRepo: PersonalCampaignRepository = {
         status: row.program.status,
         endDate: row.program.endDate,
         categoryName: row.program.category.name,
-        organizerName:
-          row.program.organizer?.verificationStatus === "APPROVED"
-            ? row.program.organizer.name
-            : null,
+        organizerName: isActiveVerifiedOrganizer(row.program.organizer)
+          ? row.program.organizer!.name
+          : null,
       },
       paidAmount: agg?._sum.amount?.toString() ?? "0",
       paidCount: agg?._count._all ?? 0,

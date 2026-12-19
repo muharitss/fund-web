@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { LogOut, Pencil, ShieldCheck } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
+import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import type {
   AccountDashboardUser,
@@ -11,9 +12,17 @@ import { logoutAction } from "@/features/auth/actions/auth-actions";
 export interface AccountHeaderProps {
   user: AccountDashboardUser;
   roleShortcuts: RoleShortcut[];
+  roleBadge?: {
+    label: string;
+    variant?: BadgeVariant;
+  };
 }
 
-export function AccountHeader({ user, roleShortcuts }: AccountHeaderProps) {
+export function AccountHeader({
+  user,
+  roleShortcuts,
+  roleBadge,
+}: AccountHeaderProps) {
   const displayName = user.name?.trim() || "Sahabat Dermawan";
 
   return (
@@ -25,6 +34,14 @@ export function AccountHeader({ user, roleShortcuts }: AccountHeaderProps) {
             {displayName}
           </h1>
           <p className="truncate text-xs text-ink-500">{user.email}</p>
+          {roleBadge && (
+            <Badge
+              variant={roleBadge.variant ?? "primary"}
+              className="mt-1 max-w-full truncate"
+            >
+              {roleBadge.label}
+            </Badge>
+          )}
         </div>
         <form action={logoutAction}>
           <button
@@ -47,16 +64,17 @@ export function AccountHeader({ user, roleShortcuts }: AccountHeaderProps) {
           <span>Edit Profil</span>
         </Link>
 
-        {roleShortcuts.map((shortcut) => (
-          <Link
-            key={shortcut.href}
-            href={shortcut.href}
-            className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary-soft px-3 text-xs font-semibold text-primary-hover transition-colors hover:bg-emerald-100"
-          >
-            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{shortcut.label}</span>
-          </Link>
-        ))}
+        {roleShortcuts.length > 0 &&
+          roleShortcuts.map((shortcut) => (
+            <Link
+              key={shortcut.href}
+              href={shortcut.href}
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary-soft px-3 text-xs font-semibold text-primary-hover transition-colors hover:bg-emerald-100"
+            >
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{shortcut.label}</span>
+            </Link>
+          ))}
       </div>
     </Card>
   );

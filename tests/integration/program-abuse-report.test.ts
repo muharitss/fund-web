@@ -1,5 +1,23 @@
-import { ProgramReportReason, ProgramReportStatus, Role } from "@prisma/client";
-import { describe, expect, it } from "vitest";
+import {
+  ProgramReportReason,
+  ProgramReportStatus,
+  ProgramStatus,
+  Role,
+} from "@prisma/client";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const prismaMock = vi.hoisted(() => ({
+  user: { findUnique: vi.fn() },
+  programReport: { findUnique: vi.fn(), update: vi.fn() },
+  program: { update: vi.fn() },
+  auditLog: { create: vi.fn() },
+  notification: { create: vi.fn() },
+  $transaction: vi.fn(),
+}));
+
+vi.mock("@/lib/db/prisma", () => ({
+  prisma: prismaMock,
+}));
 import {
   reviewProgramReport,
   submitProgramReport,
@@ -8,6 +26,13 @@ import {
 import { MemoryRateLimitStore } from "@/lib/utils/rate-limit";
 
 describe("program abuse report & admin review integration", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    prismaMock.$transaction.mockImplementation(
+      async (cb: (tx: typeof prismaMock) => Promise<unknown>) => cb(prismaMock),
+    );
+  });
+
   it("validates, rate-limits, and creates program report, then enforces ADMIN role on review", async () => {
     const reports: Array<{
       id: string;
@@ -110,5 +135,73 @@ describe("program abuse report & admin review integration", () => {
     expect(reports[0]?.status).toBe(ProgramReportStatus.REVIEWED);
     expect(programSuspended).toBe(true);
     expect(audits).toEqual(["PROGRAM_SUSPENDED", "PROGRAM_REPORT_REVIEWED"]);
+  });
+
+  it("rejects suspending COMPLETED program and writes reason + notification for ACTIVE program", async () => {
+    prismaMock.user.findUnique.mockResolvedValue({
+      id: "admin-1",
+      role: Role.ADMIN,
+      adminSubRole: null,
+    });
+    prismaMock.programReport.findUnique.mockResolvedValueOnce({
+      id: "rep-completed",
+      status: ProgramReportStatus.OPEN,
+      programId: "prog-done",
+      program: {
+        status: ProgramStatus.COMPLETED,
+        title: "Program Selesai",
+        organizer: { userId: "org-user-1" },
+      },
+    });
+
+    const invalidRes = await reviewProgramReport(
+      {
+        reportId: "rep-completed",
+        status: ProgramReportStatus.REVIEWED,
+        adminNote: "Mencoba menangguhkan program selesai",
+        suspendProgram: true,
+      },
+      { adminId: "admin-1", ip: "127.0.0.1" },
+    );
+    expect(invalidRes).toMatchObject({ ok: false, statusCode: 409 });
+    expect(prismaMock.programReport.update).not.toHaveBeenCalled();
+    expect(prismaMock.program.update).not.toHaveBeenCalled();
+
+    prismaMock.programReport.findUnique.mockResolvedValueOnce({
+      id: "rep-active",
+      status: ProgramReportStatus.OPEN,
+      programId: "prog-active",
+      program: {
+        status: ProgramStatus.ACTIVE,
+        title: "Program Aktif",
+        organizer: { userId: "org-user-2" },
+      },
+    });
+
+    const activeRes = await reviewProgramReport(
+      {
+        reportId: "rep-active",
+        status: ProgramReportStatus.REVIEWED,
+        adminNote: "Bukti aduan valid, menunggu klarifikasi organizer.",
+        suspendProgram: true,
+      },
+      { adminId: "admin-1", ip: "127.0.0.1" },
+    );
+    expect(activeRes).toEqual({ ok: true });
+    expect(prismaMock.program.update).toHaveBeenCalledWith({
+      where: { id: "prog-active" },
+      data: {
+        status: ProgramStatus.SUSPENDED,
+        rejectionReason: "Bukti aduan valid, menunggu klarifikasi organizer.",
+      },
+    });
+    expect(prismaMock.notification.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          userId: "org-user-2",
+          title: "Program Ditangguhkan",
+        }),
+      }),
+    );
   });
 });

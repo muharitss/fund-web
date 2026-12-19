@@ -1,4 +1,9 @@
-import { ProgramCategoryType, ProgramStatus } from "@prisma/client";
+import {
+  ProgramCategoryType,
+  ProgramStatus,
+  Role,
+  VerificationStatus,
+} from "@prisma/client";
 
 export const PUBLIC_PROGRAM_STATUSES: ProgramStatus[] = [
   ProgramStatus.ACTIVE,
@@ -25,6 +30,11 @@ export interface PublicProgramCardItem {
     name: string;
     type: ProgramCategoryType;
   };
+  organizer: {
+    id: string;
+    name: string;
+    isVerified: boolean;
+  } | null;
 }
 
 export interface ProgramRecordLike {
@@ -47,6 +57,15 @@ export interface ProgramRecordLike {
     name: string;
     type: ProgramCategoryType;
   };
+  organizer?: {
+    id: string;
+    name: string;
+    verificationStatus: VerificationStatus;
+    user?: {
+      isActive: boolean;
+      role: Role;
+    } | null;
+  } | null;
 }
 
 export function mapProgramCard(item: ProgramRecordLike): PublicProgramCardItem {
@@ -65,6 +84,20 @@ export function mapProgramCard(item: ProgramRecordLike): PublicProgramCardItem {
     endDate: item.endDate,
     publishedAt: item.publishedAt,
     category: item.category,
+    organizer: item.organizer
+      ? {
+          id: item.organizer.id,
+          name: item.organizer.name,
+          isVerified:
+            item.organizer.verificationStatus === VerificationStatus.APPROVED &&
+            (item.organizer.user === undefined
+              ? true
+              : item.organizer.user !== null &&
+                item.organizer.user.isActive &&
+                (item.organizer.user.role === Role.ORGANIZER ||
+                  item.organizer.user.role === Role.ADMIN)),
+        }
+      : null,
   };
 }
 
@@ -88,6 +121,19 @@ export const PUBLIC_PROGRAM_CARD_SELECT = {
       slug: true,
       name: true,
       type: true,
+    },
+  },
+  organizer: {
+    select: {
+      id: true,
+      name: true,
+      verificationStatus: true,
+      user: {
+        select: {
+          isActive: true,
+          role: true,
+        },
+      },
     },
   },
 } as const;

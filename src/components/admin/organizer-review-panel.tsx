@@ -215,7 +215,7 @@ export function OrganizerReviewPanel({
                 <div className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-800">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>
-                    Organizer ini memiliki {detail.activeProgramCount} program aktif/disetujui. Pencabutan verifikasi tidak menghapus program tersebut secara otomatis.
+                    Organizer ini memiliki {detail.activeProgramCount} program aktif/disetujui. Pencabutan verifikasi akan otomatis menangguhkan program tersebut agar tidak menerima donasi baru.
                   </span>
                 </div>
               )}

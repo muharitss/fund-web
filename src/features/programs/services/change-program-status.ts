@@ -4,6 +4,7 @@ import { z } from "zod";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
 import { createNotification } from "@/features/notifications/services/notifications";
+import { isActiveVerifiedOrganizer } from "@/features/organizers/services/organizer-profile";
 import {
   canTransitionProgramStatus,
   requiresReasonForProgramTransition,
@@ -25,7 +26,9 @@ export interface ChangeProgramStatusRepository {
     title: string;
     status: ProgramStatus;
     publishedAt: Date | null;
+    organizerId?: string | null;
     organizerUserId: string | null;
+    organizerVerifiedActive?: boolean;
   } | null>;
   applyStatusChangeInTx(input: {
     programId: string;
@@ -50,7 +53,14 @@ const prismaRepo: ChangeProgramStatusRepository = {
         title: true,
         status: true,
         publishedAt: true,
-        organizer: { select: { userId: true } },
+        organizerId: true,
+        organizer: {
+          select: {
+            userId: true,
+            verificationStatus: true,
+            user: { select: { isActive: true, role: true } },
+          },
+        },
       },
     });
     if (!row) return null;
@@ -59,7 +69,9 @@ const prismaRepo: ChangeProgramStatusRepository = {
       title: row.title,
       status: row.status,
       publishedAt: row.publishedAt,
+      organizerId: row.organizerId,
       organizerUserId: row.organizer?.userId ?? null,
+      organizerVerifiedActive: isActiveVerifiedOrganizer(row.organizer),
     };
   },
   applyStatusChangeInTx: (input) =>
@@ -162,6 +174,20 @@ export async function changeProgramStatus(
       ok: false,
       statusCode: 409,
       message: `Transisi status dari ${program.status} ke ${nextStatus} tidak diizinkan.`,
+    };
+  }
+
+  if (
+    (nextStatus === ProgramStatus.ACTIVE ||
+      nextStatus === ProgramStatus.APPROVED) &&
+    program.organizerId !== null &&
+    program.organizerVerifiedActive === false
+  ) {
+    return {
+      ok: false,
+      statusCode: 409,
+      message:
+        "Program tidak dapat diaktifkan karena organizer belum terverifikasi atau akunnya tidak aktif.",
     };
   }
 

@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { ProgramStatus } from "@prisma/client";
+import { ACTIVE_VERIFIED_ORGANIZER_WHERE } from "@/features/organizers/services/organizer-profile";
 import { prisma } from "@/lib/db/prisma";
 import {
   mapProgramCard,
@@ -20,7 +21,15 @@ const defaultRepo: HomeProgramsRepository = {
     return prisma.program.findMany({
       where: {
         status: ProgramStatus.ACTIVE,
-        OR: [{ endDate: null }, { endDate: { gt: now } }],
+        AND: [
+          { OR: [{ endDate: null }, { endDate: { gt: now } }] },
+          {
+            OR: [
+              { organizerId: null },
+              { organizer: ACTIVE_VERIFIED_ORGANIZER_WHERE },
+            ],
+          },
+        ],
       },
       orderBy: [{ isUrgent: "desc" }, { publishedAt: "desc" }, { createdAt: "desc" }],
       take,
@@ -32,7 +41,15 @@ const defaultRepo: HomeProgramsRepository = {
     return prisma.program.findMany({
       where: {
         status: ProgramStatus.ACTIVE,
-        OR: [{ endDate: null }, { endDate: { gt: now } }],
+        AND: [
+          { OR: [{ endDate: null }, { endDate: { gt: now } }] },
+          {
+            OR: [
+              { organizerId: null },
+              { organizer: ACTIVE_VERIFIED_ORGANIZER_WHERE },
+            ],
+          },
+        ],
       },
       orderBy: [
         { heroOrder: { sort: "asc", nulls: "last" } },

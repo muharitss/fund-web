@@ -6,6 +6,7 @@ import {
   ProgramCategoryType,
   ProgramStatus,
 } from "@prisma/client";
+import { isActiveVerifiedOrganizer } from "@/features/organizers/services/organizer-profile";
 import { canDonateToProgram } from "@/features/programs/utils/program-metrics";
 import { prisma } from "@/lib/db/prisma";
 import { getUniqueViolationTarget } from "@/lib/db/prisma-errors";
@@ -32,6 +33,8 @@ export interface DonationProgramRecord {
   status: ProgramStatus;
   endDate: Date | null;
   categoryType?: ProgramCategoryType;
+  organizerId?: string | null;
+  organizerVerifiedActive?: boolean;
 }
 
 export interface DonationPackageRecord {
@@ -95,6 +98,13 @@ const prismaRepo: CreateDonationRepository = {
         status: true,
         endDate: true,
         category: { select: { type: true } },
+        organizerId: true,
+        organizer: {
+          select: {
+            verificationStatus: true,
+            user: { select: { isActive: true, role: true } },
+          },
+        },
       },
     });
     if (!row) return null;
@@ -104,6 +114,8 @@ const prismaRepo: CreateDonationRepository = {
       status: row.status,
       endDate: row.endDate,
       categoryType: row.category.type,
+      organizerId: row.organizerId,
+      organizerVerifiedActive: isActiveVerifiedOrganizer(row.organizer),
     };
   },
   findActivePackageForProgram: (programId, packageId) =>
@@ -304,6 +316,14 @@ export async function createDonation(
       ok: false,
       statusCode: 422,
       message: "Program tidak aktif atau periode donasi telah berakhir.",
+    };
+  }
+  if (program.organizerId !== null && program.organizerVerifiedActive === false) {
+    return {
+      ok: false,
+      statusCode: 422,
+      message:
+        "Penyelenggara program saat ini tidak aktif atau verifikasinya dicabut.",
     };
   }
 

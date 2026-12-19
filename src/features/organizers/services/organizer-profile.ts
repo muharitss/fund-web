@@ -1,7 +1,9 @@
 import "server-only";
 import {
   AuditActorType,
+  OrganizerMemberStatus,
   OrganizerType,
+  type Prisma,
   Role,
   VerificationDocumentType,
   VerificationStatus,
@@ -36,6 +38,32 @@ export function isDocumentRenewalEligible(
   return (
     expiresAt != null &&
     expiresAt.getTime() <= now.getTime() + DOCUMENT_RENEWAL_WINDOW_MS
+  );
+}
+
+export const ACTIVE_VERIFIED_ORGANIZER_WHERE: Prisma.OrganizerProfileWhereInput = {
+  verificationStatus: VerificationStatus.APPROVED,
+  user: {
+    isActive: true,
+    role: { in: [Role.ORGANIZER, Role.ADMIN] },
+  },
+};
+
+export function isActiveVerifiedOrganizer(
+  organizer:
+    | {
+        verificationStatus?: VerificationStatus | null;
+        user?: { isActive?: boolean | null; role?: Role | null } | null;
+      }
+    | null
+    | undefined,
+): boolean {
+  if (!organizer) return false;
+  return (
+    organizer.verificationStatus === VerificationStatus.APPROVED &&
+    organizer.user?.isActive === true &&
+    (organizer.user.role === Role.ORGANIZER ||
+      organizer.user.role === Role.ADMIN)
   );
 }
 
@@ -83,6 +111,7 @@ export interface OrganizerProfileRecord {
 
 export interface OrganizerProfileRepository {
   findByUserId(userId: string): Promise<OrganizerProfileRecord | null>;
+  hasActiveTeamMembership?(userId: string): Promise<boolean>;
   upsertProfile(
     userId: string,
     data: {
@@ -168,6 +197,20 @@ const prismaRepo: OrganizerProfileRepository = {
       where: { userId },
       select: PROFILE_SELECT,
     }),
+  hasActiveTeamMembership: async (userId) => {
+    const row = await prisma.organizerMember.findFirst({
+      where: {
+        userId,
+        status: OrganizerMemberStatus.ACTIVE,
+        organizer: {
+          type: OrganizerType.INSTITUTION,
+          ...ACTIVE_VERIFIED_ORGANIZER_WHERE,
+        },
+      },
+      select: { id: true },
+    });
+    return Boolean(row);
+  },
   upsertProfile: (userId, data, meta) =>
     prisma.$transaction(async (tx) => {
       const profile = meta.isCreate
@@ -378,6 +421,18 @@ export async function upsertOrganizerProfile(
   }
 
   const existing = await repo.findByUserId(userId);
+  if (
+    !existing &&
+    repo.hasActiveTeamMembership &&
+    (await repo.hasActiveTeamMembership(userId))
+  ) {
+    return {
+      ok: false,
+      statusCode: 409,
+      message:
+        "Anda masih tergabung sebagai operator aktif pada lembaga lain. Keluar dari tim terlebih dahulu sebelum mendaftar organizer sendiri.",
+    };
+  }
   if (existing && existing.verificationStatus === VerificationStatus.SUBMITTED) {
     return {
       ok: false,

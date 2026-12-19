@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { DONATION_MAX_AMOUNT, DONATION_MIN_AMOUNT } from "@/config/donation";
 import { REFERRAL_COOKIE_NAME } from "@/config/fundraiser";
 import { findVerifiedProgramReferral } from "@/features/fundraisers/services/track-referral";
+import { isActiveVerifiedOrganizer } from "@/features/organizers/services/organizer-profile";
 import { canDonateToProgram } from "@/features/programs/utils/program-metrics";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db/prisma";
@@ -31,6 +32,15 @@ const getDonateProgram = cache((programId: string) =>
       status: true,
       endDate: true,
       category: { select: { type: true } },
+      organizerId: true,
+      organizer: {
+        select: {
+          id: true,
+          name: true,
+          verificationStatus: true,
+          user: { select: { isActive: true, role: true } },
+        },
+      },
       packages: {
         where: { isActive: true },
         orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
@@ -81,7 +91,9 @@ export default async function DonateProgramPage({
     notFound();
   }
 
-  const isActive = canDonateToProgram(program.status, program.endDate);
+  const isActive =
+    canDonateToProgram(program.status, program.endDate) &&
+    (program.organizerId === null || isActiveVerifiedOrganizer(program.organizer));
 
   if (!isActive) {
     return (
@@ -175,6 +187,10 @@ export default async function DonateProgramPage({
           slug: program.slug,
           title: program.title,
           categoryType: program.category.type,
+          organizerName: program.organizer?.name ?? "Pengelola Platform",
+          organizerVerified:
+            program.organizerId !== null &&
+            isActiveVerifiedOrganizer(program.organizer),
           packages: program.packages.map((pkg) => ({
             id: pkg.id,
             title: pkg.title,

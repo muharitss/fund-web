@@ -1,6 +1,17 @@
 import "server-only";
-import { DonationStatus, ProgramStatus } from "@prisma/client";
+import { ProgramStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+
+const VALID_PROGRAM_STATUSES: ReadonlySet<string> = new Set(
+  Object.values(ProgramStatus),
+);
+
+export function parseOrganizerProgramStatusFilter(
+  raw?: string,
+): ProgramStatus | undefined {
+  if (!raw || !VALID_PROGRAM_STATUSES.has(raw)) return undefined;
+  return raw as ProgramStatus;
+}
 
 export interface OrganizerDashboardSummary {
   totalPrograms: number;
@@ -49,15 +60,13 @@ export interface OrganizerProgramsRepository {
       title: string;
       status: ProgramStatus;
       targetAmount: { toString(): string };
+      collectedAmount: { toString(): string };
+      donorCount: number;
       categoryName: string;
       createdAt: Date;
       updatedAt: Date;
     }>;
   }>;
-  aggregatePaidByProgramIds(
-    organizerId: string,
-    programIds: string[],
-  ): Promise<Map<string, { amount: string; count: number }>>;
 }
 
 const prismaRepo: OrganizerProgramsRepository = {
@@ -73,17 +82,13 @@ const prismaRepo: OrganizerProgramsRepository = {
     }));
   },
   sumPaidDonationsForOrganizer: async (organizerId) => {
-    const agg = await prisma.donation.aggregate({
-      where: {
-        status: DonationStatus.PAID,
-        program: { organizerId },
-      },
-      _sum: { amount: true },
-      _count: { _all: true },
+    const agg = await prisma.program.aggregate({
+      where: { organizerId },
+      _sum: { collectedAmount: true, donorCount: true },
     });
     return {
-      totalAmount: agg._sum.amount?.toString() ?? "0",
-      donorCount: agg._count._all,
+      totalAmount: agg._sum.collectedAmount?.toString() ?? "0",
+      donorCount: agg._sum.donorCount ?? 0,
     };
   },
   findProgramsPage: async ({ organizerId, status, skip, take }) => {
@@ -101,6 +106,8 @@ const prismaRepo: OrganizerProgramsRepository = {
           title: true,
           status: true,
           targetAmount: true,
+          collectedAmount: true,
+          donorCount: true,
           createdAt: true,
           updatedAt: true,
           category: { select: { name: true } },
@@ -116,33 +123,13 @@ const prismaRepo: OrganizerProgramsRepository = {
         title: row.title,
         status: row.status,
         targetAmount: row.targetAmount.toString(),
+        collectedAmount: row.collectedAmount.toString(),
+        donorCount: row.donorCount,
         categoryName: row.category.name,
         createdAt: row.createdAt,
         updatedAt: row.updatedAt,
       })),
     };
-  },
-  aggregatePaidByProgramIds: async (organizerId, programIds) => {
-    if (programIds.length === 0) return new Map();
-    const grouped = await prisma.donation.groupBy({
-      by: ["programId"],
-      where: {
-        status: DonationStatus.PAID,
-        programId: { in: programIds },
-        program: { organizerId },
-      },
-      _sum: { amount: true },
-      _count: { _all: true },
-    });
-
-    const map = new Map<string, { amount: string; count: number }>();
-    for (const row of grouped) {
-      map.set(row.programId, {
-        amount: row._sum.amount?.toString() ?? "0",
-        count: row._count._all,
-      });
-    }
-    return map;
   },
 };
 
@@ -195,27 +182,19 @@ export async function listOrganizerPrograms(
     take: pageSize,
   });
 
-  const paidMap = await repo.aggregatePaidByProgramIds(
-    organizerId,
-    pageData.rows.map((row) => row.id),
-  );
-
   return {
-    items: pageData.rows.map((row) => {
-      const stats = paidMap.get(row.id);
-      return {
-        id: row.id,
-        slug: row.slug,
-        title: row.title,
-        status: row.status,
-        targetAmount: row.targetAmount.toString(),
-        collectedAmount: stats?.amount ?? "0",
-        donorCount: stats?.count ?? 0,
-        categoryName: row.categoryName,
-        createdAt: row.createdAt,
-        updatedAt: row.updatedAt,
-      };
-    }),
+    items: pageData.rows.map((row) => ({
+      id: row.id,
+      slug: row.slug,
+      title: row.title,
+      status: row.status,
+      targetAmount: row.targetAmount.toString(),
+      collectedAmount: row.collectedAmount.toString(),
+      donorCount: row.donorCount,
+      categoryName: row.categoryName,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    })),
     total: pageData.total,
     page,
     pageSize,

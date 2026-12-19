@@ -7,6 +7,8 @@ import {
 } from "@/features/programs/services/get-program-stats";
 import {
   getOrganizerDashboardSummary,
+  listOrganizerPrograms,
+  parseOrganizerProgramStatusFilter,
   type OrganizerProgramsRepository,
 } from "@/features/programs/services/list-organizer-programs";
 
@@ -24,7 +26,6 @@ describe("organizer program dashboard & stats (IDOR + PAID + anonymity)", () => 
         donorCount: 3,
       }),
       findProgramsPage: async () => ({ total: 0, rows: [] }),
-      aggregatePaidByProgramIds: async () => new Map(),
     };
 
     const summary = await getOrganizerDashboardSummary("org_1", repo);
@@ -124,5 +125,41 @@ describe("organizer program dashboard & stats (IDOR + PAID + anonymity)", () => 
     expect(stats!.recentDonors[1]?.donorName).toBe("Ahmad");
     expect(stats!.dailyDonations).toHaveLength(30);
     expect(listRecentPaidDonations).toHaveBeenCalledWith("org_owner", "prog_1", 20);
+  });
+
+  it("ignores prototype property names in organizer status filter", () => {
+    expect(parseOrganizerProgramStatusFilter("toString")).toBeUndefined();
+    expect(parseOrganizerProgramStatusFilter("constructor")).toBeUndefined();
+    expect(parseOrganizerProgramStatusFilter("__proto__")).toBeUndefined();
+    expect(parseOrganizerProgramStatusFilter("ACTIVE")).toBe(ProgramStatus.ACTIVE);
+  });
+
+  it("uses Program collectedAmount and donorCount directly in listOrganizerPrograms", async () => {
+    const now = new Date("2026-12-12T00:00:00Z");
+    const repo: OrganizerProgramsRepository = {
+      countByStatus: async () => [],
+      sumPaidDonationsForOrganizer: async () => ({ totalAmount: "0", donorCount: 0 }),
+      findProgramsPage: async () => ({
+        total: 1,
+        rows: [
+          {
+            id: "prog_adj",
+            slug: "prog-adj",
+            title: "Program Dengan Koreksi Ledger",
+            status: ProgramStatus.ACTIVE,
+            targetAmount: { toString: () => "1000000" },
+            collectedAmount: { toString: () => "750000" },
+            donorCount: 4,
+            categoryName: "Sedekah",
+            createdAt: now,
+            updatedAt: now,
+          },
+        ],
+      }),
+    };
+
+    const result = await listOrganizerPrograms("org_1", { page: 1, pageSize: 10 }, repo);
+    expect(result.items[0]?.collectedAmount).toBe("750000");
+    expect(result.items[0]?.donorCount).toBe(4);
   });
 });

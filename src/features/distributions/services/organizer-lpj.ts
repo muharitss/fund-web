@@ -6,6 +6,7 @@ import {
   NotificationCategory,
   OrganizerLPJStatus,
   ProgramCategoryType,
+  Role,
   VerificationStatus,
   WithdrawalStatus,
 } from "@prisma/client";
@@ -17,6 +18,7 @@ import {
   type ProgramBroadcastInput,
 } from "@/features/notifications/services/dispatch-program-update";
 import { createNotification } from "@/features/notifications/services/notifications";
+import { isVerifiedOrganizerUser } from "@/features/organizers/services/organizer-profile";
 import { extractZodFieldErrors } from "@/features/programs/services/program-helpers";
 import type { CurrentUser } from "@/lib/auth/guards";
 import { hasAdminPermission } from "@/lib/auth/permissions";
@@ -57,6 +59,8 @@ export interface OrganizerLpjWithdrawalRecord {
   status: WithdrawalStatus;
   organizerUserId: string;
   organizerVerificationStatus: VerificationStatus;
+  organizerOwnerActive?: boolean;
+  organizerOwnerRole?: Role;
 }
 
 export interface OrganizerLpjRecord {
@@ -139,7 +143,13 @@ const prismaRepo: OrganizerLpjRepository = {
         organizerId: true,
         amount: true,
         status: true,
-        organizer: { select: { userId: true, verificationStatus: true } },
+        organizer: {
+          select: {
+            userId: true,
+            verificationStatus: true,
+            user: { select: { isActive: true, role: true } },
+          },
+        },
       },
     });
     if (!row) return null;
@@ -151,6 +161,8 @@ const prismaRepo: OrganizerLpjRepository = {
       status: row.status,
       organizerUserId: row.organizer.userId,
       organizerVerificationStatus: row.organizer.verificationStatus,
+      organizerOwnerActive: row.organizer.user.isActive,
+      organizerOwnerRole: row.organizer.user.role,
     };
   },
 
@@ -529,7 +541,13 @@ export async function saveOrSubmitOrganizerLpj(
 
   if (
     withdrawal.organizerUserId !== actor.id ||
-    withdrawal.organizerVerificationStatus !== VerificationStatus.APPROVED
+    !isVerifiedOrganizerUser(actor.role, withdrawal.organizerVerificationStatus) ||
+    withdrawal.organizerOwnerActive === false ||
+    (withdrawal.organizerOwnerRole !== undefined &&
+      !isVerifiedOrganizerUser(
+        withdrawal.organizerOwnerRole,
+        withdrawal.organizerVerificationStatus,
+      ))
   ) {
     return {
       ok: false,

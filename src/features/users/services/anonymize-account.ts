@@ -118,7 +118,13 @@ const prismaRepo: AnonymizeAccountRepository = {
           tx.program.count({
             where: {
               organizerId,
-              status: { in: [ProgramStatus.ACTIVE, ProgramStatus.PENDING] },
+              status: {
+                in: [
+                  ProgramStatus.ACTIVE,
+                  ProgramStatus.APPROVED,
+                  ProgramStatus.PENDING,
+                ],
+              },
             },
           }),
           tx.withdrawal.count({
@@ -136,7 +142,7 @@ const prismaRepo: AnonymizeAccountRepository = {
             ok: false as const,
             statusCode: 409 as const,
             message:
-              "Penyelenggara yang masih memiliki program berstatus ACTIVE atau PENDING tidak dapat menutup akun sebelum diselesaikan.",
+              "Penyelenggara yang masih memiliki program berstatus ACTIVE, APPROVED, atau PENDING tidak dapat menutup akun sebelum diselesaikan.",
           };
         }
 

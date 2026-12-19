@@ -2,6 +2,7 @@ import "server-only";
 import {
   AdminSubRole,
   AuditActorType,
+  NotificationCategory,
   ProgramReportReason,
   ProgramReportStatus,
   ProgramStatus,
@@ -9,6 +10,8 @@ import {
 } from "@prisma/client";
 import { AUDIT_ACTIONS } from "@/features/audit/audit-actions";
 import { writeAuditLog } from "@/features/audit/services/write-audit-log";
+import { createNotification } from "@/features/notifications/services/notifications";
+import { canTransitionProgramStatus } from "@/features/programs/program-status";
 import { PUBLIC_PROGRAM_STATUSES } from "@/features/programs/services/types";
 import { hasAdminPermission } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/prisma";
@@ -42,7 +45,7 @@ export interface ProgramReportRepository {
     adminId: string;
     ip: string;
     now: Date;
-  }): Promise<"OK" | "NOT_FOUND">;
+  }): Promise<"OK" | "NOT_FOUND" | "INVALID_TRANSITION">;
 }
 
 const prismaRepo: ProgramReportRepository = {
@@ -86,10 +89,28 @@ const prismaRepo: ProgramReportRepository = {
           id: true,
           status: true,
           programId: true,
-          program: { select: { status: true } },
+          program: {
+            select: {
+              status: true,
+              title: true,
+              organizer: { select: { userId: true } },
+            },
+          },
         },
       });
       if (!report) return "NOT_FOUND";
+
+      const shouldSuspend =
+        suspendProgram &&
+        status === ProgramReportStatus.REVIEWED &&
+        report.program.status !== ProgramStatus.SUSPENDED;
+
+      if (
+        shouldSuspend &&
+        !canTransitionProgramStatus(report.program.status, ProgramStatus.SUSPENDED)
+      ) {
+        return "INVALID_TRANSITION";
+      }
 
       await tx.programReport.update({
         where: { id: reportId },
@@ -101,14 +122,16 @@ const prismaRepo: ProgramReportRepository = {
         },
       });
 
-      if (
-        suspendProgram &&
-        status === ProgramReportStatus.REVIEWED &&
-        report.program.status !== ProgramStatus.SUSPENDED
-      ) {
+      if (shouldSuspend) {
+        const reason =
+          adminNote?.trim() ||
+          "Ditangguhkan oleh admin berdasarkan tinjauan aduan program.";
         await tx.program.update({
           where: { id: report.programId },
-          data: { status: ProgramStatus.SUSPENDED },
+          data: {
+            status: ProgramStatus.SUSPENDED,
+            rejectionReason: reason,
+          },
         });
         await writeAuditLog(tx, {
           actorId: adminId,
@@ -117,9 +140,19 @@ const prismaRepo: ProgramReportRepository = {
           entityType: "Program",
           entityId: report.programId,
           before: { status: report.program.status },
-          after: { status: ProgramStatus.SUSPENDED, reportId },
+          after: { status: ProgramStatus.SUSPENDED, reportId, reason },
           ip,
         });
+        if (report.program.organizer?.userId) {
+          await createNotification(tx, {
+            userId: report.program.organizer.userId,
+            type: AUDIT_ACTIONS.PROGRAM_SUSPENDED,
+            category: NotificationCategory.SYSTEM,
+            title: "Program Ditangguhkan",
+            body: `Program "${report.program.title}" ditangguhkan oleh admin. Alasan: ${reason}`,
+            actionUrl: `/organizer/program/${report.programId}`,
+          });
+        }
       }
 
       await writeAuditLog(tx, {
@@ -238,6 +271,13 @@ export async function reviewProgramReport(
 
   if (res === "NOT_FOUND") {
     return { ok: false, statusCode: 404, message: "Aduan tidak ditemukan." };
+  }
+  if (res === "INVALID_TRANSITION") {
+    return {
+      ok: false,
+      statusCode: 409,
+      message: "Program dengan status saat ini tidak dapat ditangguhkan.",
+    };
   }
 
   return { ok: true };
