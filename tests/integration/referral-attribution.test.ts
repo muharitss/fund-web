@@ -1,5 +1,6 @@
 import { ProgramStatus } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
+import { POST as trackReferralPost } from "@/app/api/referrals/track/route";
 import {
   createDonation,
   type CreateDonationRepository,
@@ -68,6 +69,75 @@ describe("referral tracking & webhook attribution", () => {
     );
     expect(refreshHit).toEqual({ valid: true, code: "ABCD2345-WXYZ", counted: false });
     expect(clicks).toBe(1);
+
+    // Deduplikasi IP+kode tanpa cookie
+    const dedupStore = new MemoryRateLimitStore();
+    const firstIpHit = await trackReferralClick(
+      "ABCD2345-WXYZ",
+      "wakaf-sumur",
+      null,
+      { repo, clientIp: "198.51.100.1", rateLimitStore: dedupStore },
+    );
+    expect(firstIpHit).toEqual({ valid: true, code: "ABCD2345-WXYZ", counted: true });
+    expect(clicks).toBe(2);
+
+    const dupIpHit = await trackReferralClick(
+      "ABCD2345-WXYZ",
+      "wakaf-sumur",
+      null,
+      { repo, clientIp: "198.51.100.1", rateLimitStore: dedupStore },
+    );
+    expect(dupIpHit).toEqual({ valid: true, code: "ABCD2345-WXYZ", counted: false });
+    expect(clicks).toBe(2);
+
+    const otherIpHit = await trackReferralClick(
+      "ABCD2345-WXYZ",
+      "wakaf-sumur",
+      null,
+      { repo, clientIp: "198.51.100.2", rateLimitStore: dedupStore },
+    );
+    expect(otherIpHit).toEqual({ valid: true, code: "ABCD2345-WXYZ", counted: true });
+    expect(clicks).toBe(3);
+  });
+
+  it("enforces origin check and per-IP rate limit on POST /api/referrals/track", async () => {
+    const crossOriginReq = new Request("http://localhost:3000/api/referrals/track", {
+      method: "POST",
+      headers: {
+        Origin: "https://evil.example",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ ref: "ABCD2345", programSlug: "wakaf-sumur" }),
+    });
+    const crossOriginRes = await trackReferralPost(crossOriginReq);
+    expect(crossOriginRes.status).toBe(403);
+
+    for (let i = 0; i < 30; i += 1) {
+      const req = new Request("http://localhost:3000/api/referrals/track", {
+        method: "POST",
+        headers: {
+          "x-forwarded-for": "198.51.100.10",
+          "Content-Type": "application/json",
+        },
+        body: "{invalid",
+      });
+      const res = await trackReferralPost(req);
+      expect(res.status).toBe(400);
+    }
+
+    const limitedRes = await trackReferralPost(
+      new Request("http://localhost:3000/api/referrals/track", {
+        method: "POST",
+        headers: {
+          "x-forwarded-for": "198.51.100.10",
+          "Content-Type": "application/json",
+        },
+        body: "{invalid",
+      }),
+    );
+    expect(limitedRes.status).toBe(429);
+    expect(Number(limitedRes.headers.get("Retry-After"))).toBeGreaterThan(0);
+    expect(limitedRes.headers.get("X-RateLimit-Remaining")).toBe("0");
   });
 
   it("blocks self-referral and mismatched program on donation creation, and attributes PAID idempotently", async () => {

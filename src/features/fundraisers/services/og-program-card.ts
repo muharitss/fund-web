@@ -120,7 +120,7 @@ export async function getOgProgramCardData(
   repo: OgProgramCardRepository = prismaRepo,
 ): Promise<OgProgramCardData | null> {
   const cleanSlug = slug.trim();
-  if (!cleanSlug) return null;
+  if (!cleanSlug || cleanSlug.length > 160) return null;
 
   const program = await repo.findProgramForOg(cleanSlug);
   if (

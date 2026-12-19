@@ -1,5 +1,6 @@
 import { ProgramStatus } from "@prisma/client";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { GET as ogProgramGet } from "@/app/api/og/program/[slug]/route";
 import { renderProgramOgCardResponse } from "@/features/fundraisers/services/og-program-card-renderer";
 import {
   getOgProgramCardData,
@@ -105,5 +106,75 @@ describe("Dynamic OG Program Card & Share Kit", () => {
     expect(buildFundraiserReferralPath("bantuan-pangan", "BUDI 123", false)).toBe(
       "/program/bantuan-pangan?ref=BUDI%20123",
     );
+  });
+
+  it("rejects invalid query params before DB lookup and redirects unknown ?ref=", async () => {
+    const findProgramForOg = vi.fn(async (slug: string) => ({
+      id: "prog-1",
+      slug,
+      title: "Bantuan Pangan",
+      status: ProgramStatus.ACTIVE,
+      collectedAmount: "5500000",
+      targetAmount: "10000000",
+      donorCount: 42,
+      categoryName: "Sedekah",
+    }));
+    const repo: OgProgramCardRepository = {
+      findProgramForOg,
+      findReferralForOg: async () => null,
+    };
+
+    for (const query of ["?foo=bar", "?format=bogus", "?ref=!!"]) {
+      const res = await renderProgramOgCardResponse(
+        `http://localhost/api/og/program/bantuan-pangan${query}`,
+        "bantuan-pangan",
+        repo,
+      );
+      expect(res.status).toBe(400);
+    }
+    expect(findProgramForOg).not.toHaveBeenCalled();
+
+    const redirectBase = await renderProgramOgCardResponse(
+      "http://localhost/api/og/program/bantuan-pangan?ref=ACAK9999",
+      "bantuan-pangan",
+      repo,
+    );
+    expect(redirectBase.status).toBe(302);
+    expect(redirectBase.headers.get("location")).toBe(
+      "/api/og/program/bantuan-pangan",
+    );
+
+    const redirectStory = await renderProgramOgCardResponse(
+      "http://localhost/api/og/program/bantuan-pangan?ref=ACAK9999&format=story",
+      "bantuan-pangan",
+      repo,
+    );
+    expect(redirectStory.status).toBe(302);
+    expect(redirectStory.headers.get("location")).toBe(
+      "/api/og/program/bantuan-pangan?format=story",
+    );
+  });
+
+  it("enforces per-IP rate limit on GET /api/og/program/[slug]", async () => {
+    const ctx = { params: Promise.resolve({ slug: "bantuan-pangan" }) };
+    for (let i = 0; i < 30; i += 1) {
+      const req = new Request(
+        "http://localhost:3000/api/og/program/bantuan-pangan?foo=bar",
+        { headers: { "x-forwarded-for": "198.51.100.20" } },
+      );
+      const res = await ogProgramGet(req, ctx);
+      expect(res.status).toBe(400);
+    }
+
+    const limitedRes = await ogProgramGet(
+      new Request(
+        "http://localhost:3000/api/og/program/bantuan-pangan?foo=bar",
+        { headers: { "x-forwarded-for": "198.51.100.20" } },
+      ),
+      ctx,
+    );
+    expect(limitedRes.status).toBe(429);
+    expect(Number(limitedRes.headers.get("Retry-After"))).toBeGreaterThan(0);
+    expect(limitedRes.headers.get("X-RateLimit-Remaining")).toBe("0");
   });
 });

@@ -1,6 +1,10 @@
 import "server-only";
 import { ProgramStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import {
+  checkReferralClickDedup,
+  type AnyRateLimitStore,
+} from "@/lib/utils/rate-limit";
 import { generateReferralCode } from "./generate-referral-code";
 
 export interface ReferralLookupRecord {
@@ -216,7 +220,11 @@ export async function trackReferralClick(
   rawCode: string,
   programSlug: string,
   existingCookieRef?: string | null,
-  deps: { repo?: ReferralTrackingRepository } = {},
+  deps: {
+    repo?: ReferralTrackingRepository;
+    clientIp?: string | null;
+    rateLimitStore?: AnyRateLimitStore;
+  } = {},
 ): Promise<{ valid: boolean; code?: string; counted: boolean }> {
   const normalizedCode = rawCode.trim().toUpperCase();
   if (!normalizedCode || !programSlug.trim()) {
@@ -234,8 +242,16 @@ export async function trackReferralClick(
     return { valid: false, counted: false };
   }
 
-  const alreadyTracked =
+  let alreadyTracked =
     existingCookieRef?.trim().toUpperCase() === referral.code;
+  if (!alreadyTracked && deps.clientIp?.trim()) {
+    const dedup = await checkReferralClickDedup(
+      deps.clientIp,
+      referral.code,
+      deps.rateLimitStore,
+    );
+    alreadyTracked = !dedup.allowed;
+  }
   if (!alreadyTracked) {
     await repo.incrementClickCount(referral.id);
   }

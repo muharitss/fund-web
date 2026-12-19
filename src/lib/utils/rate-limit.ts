@@ -477,3 +477,29 @@ export async function checkOrganizerVerificationSubmitRateLimit(
     10,
   );
 }
+
+export async function checkReferralTrackRateLimit(
+  ip: string,
+  store: AnyRateLimitStore = getDefaultRateLimitStore(),
+): Promise<RateLimitResult> {
+  return store.increment(`referral-track:${ip.trim()}`, 60 * 1000, 30);
+}
+
+export async function checkReferralClickDedup(
+  ip: string,
+  referralCode: string,
+  store: AnyRateLimitStore = getDefaultRateLimitStore(),
+): Promise<RateLimitResult> {
+  return store.increment(
+    `referral-click:${ip.trim()}:${referralCode.trim().toUpperCase()}`,
+    60 * 60 * 1000,
+    1,
+  );
+}
+
+export async function checkOgProgramCardRateLimit(
+  ip: string,
+  store: AnyRateLimitStore = getDefaultRateLimitStore(),
+): Promise<RateLimitResult> {
+  return store.increment(`og-program:${ip.trim()}`, 60 * 1000, 30);
+}
