@@ -1,4 +1,12 @@
 import "server-only";
+import {
+  ceilDecimalToRupiah,
+  multiplyDecimals,
+} from "@/features/zakat/calculators/decimal-math";
+import {
+  fetchLiveGoldPrice,
+  type LiveGoldPriceInfo,
+} from "@/features/zakat/services/gold-price";
 import { prisma } from "@/lib/db/prisma";
 
 export interface ActiveZakatConfig {
@@ -25,6 +33,8 @@ export interface ActiveZakatConfig {
   sourceNote: string;
   createdById: string | null;
   createdAt: string;
+  goldPriceSource?: "LIVE_API" | "CONFIG";
+  liveGoldPrice?: LiveGoldPriceInfo | null;
 }
 
 export interface ZakatConfigRow {
@@ -131,11 +141,59 @@ export function mapZakatConfigRow(row: ZakatConfigRow): ActiveZakatConfig {
   };
 }
 
+export function applyLiveGoldPrice(
+  config: ActiveZakatConfig,
+  liveGold: LiveGoldPriceInfo | null,
+): ActiveZakatConfig {
+  if (!liveGold) {
+    return {
+      ...config,
+      goldPriceSource: "CONFIG",
+      liveGoldPrice: null,
+    };
+  }
+
+  const goldPriceStr = String(liveGold.pricePerGram);
+  const nisabMaalInt = ceilDecimalToRupiah(
+    multiplyDecimals(goldPriceStr, config.nisabGoldGrams),
+  );
+  const nisabMonthlyInt = Number((BigInt(nisabMaalInt) + 6n) / 12n);
+
+  return {
+    ...config,
+    goldPricePerGram: `${liveGold.pricePerGram}.00`,
+    nisabMaal: `${nisabMaalInt}.00`,
+    nisabIncomeMonthly: `${nisabMonthlyInt}.00`,
+    goldPriceSource: "LIVE_API",
+    liveGoldPrice: liveGold,
+  };
+}
+
+export interface GetActiveZakatConfigOptions {
+  includeLiveGoldPrice?: boolean;
+  fetchGoldPrice?: () => Promise<LiveGoldPriceInfo | null>;
+}
+
 export async function getActiveZakatConfig(
   repo: ZakatConfigReadRepository = prismaRepo,
+  options?: GetActiveZakatConfigOptions,
 ): Promise<ActiveZakatConfig | null> {
   const row = await repo.findActive();
-  return row ? mapZakatConfigRow(row) : null;
+  if (!row) return null;
+
+  const baseConfig = mapZakatConfigRow(row);
+  const shouldUseLive =
+    options?.includeLiveGoldPrice ?? process.env.VITEST !== "true";
+  if (!shouldUseLive) {
+    return {
+      ...baseConfig,
+      goldPriceSource: "CONFIG",
+      liveGoldPrice: null,
+    };
+  }
+
+  const liveGold = await (options?.fetchGoldPrice ?? fetchLiveGoldPrice)();
+  return applyLiveGoldPrice(baseConfig, liveGold);
 }
 
 export async function listZakatConfigHistory(

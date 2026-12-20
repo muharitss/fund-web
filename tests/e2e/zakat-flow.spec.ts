@@ -7,7 +7,7 @@ test("pengguna dapat menghitung zakat penghasilan/maal/fitrah dan melanjutkan ke
   await expect(page.getByRole("heading", { name: /Kalkulator Zakat/i })).toBeVisible();
 
   // Uji Zakat Penghasilan
-  await page.getByLabel(/Penghasilan \/ Gaji per Bulan/i).fill("15000000");
+  await page.getByLabel(/Penghasilan \/ Gaji per Bulan/i).fill("25000000");
   await expect(page.getByText("Wajib Zakat")).toBeVisible();
 
   // Uji Zakat Maal: nominal melebihi batas online Rp 100 jt menonaktifkan checkout

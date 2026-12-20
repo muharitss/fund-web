@@ -217,6 +217,17 @@ export async function createZakatTransaction(
   }
 
   const calculatedAmount = calculationResult.zakatAmount;
+  if (
+    parsed.data.expectedCalculatedAmount !== undefined &&
+    parsed.data.expectedCalculatedAmount !== calculatedAmount
+  ) {
+    return {
+      ok: false,
+      statusCode: 409,
+      message:
+        "Harga emas atau konfigurasi nisab telah diperbarui. Muat ulang halaman untuk melihat hasil perhitungan terbaru.",
+    };
+  }
   const finalAmount = parsed.data.customAmount ?? calculatedAmount;
 
   if (finalAmount < calculatedAmount) {
@@ -293,6 +304,10 @@ export async function createZakatTransaction(
       fitrahRiceKgPerPerson: config.fitrahRiceKgPerPerson,
       hijriYear: config.hijriYear,
       sourceNote: config.sourceNote,
+      goldPriceSource: config.goldPriceSource ?? "CONFIG",
+      liveGoldPrice: config.liveGoldPrice
+        ? { ...config.liveGoldPrice }
+        : null,
     },
     calculatedAmount,
     finalAmount,

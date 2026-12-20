@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Calculator, CheckCircle2 } from "lucide-react";
+import { Calculator, CheckCircle2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -11,7 +11,8 @@ import {
   type SaveZakatConfigActionState,
 } from "@/features/zakat/actions/save-config-action";
 import type { ActiveZakatConfig } from "@/features/zakat/services/get-active-config";
-import { formatJakartaDateInput } from "@/lib/utils/format";
+import type { LiveGoldPriceInfo } from "@/features/zakat/services/gold-price";
+import { formatJakartaDateInput, formatRupiah } from "@/lib/utils/format";
 
 const INITIAL_STATE: SaveZakatConfigActionState = { status: "idle" };
 
@@ -25,9 +26,13 @@ function toDateInputValue(iso?: string): string {
 
 export interface ZakatConfigFormProps {
   activeConfig: ActiveZakatConfig | null;
+  liveGoldPrice?: LiveGoldPriceInfo | null;
 }
 
-export function ZakatConfigForm({ activeConfig }: ZakatConfigFormProps) {
+export function ZakatConfigForm({
+  activeConfig,
+  liveGoldPrice,
+}: ZakatConfigFormProps) {
   const [state, formAction, pending] = useActionState(
     saveZakatConfigAction,
     INITIAL_STATE,
@@ -94,6 +99,23 @@ export function ZakatConfigForm({ activeConfig }: ZakatConfigFormProps) {
     setNisabMonthly(String(monthly));
   }
 
+  function handleApplyLiveGoldPrice() {
+    if (!liveGoldPrice) return;
+    const price = liveGoldPrice.pricePerGram;
+    const gramsValue = nisabGrams.trim() || "85";
+    const grams = Number(gramsValue);
+    setGoldPrice(String(price));
+    if (!nisabGrams.trim()) {
+      setNisabGrams(gramsValue);
+    }
+    if (Number.isFinite(grams) && grams > 0) {
+      const maal = Math.round(price * grams);
+      const monthly = Math.round(maal / 12);
+      setNisabMaal(String(maal));
+      setNisabMonthly(String(monthly));
+    }
+  }
+
   return (
     <Card className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -106,16 +128,31 @@ export function ZakatConfigForm({ activeConfig }: ZakatConfigFormProps) {
             (riwayat tetap tersimpan).
           </p>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={handleDeriveNisab}
-          disabled={!goldPrice || !nisabGrams}
-        >
-          <Calculator className="h-4 w-4" aria-hidden="true" />
-          <span>Hitung Nisab dari Harga Emas</span>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {liveGoldPrice && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleApplyLiveGoldPrice}
+            >
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              <span>
+                Pakai Harga Live ({formatRupiah(liveGoldPrice.pricePerGram)}/gr)
+              </span>
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleDeriveNisab}
+            disabled={!goldPrice || !nisabGrams}
+          >
+            <Calculator className="h-4 w-4" aria-hidden="true" />
+            <span>Hitung Nisab dari Harga Emas</span>
+          </Button>
+        </div>
       </div>
 
       {state.status === "error" && state.message && (

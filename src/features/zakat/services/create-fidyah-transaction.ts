@@ -45,7 +45,8 @@ export interface CreateFidyahRepository {
 }
 
 const prismaRepo: CreateFidyahRepository = {
-  getActiveConfig: () => getActiveZakatConfig(),
+  getActiveConfig: () =>
+    getActiveZakatConfig(undefined, { includeLiveGoldPrice: false }),
   findByIdempotencyKey: (key) =>
     prisma.fidyahKafaratTransaction.findUnique({
       where: { idempotencyKey: key },

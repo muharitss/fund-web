@@ -80,6 +80,7 @@ export function ZakatCheckoutSheet({
         body: JSON.stringify({
           calculation,
           expectedConfigId: configId,
+          expectedCalculatedAmount: calculatedAmount,
           ...(useCustomAmount ? { customAmount } : {}),
           muzakkiName,
           muzakkiEmail: muzakkiEmail || undefined,

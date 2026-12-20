@@ -137,6 +137,11 @@ export const createZakatTransactionSchema = z
   .object({
     calculation: zakatCalculationInputSchema,
     expectedConfigId: z.string().trim().min(1).max(64).optional(),
+    expectedCalculatedAmount: z
+      .number({ invalid_type_error: "Estimasi nominal zakat tidak valid" })
+      .int("Estimasi nominal zakat harus bilangan bulat Rupiah")
+      .positive("Estimasi nominal zakat harus lebih dari 0")
+      .optional(),
     customAmount: z
       .number({ invalid_type_error: "Nominal bayar harus berupa angka" })
       .int("Nominal bayar harus bilangan bulat Rupiah")

@@ -21,7 +21,7 @@ import {
 import { formatDecimalId } from "@/features/zakat/calculators/decimal-math";
 import type { ActiveZakatConfig } from "@/features/zakat/services/get-active-config";
 import { cn } from "@/lib/utils/cn";
-import { formatRupiah } from "@/lib/utils/format";
+import { formatDate, formatRupiah } from "@/lib/utils/format";
 import { AgricultureTab } from "./agriculture-tab";
 import { FidyahTab } from "./fidyah-tab";
 import { FitrahTab } from "./fitrah-tab";
@@ -377,6 +377,12 @@ export function ZakatCalculator({
           <div className="space-y-1">
             <p>{ZAKAT_DISCLAIMER}</p>
             <p>Acuan nisab aktif: {config.sourceNote}</p>
+            <p>
+              Harga emas acuan: {formatRupiah(config.goldPricePerGram)}/gram
+              {config.liveGoldPrice
+                ? ` (${config.liveGoldPrice.materialType} · ${config.liveGoldPrice.sourceName}, ${formatDate(config.liveGoldPrice.recordedDate, "short")})`
+                : " (konfigurasi lembaga)"}
+            </p>
           </div>
         </div>
       </Card>
