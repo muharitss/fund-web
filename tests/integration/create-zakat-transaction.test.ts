@@ -261,4 +261,74 @@ describe("createZakatTransaction integration", () => {
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.statusCode).toBe(409);
   });
+
+  it("rejects with 409 when expectedCalculatedAmount differs and snapshots live gold price", async () => {
+    const liveConfig: ActiveZakatConfig = {
+      ...ACTIVE_CONFIG,
+      goldPricePerGram: "2458000.00",
+      nisabMaal: "208930000.00",
+      nisabIncomeMonthly: "17410833.00",
+      goldPriceSource: "LIVE_API",
+      liveGoldPrice: {
+        pricePerGram: 2458000,
+        buybackPrice: 2187000,
+        materialType: "Emas Antam",
+        recordedDate: "2026-12-20",
+        fetchedAt: "2026-12-20T03:00:18.778Z",
+        sourceName: "Harga Emas.com",
+      },
+    };
+    const { repo, rows } = createInMemoryRepo(liveConfig);
+
+    const stale = await createZakatTransaction(
+      {
+        calculation: {
+          zakatType: "GOLD_SILVER",
+          metalType: "GOLD",
+          grossGrams: 100,
+          wornJewelryGrams: 0,
+          haulMet: true,
+        },
+        expectedCalculatedAmount: 3_750_000,
+        muzakkiName: "Budi",
+        muzakkiEmail: "budi@example.com",
+        isAnonymous: false,
+      },
+      { clientIp: "10.0.0.6" },
+      { repo, rateLimitStore: new MemoryRateLimitStore() },
+    );
+    expect(stale.ok).toBe(false);
+    if (!stale.ok) expect(stale.statusCode).toBe(409);
+
+    const fresh = await createZakatTransaction(
+      {
+        calculation: {
+          zakatType: "GOLD_SILVER",
+          metalType: "GOLD",
+          grossGrams: 100,
+          wornJewelryGrams: 0,
+          haulMet: true,
+        },
+        expectedCalculatedAmount: 6_145_000,
+        muzakkiName: "Budi",
+        muzakkiEmail: "budi@example.com",
+        isAnonymous: false,
+      },
+      { clientIp: "10.0.0.7" },
+      { repo, rateLimitStore: new MemoryRateLimitStore() },
+    );
+    expect(fresh.ok).toBe(true);
+    expect(rows[0]?.calculationSnapshot).toMatchObject({
+      config: {
+        goldPriceSource: "LIVE_API",
+        liveGoldPrice: {
+          pricePerGram: 2458000,
+          buybackPrice: 2187000,
+          materialType: "Emas Antam",
+          recordedDate: "2026-12-20",
+          sourceName: "Harga Emas.com",
+        },
+      },
+    });
+  });
 });

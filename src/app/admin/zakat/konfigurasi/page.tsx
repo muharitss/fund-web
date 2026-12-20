@@ -8,6 +8,7 @@ import {
   getActiveZakatConfig,
   listZakatConfigHistory,
 } from "@/features/zakat/services/get-active-config";
+import { fetchLiveGoldPrice } from "@/features/zakat/services/gold-price";
 import { requireAdminPagePermission } from "@/lib/auth/guards";
 import { formatDate, formatRupiah } from "@/lib/utils/format";
 
@@ -19,9 +20,10 @@ export const metadata: Metadata = {
 
 export default async function AdminZakatConfigPage() {
   await requireAdminPagePermission("/admin/zakat/konfigurasi", "FINANCE_MANAGE");
-  const [activeConfig, history] = await Promise.all([
-    getActiveZakatConfig(),
+  const [activeConfig, history, liveGoldPrice] = await Promise.all([
+    getActiveZakatConfig(undefined, { includeLiveGoldPrice: false }),
     listZakatConfigHistory(20),
+    fetchLiveGoldPrice(),
   ]);
 
   return (
@@ -124,6 +126,7 @@ export default async function AdminZakatConfigPage() {
       <ZakatConfigForm
         key={activeConfig?.id ?? "new"}
         activeConfig={activeConfig}
+        liveGoldPrice={liveGoldPrice}
       />
 
       <Card className="space-y-3 overflow-x-auto">

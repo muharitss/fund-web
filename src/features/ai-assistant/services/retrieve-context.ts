@@ -147,9 +147,13 @@ function formatZakatConfigContent(config: ActiveZakatConfig): string {
     : "";
   const hijriText = config.hijriYear ? ` (${config.hijriYear} H)` : "";
 
+  const liveGoldSuffix = config.liveGoldPrice
+    ? ` (${config.liveGoldPrice.materialType}, ${config.liveGoldPrice.sourceName} ${config.liveGoldPrice.recordedDate})`
+    : "";
+
   return [
     `Konfigurasi zakat aktif${hijriText}, berlaku sejak ${formatDate(config.effectiveFrom, "long")}:`,
-    `- Harga emas acuan: ${formatRupiah(config.goldPricePerGram)}/gram`,
+    `- Harga emas acuan: ${formatRupiah(config.goldPricePerGram)}/gram${liveGoldSuffix}`,
     `- Nisab emas: ${config.nisabGoldGrams} gram`,
     `- Nisab zakat penghasilan bulanan: ${formatRupiah(config.nisabIncomeMonthly)}`,
     `- Nisab zakat maal tahunan: ${formatRupiah(config.nisabMaal)}`,
